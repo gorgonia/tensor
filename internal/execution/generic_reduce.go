@@ -1336,7 +1336,7 @@ func reduceDefaultB(data, retVal []bool, dim0, dimSize, outerStride, stride, exp
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1358,7 +1358,7 @@ func reduceDefaultI(data, retVal []int, dim0, dimSize, outerStride, stride, expe
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1380,7 +1380,7 @@ func reduceDefaultI8(data, retVal []int8, dim0, dimSize, outerStride, stride, ex
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1402,7 +1402,7 @@ func reduceDefaultI16(data, retVal []int16, dim0, dimSize, outerStride, stride, 
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1424,7 +1424,7 @@ func reduceDefaultI32(data, retVal []int32, dim0, dimSize, outerStride, stride, 
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1446,7 +1446,7 @@ func reduceDefaultI64(data, retVal []int64, dim0, dimSize, outerStride, stride, 
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1468,7 +1468,7 @@ func reduceDefaultU(data, retVal []uint, dim0, dimSize, outerStride, stride, exp
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1490,7 +1490,7 @@ func reduceDefaultU8(data, retVal []uint8, dim0, dimSize, outerStride, stride, e
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1512,7 +1512,7 @@ func reduceDefaultU16(data, retVal []uint16, dim0, dimSize, outerStride, stride,
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1534,7 +1534,7 @@ func reduceDefaultU32(data, retVal []uint32, dim0, dimSize, outerStride, stride,
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1556,7 +1556,7 @@ func reduceDefaultU64(data, retVal []uint64, dim0, dimSize, outerStride, stride,
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1578,7 +1578,7 @@ func reduceDefaultUintptr(data, retVal []uintptr, dim0, dimSize, outerStride, st
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1600,7 +1600,7 @@ func reduceDefaultF32(data, retVal []float32, dim0, dimSize, outerStride, stride
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1622,7 +1622,7 @@ func reduceDefaultF64(data, retVal []float64, dim0, dimSize, outerStride, stride
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1644,7 +1644,7 @@ func reduceDefaultC64(data, retVal []complex64, dim0, dimSize, outerStride, stri
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1666,7 +1666,7 @@ func reduceDefaultC128(data, retVal []complex128, dim0, dimSize, outerStride, st
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1688,7 +1688,7 @@ func reduceDefaultStr(data, retVal []string, dim0, dimSize, outerStride, stride,
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
@@ -1710,7 +1710,7 @@ func reduceDefaultUnsafePointer(data, retVal []unsafe.Pointer, dim0, dimSize, ou
 			strideTrack++
 			if strideTrack >= stride {
 				strideTrack = 0
-				innerStart += stride
+				innerStart += stride * (dimSize - 1)
 			}
 			innerStart++
 		}
