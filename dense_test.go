@@ -1,10 +1,8 @@
 package tensor
 
 import (
-	"math/rand"
 	"testing"
 	"testing/quick"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -70,7 +68,7 @@ func TestDense_Clone(t *testing.T) {
 		assert.Equal(q.maskIsSoft, a.maskIsSoft, "mask is soft ")
 		return true
 	}
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	r := newRand()
 	if err := quick.Check(cloneChk, &quick.Config{Rand: r}); err != nil {
 		t.Error(err)
 	}

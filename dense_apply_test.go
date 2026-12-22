@@ -4,7 +4,6 @@ import (
 	"math/rand"
 	"testing"
 	"testing/quick"
-	"time"
 	"unsafe"
 )
 
@@ -131,7 +130,7 @@ func TestDense_Apply(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(mut, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Applying mutation function failed %v", err)
 	}
@@ -172,7 +171,7 @@ func TestDense_Apply_unsafe(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(mut, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Applying mutation function failed %v", err)
 	}
@@ -215,7 +214,7 @@ func TestDense_Apply_reuse(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(mut, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Applying mutation function failed %v", err)
 	}

@@ -2,10 +2,8 @@ package tensor
 
 import (
 	"log"
-	"math/rand"
 	"testing"
 	"testing/quick"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -67,7 +65,7 @@ func TestFMA(t *testing.T) {
 		}
 		return qcEqCheck(t, q.Dtype(), willFailEq, wi, f)
 	}
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	r := newRand()
 	if err := quick.Check(same, &quick.Config{Rand: r}); err != nil {
 		t.Error(err)
 	}

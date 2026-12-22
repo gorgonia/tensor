@@ -73,13 +73,22 @@ jobs:
     - name: Calc coverage
       run: |
         export PATH=$PATH:$(go env GOPATH)/bin
-        go test ./... -v -covermode=atomic -coverprofile=coverage.out
+        go test ./... -v -covermode=atomic -coverprofile=coverage.out -coverpkg=.,./internal/...,./native
+      env:
+        # the inputs are fixed, so that coverage only changes when the code does. The test jobs keep using random inputs.
+        TENSOR_TEST_SEED: "1"
+        GODEBUG: randautoseed=0
+    # every tag covers the same code, so it is only reported once
     - name: Convert coverage to lcov
+      if: matrix.tags == 'avx'
       uses: jandelgado/gcov2lcov-action@v1.0.0
       with:
           infile: coverage.out
           outfile: coverage.lcov
     - name: Coveralls
+      if: matrix.tags == 'avx'
+      # an outage of the service is not a problem with the code
+      continue-on-error: true
       uses: coverallsapp/github-action@v1.0.1
       with:
           github-token: ${{ secrets.github_token }}

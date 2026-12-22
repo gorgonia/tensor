@@ -4,7 +4,6 @@ import (
 	"math/rand"
 	"testing"
 	"testing/quick"
-	"time"
 	"math"
 
 	"github.com/stretchr/testify/assert"
@@ -377,7 +376,7 @@ func TestInvSqrt(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for InvSqrt failed: %v", err)
 	}
@@ -414,7 +413,7 @@ func TestInvSqrt(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for InvSqrt failed: %v", err)
 	}
@@ -452,7 +451,7 @@ func TestInvSqrt(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests with reuse for InvSqrt failed: %v", err)
 	}
@@ -497,7 +496,7 @@ func TestInvSqrt(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests with incr for InvSqrt failed: %v", err)
 	}
@@ -531,7 +530,7 @@ func TestInv(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for Inv failed: %v", err)
 	}
@@ -566,7 +565,7 @@ func TestInv(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Inv failed: %v", err)
 	}
@@ -601,7 +600,7 @@ func TestInv(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Inv failed: %v", err)
 	}
@@ -641,7 +640,7 @@ func TestInv(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Inv failed: %v", err)
 	}
@@ -678,7 +677,7 @@ func TestLog10(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for Log10 failed: %v", err)
 	}
@@ -715,7 +714,7 @@ func TestLog10(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log10 failed: %v", err)
 	}
@@ -752,7 +751,7 @@ func TestLog10(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log10 failed: %v", err)
 	}
@@ -793,7 +792,7 @@ func TestLog10(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log10 failed: %v", err)
 	}
@@ -830,7 +829,7 @@ func TestAbs(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(absFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for Abs failed: %v", err)
 	}
@@ -876,7 +875,7 @@ func TestTanh(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for Tanh failed: %v", err)
 	}
@@ -921,7 +920,7 @@ func TestTanh(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Tanh failed: %v", err)
 	}
@@ -968,7 +967,7 @@ func TestTanh(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Tanh failed: %v", err)
 	}
@@ -1020,7 +1019,7 @@ func TestTanh(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Tanh failed: %v", err)
 	}
@@ -1057,7 +1056,7 @@ func TestLog2(t *testing.T) {
 		return true
 	}
 
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests for Log2 failed: %v", err)
 	}
@@ -1094,7 +1093,7 @@ func TestLog2(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log2 failed: %v", err)
 	}
@@ -1131,7 +1130,7 @@ func TestLog2(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log2 failed: %v", err)
 	}
@@ -1172,7 +1171,7 @@ func TestLog2(t *testing.T) {
 		}
 		return true
 	}
-	r = rand.New(rand.NewSource(time.Now().UnixNano()))
+	r = newRand()
 	if err := quick.Check(invFn, &quick.Config{Rand: r}); err != nil {
 		t.Errorf("Inv tests using unsafe for Log2 failed: %v", err)
 	}
