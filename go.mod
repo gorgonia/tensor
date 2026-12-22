@@ -1,6 +1,6 @@
 module gorgonia.org/tensor
 
-go 1.18
+go 1.25.0
 
 require (
 	github.com/apache/arrow/go/arrow v0.0.0-20201229220542-30ce2eb5d4dc
