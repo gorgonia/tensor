@@ -52,13 +52,80 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 		}
 
 		if !incr && reuse != nil {
-			reuse.setDataOrder(o)
+			matchDataOrder(reuse, o)
 			// err = reuse.reshape(expShape...)
 		}
 
 	}
 	returnOpOpt(fo)
 	return
+}
+
+// matchDataOrder changes the data order of a reuse tensor. Its elements are about to be overwritten, so they are not moved.
+func matchDataOrder(reuse DenseTensor, o DataOrder) {
+	if reuse.DataOrder().HasSameOrder(o) {
+		return
+	}
+	reuse.setDataOrder(o)
+
+	// the strides of views and transposed tensors are kept, because they are always walked with an iterator
+	if ap := reuse.Info(); ap.o.IsContiguous() && reuse.oldAP().IsZero() {
+		ap.strides = ap.calcStrides()
+	}
+}
+
+// resultDataOrder returns the data order of the result of a binary operation. It is the order of the first operand,
+// unless that is sparse. The result of an operation on a sparse and a dense tensor is laid out like the dense one.
+func resultDataOrder(a, b Tensor) DataOrder {
+	if _, ok := a.(*CS); ok {
+		if _, ok := b.(DenseTensor); ok {
+			return b.DataOrder()
+		}
+	}
+	return a.DataOrder()
+}
+
+// preserveOperand returns the tensor to read the second operand of a binary operation from. It is b, unless the result
+// will be written to the memory of b before all of b is read. In that case, it is a copy of b.
+//
+// elementwise indicates that when no iterators are needed, the operation reads both operands and writes the result
+// one element at a time. The memory of b can then be reused without a copy.
+func preserveOperand(a, b Tensor, elementwise bool, opts ...FuncOpt) Tensor {
+	if len(opts) == 0 {
+		return b
+	}
+	fo := ParseFuncOpts(opts...)
+	reuseT, incr := fo.IncrReuse()
+	returnOpOpt(fo)
+	if incr || reuseT == nil {
+		return b
+	}
+
+	reuse, ok := reuseT.(DenseTensor)
+	if !ok {
+		return b
+	}
+	bd, ok := b.(DenseTensor)
+	if !ok || !sharesMemory(reuse, bd) {
+		return b
+	}
+
+	if elementwise && reuse.Uintptr() == bd.Uintptr() &&
+		!a.RequiresIterator() && !bd.RequiresIterator() && !reuse.RequiresIterator() &&
+		a.DataOrder().HasSameOrder(bd.DataOrder()) && a.DataOrder().HasSameOrder(reuse.DataOrder()) {
+		return b
+	}
+	return bd.Clone().(Tensor)
+}
+
+// sharesMemory returns true if any of the elements of a and b are in the same memory.
+// Unlike overlaps, it does not consider the spare capacity after the elements.
+func sharesMemory(a, b DenseTensor) bool {
+	if a.len() == 0 || b.len() == 0 {
+		return false
+	}
+	startA, startB := a.Uintptr(), b.Uintptr()
+	return startA < startB+b.MemSize() && startB < startA+a.MemSize()
 }
 
 func binaryCheck(a, b Tensor, tc *typeclass) (err error) {

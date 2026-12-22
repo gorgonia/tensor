@@ -5,7 +5,7 @@ import "text/template"
 // level 2 aggregation (tensor.StdEng) templates
 
 const cmpPrepRaw = `var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(),  {{.VecVar}}.DataOrder(),false, opts...); err != nil{
+	if reuse, safe, _, _, same, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(),  {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}},false, opts...); err != nil{
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -14,13 +14,13 @@ const cmpPrepRaw = `var safe, same bool
 `
 
 const arithPrepRaw = `var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{.VecVar}}.DataOrder(), true, opts...); err != nil{
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}}, true, opts...); err != nil{
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 `
 
 const minmaxPrepRaw = `var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{.VecVar}}.DataOrder(), true, opts...); err != nil{
+	if reuse, safe, _, _, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}}, true, opts...); err != nil{
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 `
@@ -28,6 +28,7 @@ const minmaxPrepRaw = `var safe bool
 const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types); err != nil {
 		return nil, errors.Wrapf(err, "{{.Name}} failed")
 	}
+	b = preserveOperand(a, b, {{eq .TypeClassCheck "Number"}}, opts...)
 
 	var reuse DenseTensor
 	{{template "prep" . -}}
