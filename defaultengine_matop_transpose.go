@@ -47,12 +47,7 @@ func (e StdEng) transposeMask(a DenseTensor) {
 	orig := a.(*Dense).Mask()
 	tmp := make([]bool, len(orig))
 
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		tmp[j] = orig[i]
-		j++
-	}
+	permuteInto(tmp, orig, a.Info())
 	copy(orig, tmp)
 }
 
@@ -62,12 +57,7 @@ func (e StdEng) denseTranspose1(a DenseTensor, expStrides []int) {
 	u8s := tmpArr.Uint8s()
 
 	orig := a.hdr().Uint8s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u8s[j] = orig[i]
-		j++
-	}
+	permuteInto(u8s, orig, a.Info())
 	copy(orig, u8s)
 }
 
@@ -77,12 +67,7 @@ func (e StdEng) denseTranspose2(a DenseTensor, expStrides []int) {
 	u16s := tmpArr.Uint16s()
 
 	orig := a.hdr().Uint16s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u16s[j] = orig[i]
-		j++
-	}
+	permuteInto(u16s, orig, a.Info())
 	copy(orig, u16s)
 }
 
@@ -92,12 +77,7 @@ func (e StdEng) denseTranspose4(a DenseTensor, expStrides []int) {
 	u32s := tmpArr.Uint32s()
 
 	orig := a.hdr().Uint32s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u32s[j] = orig[i]
-		j++
-	}
+	permuteInto(u32s, orig, a.Info())
 	copy(orig, u32s)
 }
 
@@ -107,12 +87,7 @@ func (e StdEng) denseTranspose8(a DenseTensor, expStrides []int) {
 	u64s := tmpArr.Uint64s()
 
 	orig := a.hdr().Uint64s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u64s[j] = orig[i]
-		j++
-	}
+	permuteInto(u64s, orig, a.Info())
 	copy(orig, u64s)
 }
 
@@ -122,12 +97,7 @@ func (e StdEng) denseTransposeString(a DenseTensor, expStrides []int) {
 	strs := tmpArr.Strings()
 
 	orig := a.hdr().Strings()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		strs[j] = orig[i]
-		j++
-	}
+	permuteInto(strs, orig, a.Info())
 	copy(orig, strs)
 }
 

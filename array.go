@@ -354,6 +354,9 @@ func copyDenseIter(dst, src DenseTensor, diter, siter Iterator) (int, error) {
 			copy(dmask, smask)
 		}
 	}
+	if copied, ok := copyDenseStrided(dst, src, diter, siter); ok {
+		return copied, nil
+	}
 	return storage.CopyIter(dst.rtype(), dst.hdr(), src.hdr(), diter, siter), nil
 }
 
