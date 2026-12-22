@@ -6,12 +6,6 @@ package tensor
 // transposeBlock is the side length of the tiles used by permuteInto.
 const transposeBlock = 16
 
-// element is the set of types used to move data around. Fixed size types are moved as unsigned integers of the same width,
-// and bool is for masks.
-type element interface {
-	bool | uint8 | uint16 | uint32 | uint64 | string
-}
-
 // stridedAP returns the AP that an iterator walks, if the iterator is a plain, forward, unstarted n-dimensional
 // *FlatIterator. In every other case ok is false, and the iterator itself has to be used.
 func stridedAP(it Iterator) (ap *AP, ok bool) {
@@ -52,17 +46,49 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 		return copyRuns(dst.hdr().Raw, src.hdr().Raw, dap, sap, size), true
 	}
 
+	run := dap.shape[last]
+	dstride, sstride := dap.strides[last], sap.strides[last]
 	switch size {
 	case 1:
-		return copyStrided(dst.hdr().Uint8s(), src.hdr().Uint8s(), dap, sap), true
+		d, s := dst.hdr().Uint8s(), src.hdr().Uint8s()
+		eachRun(dap, sap, func(di, si int) {
+			for i := 0; i < run; i++ {
+				d[di] = s[si]
+				di += dstride
+				si += sstride
+			}
+		})
 	case 2:
-		return copyStrided(dst.hdr().Uint16s(), src.hdr().Uint16s(), dap, sap), true
+		d, s := dst.hdr().Uint16s(), src.hdr().Uint16s()
+		eachRun(dap, sap, func(di, si int) {
+			for i := 0; i < run; i++ {
+				d[di] = s[si]
+				di += dstride
+				si += sstride
+			}
+		})
 	case 4:
-		return copyStrided(dst.hdr().Uint32s(), src.hdr().Uint32s(), dap, sap), true
+		d, s := dst.hdr().Uint32s(), src.hdr().Uint32s()
+		eachRun(dap, sap, func(di, si int) {
+			for i := 0; i < run; i++ {
+				d[di] = s[si]
+				di += dstride
+				si += sstride
+			}
+		})
 	case 8:
-		return copyStrided(dst.hdr().Uint64s(), src.hdr().Uint64s(), dap, sap), true
+		d, s := dst.hdr().Uint64s(), src.hdr().Uint64s()
+		eachRun(dap, sap, func(di, si int) {
+			for i := 0; i < run; i++ {
+				d[di] = s[si]
+				di += dstride
+				si += sstride
+			}
+		})
+	default:
+		return 0, false
 	}
-	return 0, false
+	return dap.shape.TotalSize(), true
 }
 
 // copyRuns copies data where the elements of the last axis are contiguous in both dst and src.
@@ -70,22 +96,6 @@ func copyRuns(dst, src []byte, dap, sap *AP, size int) (copied int) {
 	run := dap.shape[len(dap.shape)-1]
 	eachRun(dap, sap, func(d, s int) {
 		copy(dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
-		copied += run
-	})
-	return copied
-}
-
-// copyStrided copies data one element at a time along the last axis.
-func copyStrided[T element](dst, src []T, dap, sap *AP) (copied int) {
-	last := len(dap.shape) - 1
-	run := dap.shape[last]
-	dstride, sstride := dap.strides[last], sap.strides[last]
-	eachRun(dap, sap, func(d, s int) {
-		for i := 0; i < run; i++ {
-			dst[d] = src[s]
-			d += dstride
-			s += sstride
-		}
 		copied += run
 	})
 	return copied
@@ -118,18 +128,20 @@ func eachRun(dap, sap *AP, fn func(d, s int)) {
 	}
 }
 
-// permuteInto writes the elements of src into dst contiguously, in the order that a FlatIterator over ap visits them.
+// eachPermutedRun splits the work of writing the elements of a tensor contiguously, in the order that a FlatIterator
+// over ap visits them, into short runs. For each run, n elements have to be copied from src, src+stride, src+2*stride...
+// to dst, dst+1, dst+2...
 //
-// The last axis of ap and the axis that is contiguous in src are walked in small tiles,
+// The last axis of ap and the axis that is contiguous in the source are walked in small tiles,
 // so that both reads and writes stay within a few cache lines.
-func permuteInto[T element](dst, src []T, ap *AP) {
+func eachPermutedRun(ap *AP, fn func(dst, src, stride, n int)) {
 	shape, strides := ap.shape, ap.strides
 	last := len(shape) - 1
-	if last < 1 || len(strides) != len(shape) || shape.TotalSize() != len(dst) || len(dst) == 0 {
+	if last < 1 || len(strides) != len(shape) || shape.TotalSize() == 0 {
 		it := newFlatIterator(ap)
 		var j int
 		for i, err := it.Next(); err == nil; i, err = it.Next() {
-			dst[j] = src[i]
+			fn(j, i, 1, 1)
 			j++
 		}
 		return
@@ -159,13 +171,7 @@ func permuteInto[T element](dst, src []T, ap *AP) {
 			for c0 := 0; c0 < cols; c0 += transposeBlock {
 				c1 := MinInt(c0+transposeBlock, cols)
 				for r := r0; r < r1; r++ {
-					rowStart := d + r*dstStrides[tiled]
-					row := dst[rowStart+c0 : rowStart+c1]
-					from := s + r*strides[tiled] + c0*strides[last]
-					for i := range row {
-						row[i] = src[from]
-						from += strides[last]
-					}
+					fn(d+r*dstStrides[tiled]+c0, s+r*strides[tiled]+c0*strides[last], strides[last], c1-c0)
 				}
 			}
 		}
@@ -189,4 +195,64 @@ func permuteInto[T element](dst, src []T, ap *AP) {
 			return
 		}
 	}
+}
+
+func permuteBools(dst, src []bool, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteUint8s(dst, src []uint8, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteUint16s(dst, src []uint16, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteUint32s(dst, src []uint32, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteUint64s(dst, src []uint64, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteStrings(dst, src []string, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
 }
