@@ -355,7 +355,17 @@ func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, e
 	if err != nil {
 		return nil, err
 	}
+	// the masked elements of the result are not added, but they do not become masked in the increment tensor
+	var mask []bool
+	mt, ok := incr.(MaskedTensor)
+	restore := ok && isMasked(result)
+	if restore && mt.IsMasked() {
+		mask = append(mask, mt.Mask()...)
+	}
 	retVal, err := e.Add(incr, result, UseUnsafe())
+	if restore {
+		mt.SetMask(mask)
+	}
 	ReturnTensor(result)
 	return retVal, err
 }

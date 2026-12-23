@@ -23,15 +23,14 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 	if reuse, safe, _, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
-	typ := a.Dtype().Type
-
 	if incr {
-		var result Tensor
-		if result, err = e.Map(fn, a); err != nil {
-			return nil, err
-		}
-		return e.Add(reuse, result, UseUnsafe())
+		retVal, err = e.Map(fn, a)
+		return e.addToIncr(reuse, retVal, err)
 	}
+	if maskFn := maskResult(reuse, incr, a); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+	typ := a.Dtype().Type
 
 	// the function is applied to the elements of retVal, in place
 	switch {
