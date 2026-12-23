@@ -387,25 +387,10 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 	}
 
 	{{if not .VV -}}
-	// handle special case where A and B have both len 1
-	if len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
-		switch {
-		case !safe && reuse == nil && !leftTensor:
-			// the result is written to the first operand, which has to be the tensor
-			err = e.E.{{.Name}}(typ, dataB, dataA)
-			retVal = a
-			return
-		case reuse != nil && leftTensor:
-			storage.Copy(typ,dataReuse,dataA)
-			err = e.E.{{.Name}}(typ, dataReuse, dataB)
-			retVal = reuse
-			return
-		case reuse != nil && !leftTensor:
-			storage.Copy(typ,dataReuse,dataB)
-			err = e.E.{{.Name}}(typ, dataReuse, dataA)
-			retVal = reuse
-			return
-		}
+	if !leftTensor && len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
+		// when both have one element, the result is written to the first operand, which has to be the tensor
+		dataA, dataB = dataB, dataA
+		leftTensor = true
 	}
 	{{end -}}
 
