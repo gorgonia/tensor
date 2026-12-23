@@ -95,7 +95,7 @@ func Ltoi(shape Shape, strides []int, coords ...int) (at int, err error) {
 		size := shape[i]
 
 		if coord >= size {
-			err = errors.Errorf(indexOOBAxis, i, coord, size)
+			err = errors.Errorf(indexOOBAxis, coord, i, size)
 			return
 		}
 
@@ -124,7 +124,7 @@ func Itol(i int, shape Shape, strides []int) (coords []int, err error) {
 		coord, i = divmod(i, strides[d])
 
 		if coord >= shape[d] {
-			err = errors.Errorf(indexOOBAxis, d, coord, shape[d])
+			err = errors.Errorf(indexOOBAxis, coord, d, shape[d])
 			// return
 		}
 

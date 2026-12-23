@@ -3,43 +3,43 @@ package tensor
 type maskedReduceFn func(Tensor) interface{}
 
 // MaskedReduce applies a reduction function of type maskedReduceFn to mask, and returns
-// either an int, or another array
+// either an int, or another array. Negative axes count from the end. It returns -1 if the axis is out of bounds.
 func MaskedReduce(t *Dense, retType Dtype, fn maskedReduceFn, axis ...int) interface{} {
 	if len(axis) == 0 || t.IsVector() {
 		return fn(t)
 	}
 	ax := axis[0]
-	if ax >= t.Dims() {
+	if ax < 0 {
+		ax += t.Dims()
+	}
+	if ax < 0 || ax >= t.Dims() {
 		return -1
 	}
-	// create object to be used for slicing
+
+	// the result has all the axes, except the one that is reduced
+	shape := make(Shape, 0, t.Dims()-1)
+	shape = append(shape, t.Shape()[:ax]...)
+	shape = append(shape, t.Shape()[ax+1:]...)
+	retVal := New(Of(retType), WithShape(shape...))
+	strides := shape.CalcStrides()
+
 	slices := make([]Slice, t.Dims())
-
-	// calculate shape of tensor to be returned
-	slices[ax] = makeRS(0, 0)
-	tt, _ := t.Slice(slices...)
-	ts := tt.(*Dense)
-	retVal := NewDense(retType, ts.shape) //retVal is array to be returned
-
-	it := NewIterator(retVal.Info())
-
-	// iterate through retVal
-	slices[ax] = makeRS(0, t.shape[ax])
-	for _, err := it.Next(); err == nil; _, err = it.Next() {
-		coord := it.Coord()
-		k := 0
-		for d := range slices {
-			if d != ax {
-				slices[d] = makeRS(coord[k], coord[k]+1)
-				k++
-			} else {
-				slices[d] = nil
-			}
+	for i := 0; i < shape.TotalSize(); i++ {
+		coord, err := Itol(i, shape, strides)
+		if err != nil {
+			panic(err)
 		}
-		tt, _ = t.Slice(slices...)
-		ts = tt.(*Dense)
-		retVal.SetAt(fn(ts), coord...)
-
+		for d, c := range coord {
+			if d >= ax {
+				d++
+			}
+			slices[d] = makeRS(c, c+1)
+		}
+		lane, err := t.Slice(slices...)
+		if err != nil {
+			panic(err)
+		}
+		retVal.Set(i, fn(lane.(*Dense)))
 	}
 	return retVal
 }
@@ -172,87 +172,54 @@ func doNonMaskCt(T Tensor) interface{} {
 ************ Finding masked data
 ----------*/
 
-// FlatNotMaskedContiguous is used to find contiguous unmasked data in a masked array.
-// Applies to a flattened version of the array.
-// Returns:A sorted sequence of slices (start index, end index).
-func (t *Dense) FlatNotMaskedContiguous() []Slice {
-	sliceList := make([]Slice, 0, 4)
-
-	it := IteratorFromDense(t)
-
-	for start, _, err := it.NextValid(); err == nil; start, _, err = it.NextValid() {
-		end, _, _ := it.NextInvalid()
-		if end == -1 {
-			end = t.Size()
+// flatRuns returns the ranges of consecutive elements that are masked, or that are not. They are indices of the flattened
+// tensor, which is in row major order for all data orders and views.
+func (t *Dense) flatRuns(masked bool) []Slice {
+	retVal := make([]Slice, 0, 4)
+	start, at := -1, 0 // start is -1 outside of a range
+	it := newFlatIterator(&t.AP)
+	for i, err := it.Next(); err == nil; i, err = it.Next() {
+		switch isMasked := t.IsMasked() && t.mask[i]; {
+		case isMasked == masked && start < 0:
+			start = at
+		case isMasked != masked && start >= 0:
+			retVal = append(retVal, makeRS(start, at))
+			start = -1
 		}
-		sliceList = append(sliceList, makeRS(start, end))
+		at++
 	}
-
-	return sliceList
+	if start >= 0 {
+		retVal = append(retVal, makeRS(start, at))
+	}
+	return retVal
 }
+
+func flatEdges(runs []Slice) (int, int) {
+	if len(runs) == 0 {
+		return -1, -1
+	}
+	return runs[0].Start(), runs[len(runs)-1].End() - 1
+}
+
+// FlatNotMaskedContiguous is used to find contiguous unmasked data in a masked array.
+// Applies to a flattened version of the array, in row major order.
+// Returns:A sorted sequence of slices (start index, end index).
+func (t *Dense) FlatNotMaskedContiguous() []Slice { return t.flatRuns(false) }
 
 // FlatMaskedContiguous is used to find contiguous masked data in a masked array.
-// Applies to a flattened version of the array.
+// Applies to a flattened version of the array, in row major order.
 // Returns:A sorted sequence of slices (start index, end index).
-func (t *Dense) FlatMaskedContiguous() []Slice {
-	sliceList := make([]Slice, 0, 4)
-
-	it := IteratorFromDense(t)
-
-	for start, _, err := it.NextInvalid(); err == nil; start, _, err = it.NextInvalid() {
-		end, _, _ := it.NextValid()
-		if end == -1 {
-			end = t.Size()
-		}
-		sliceList = append(sliceList, makeRS(start, end))
-	}
-	return sliceList
-}
+func (t *Dense) FlatMaskedContiguous() []Slice { return t.flatRuns(true) }
 
 // FlatNotMaskedEdges is used to find the indices of the first and last unmasked values
-// Applies to a flattened version of the array.
+// Applies to a flattened version of the array, in row major order.
 // Returns: A pair of ints. -1 if all values are masked.
-func (t *Dense) FlatNotMaskedEdges() (int, int) {
-	if !t.IsMasked() {
-		return 0, t.Size() - 1
-	}
-
-	var start, end int
-	it := IteratorFromDense(t)
-
-	it.SetForward()
-	start, _, err := it.NextValid()
-	if err != nil {
-		return -1, -1
-	}
-
-	it.SetReverse()
-	end, _, _ = it.NextValid()
-
-	return start, end
-}
+func (t *Dense) FlatNotMaskedEdges() (int, int) { return flatEdges(t.flatRuns(false)) }
 
 // FlatMaskedEdges is used to find the indices of the first and last masked values
-// Applies to a flattened version of the array.
+// Applies to a flattened version of the array, in row major order.
 // Returns: A pair of ints. -1 if all values are unmasked.
-func (t *Dense) FlatMaskedEdges() (int, int) {
-	if !t.IsMasked() {
-		return 0, t.Size() - 1
-	}
-	var start, end int
-	it := IteratorFromDense(t)
-
-	it.SetForward()
-	start, _, err := it.NextInvalid()
-	if err != nil {
-		return -1, -1
-	}
-
-	it.SetReverse()
-	end, _, _ = it.NextInvalid()
-
-	return start, end
-}
+func (t *Dense) FlatMaskedEdges() (int, int) { return flatEdges(t.flatRuns(true)) }
 
 // ClumpMasked returns a list of slices corresponding to the masked clumps of a 1-D array
 // Added to match numpy function names
