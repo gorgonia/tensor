@@ -26,6 +26,40 @@ func isRowMajor(t DenseTensor) bool {
 	return true
 }
 
+// isColMajor returns true if the elements of t are in memory in col major order, without gaps between them.
+func isColMajor(t DenseTensor) bool {
+	shape, strides := t.Shape(), t.Strides()
+	if t.len() != shape.TotalSize() || len(shape) != len(strides) {
+		return false
+	}
+	expected := 1
+	for i, dim := range shape {
+		if dim != 1 && strides[i] != expected {
+			return false
+		}
+		expected *= dim
+	}
+	return true
+}
+
+// rowMajorMask returns the mask of t, with its elements in row major order. It is nil if t is not masked.
+func rowMajorMask(t DenseTensor) []bool {
+	mt, ok := t.(MaskedTensor)
+	if !ok || !mt.IsMasked() {
+		return nil
+	}
+	mask := mt.Mask()
+	if isRowMajor(t) {
+		return mask
+	}
+	retVal := make([]bool, 0, t.Shape().TotalSize())
+	it := FlatIteratorFromDense(t)
+	for i, err := it.Next(); err == nil; i, err = it.Next() {
+		retVal = append(retVal, mask[i])
+	}
+	return retVal
+}
+
 // rowMajorCopy returns a copy of t, with its elements in row major order and without gaps between them. The mask is not
 // copied.
 func rowMajorCopy(t DenseTensor) (DenseTensor, error) {
