@@ -245,6 +245,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	ss := make([]Shape, len(Ts))
 	var err error
 	var isMasked bool
+	if mt, ok := a.(MaskedTensor); ok {
+		isMasked = mt.IsMasked()
+	}
 	for i, T := range Ts {
 		ss[i] = T.Shape()
 		if mt, ok := T.(MaskedTensor); ok {
@@ -296,7 +299,7 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 			T.reshape(T.Shape()[1])
 		case v.Shape().IsScalarEquiv() && T.Shape().IsScalarEquiv():
 			copyArray(v.arrPtr(), T.arrPtr())
-			if mt, ok := T.(MaskedTensor); ok {
+			if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
 				copy(v.mask, mt.Mask())
 			}
 			start = end
@@ -326,32 +329,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 			}
 		}
 
-		var vmask, Tmask []bool
-		vmask = v.mask
-		v.mask = nil
-		if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
-			Tmask = mt.Mask()
-			mt.SetMask(nil)
-
-		}
-
 		if err = assignArray(v, T); err != nil {
 			return nil, errors.Wrap(err, "Unable to assignArray in denseConcat")
 		}
-		// if it's a masked tensor, we copy the mask as well
-		if Tmask != nil {
-			if vmask != nil {
-				if cap(vmask) < len(Tmask) {
-					vmask2 := make([]bool, len(Tmask))
-					copy(vmask2, vmask)
-					vmask = vmask2
-				}
-				copy(vmask, Tmask)
-				v.SetMask(vmask)
-			}
-			// mt.SetMask(Tmask)
-		}
-
 		start = end
 	}
 

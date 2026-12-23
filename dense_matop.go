@@ -188,14 +188,8 @@ func (t *Dense) CopyTo(other *Dense) error {
 		return errors.Errorf(sizeMismatch, t.Size(), other.Size())
 	}
 
-	// easy peasy lemon squeezy
-	if t.viewOf == 0 && other.viewOf == 0 {
-		copyDense(other, t)
-		return nil
-	}
-
-	// TODO: use copyDenseIter
-	return errors.Errorf(methodNYI, "CopyTo", "views")
+	_, err := copyDenseIter(other, t, nil, nil)
+	return err
 }
 
 // Narrow narrows the tensor.

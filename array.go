@@ -237,14 +237,10 @@ func copyDense(dst, src DenseTensor) int {
 
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < len(smask) {
-				dmask = make([]bool, len(smask))
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask, smask)
+			copy(md.Mask(), ms.Mask())
 		}
 	}
 
@@ -265,14 +261,10 @@ func copyDenseSliced(dst DenseTensor, dstart, dend int, src DenseTensor, sstart,
 
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < dend {
-				dmask = make([]bool, dend)
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask[dstart:dend], smask[sstart:send])
+			copy(md.Mask()[dstart:dend], ms.Mask()[sstart:send])
 		}
 	}
 	if e := src.Engine(); e != nil {
@@ -344,20 +336,33 @@ func copyDenseIter(dst, src DenseTensor, diter, siter Iterator) (int, error) {
 	// if it's a masked tensor, we copy the mask as well
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < len(smask) {
-				dmask = make([]bool, len(smask))
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask, smask)
+			copyMaskIter(md.Mask(), ms.Mask(), diter, siter)
 		}
 	}
 	if copied, ok := copyDenseStrided(dst, src, diter, siter); ok {
 		return copied, nil
 	}
 	return storage.CopyIter(dst.rtype(), dst.hdr(), src.hdr(), diter, siter), nil
+}
+
+// copyMaskIter copies the elements of a mask that the iterators walk. The iterators are reset afterwards.
+func copyMaskIter(dst, src []bool, diter, siter Iterator) {
+	for {
+		i, err := diter.Next()
+		if err != nil {
+			break
+		}
+		j, err := siter.Next()
+		if err != nil {
+			break
+		}
+		dst[i] = src[j]
+	}
+	diter.Reset()
+	siter.Reset()
 }
 
 type scalarPtrCount struct {
