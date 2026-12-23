@@ -8,9 +8,10 @@ import (
 )
 
 // Gt performs a > b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gt failed")
@@ -18,9 +19,19 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Gt failed")
+	}
+	if incr {
+		retVal, err = e.Gt(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -93,9 +104,10 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 }
 
 // Gte performs a ≥ b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gte failed")
@@ -103,9 +115,19 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Gte failed")
+	}
+	if incr {
+		retVal, err = e.Gte(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -178,9 +200,10 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 }
 
 // Lt performs a < b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lt failed")
@@ -188,9 +211,19 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Lt failed")
+	}
+	if incr {
+		retVal, err = e.Lt(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -263,9 +296,10 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 }
 
 // Lte performs a ≤ b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lte failed")
@@ -273,9 +307,19 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Lte failed")
+	}
+	if incr {
+		retVal, err = e.Lte(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -348,9 +392,10 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 }
 
 // ElEq performs a == b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Eq failed")
@@ -358,9 +403,19 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Eq failed")
+	}
+	if incr {
+		retVal, err = e.ElEq(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -433,9 +488,10 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 }
 
 // ElNe performs a ≠ b elementwise. Both a and b must have the same shape.
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
-//UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
+// UseUnsafe() will ensure that the same type is returned.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Ne failed")
@@ -443,9 +499,19 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, a.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Ne failed")
+	}
+	if incr {
+		retVal, err = e.ElNe(a, b, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -518,9 +584,10 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 }
 
 // GtScalar performs t > s elementwise. The leftTensor parameter indicates if the tensor is the left operand. Only scalar types are accepted in s
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
 // UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(t, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gt failed")
@@ -532,9 +599,19 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Gt failed")
+	}
+	if incr {
+		retVal, err = e.GtScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -647,9 +724,10 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 }
 
 // GteScalar performs t ≥ s elementwise. The leftTensor parameter indicates if the tensor is the left operand. Only scalar types are accepted in s
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
 // UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(t, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gte failed")
@@ -661,9 +739,19 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Gte failed")
+	}
+	if incr {
+		retVal, err = e.GteScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -776,9 +864,10 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 }
 
 // LtScalar performs t < s elementwise. The leftTensor parameter indicates if the tensor is the left operand. Only scalar types are accepted in s
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
 // UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(t, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lt failed")
@@ -790,9 +879,19 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Lt failed")
+	}
+	if incr {
+		retVal, err = e.LtScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -905,9 +1004,10 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 }
 
 // LteScalar performs t ≤ s elementwise. The leftTensor parameter indicates if the tensor is the left operand. Only scalar types are accepted in s
-// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse().
+// Acceptable FuncOpts are: UseUnsafe(), AsSameType(), WithReuse(), WithIncr().
 // UseUnsafe() will ensure that the same type is returned.
-// Tensors used in WithReuse has to have the same Dtype as the return value's Dtype.
+// Tensors used in WithReuse are written booleans if that is their Dtype, or zeros and ones if they have the Dtype of the operands.
+// Tensors used in WithIncr must have the Dtype of the operands. Zeros and ones are added to them.
 func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(t, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lte failed")
@@ -919,9 +1019,19 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Lte failed")
+	}
+	if incr {
+		retVal, err = e.LteScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -1044,9 +1154,19 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Eq failed")
+	}
+	if incr {
+		retVal, err = e.EqScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -1169,9 +1289,19 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
+	var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, t.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "Ne failed")
+	}
+	if incr {
+		retVal, err = e.NeScalar(t, s, leftTensor, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true

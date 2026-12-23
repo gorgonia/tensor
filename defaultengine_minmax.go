@@ -19,9 +19,13 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
+	var safe, incr bool
+	if reuse, safe, _, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		retVal, err = e.MinBetween(a, b)
+		return e.addToIncr(reuse, retVal, err)
 	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -85,9 +89,13 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
-	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
+	var safe, incr bool
+	if reuse, safe, _, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		retVal, err = e.MaxBetween(a, b)
+		return e.addToIncr(reuse, retVal, err)
 	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -155,9 +163,13 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
+	var safe, incr bool
+	if reuse, safe, _, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		retVal, err = e.MinBetweenScalar(t, s, leftTensor)
+		return e.addToIncr(reuse, retVal, err)
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -255,9 +267,13 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
-	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
+	var safe, incr bool
+	if reuse, safe, _, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		retVal, err = e.MaxBetweenScalar(t, s, leftTensor)
+		return e.addToIncr(reuse, retVal, err)
 	}
 	a := t
 	typ := t.Dtype().Type
