@@ -21,8 +21,50 @@ func (h *Header) TypedCap(t reflect.Type) int {
 	return cap(h.Raw) / int(t.Size())
 }
 
+// HasPointers reports whether values of type t contain pointers, such as strings. The garbage collector has to see
+// these pointers, so the values cannot be stored in a []byte, or copied as bytes.
+func HasPointers(t reflect.Type) bool {
+	switch k := t.Kind(); {
+	case k >= reflect.Bool && k <= reflect.Complex128:
+		return false
+	case k == reflect.Array:
+		return t.Len() > 0 && HasPointers(t.Elem())
+	case k == reflect.Struct:
+		for i := 0; i < t.NumField(); i++ {
+			if HasPointers(t.Field(i).Type) {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// Make allocates memory for n values of type t.
+func Make(t reflect.Type, n int) []byte {
+	if !HasPointers(t) {
+		return make([]byte, n*int(t.Size()))
+	}
+	return AsByteSlice(reflect.MakeSlice(reflect.SliceOf(t), n, n).Interface())
+}
+
+// CopyBytes copies values of type t from src to dst, and returns the number of bytes that were copied.
+// Both have to start at the start of a value.
+func CopyBytes(t reflect.Type, dst, src []byte) int {
+	if !HasPointers(t) {
+		return copy(dst, src)
+	}
+	size := int(t.Size())
+	return size * reflect.Copy(typedSlice(t, dst), typedSlice(t, src))
+}
+
+// typedSlice returns the values of type t that are in raw, as a slice.
+func typedSlice(t reflect.Type, raw []byte) reflect.Value {
+	return reflect.SliceAt(t, unsafe.Pointer(unsafe.SliceData(raw)), len(raw)/int(t.Size()))
+}
+
 func Copy(t reflect.Type, dst, src *Header) int {
-	copied := copy(dst.Raw, src.Raw)
+	copied := CopyBytes(t, dst.Raw, src.Raw)
 	return copied / int(t.Size())
 }
 
@@ -35,7 +77,7 @@ func CopySliced(t reflect.Type, dst *Header, dstart, dend int, src *Header, ssta
 	de := dend * size
 	ss := sstart * size
 	se := send * size
-	copied := copy(dstBA[ds:de], srcBA[ss:se])
+	copied := CopyBytes(t, dstBA[ds:de], srcBA[ss:se])
 	return copied / size
 }
 
@@ -53,7 +95,7 @@ func Fill(t reflect.Type, dst, src *Header) int {
 
 	dstart := 0
 	for {
-		copied := copy(dstBA[dstart:], srcBA)
+		copied := CopyBytes(t, dstBA[dstart:], srcBA)
 		dstart += copied
 		if copied < lenSrc {
 			break
@@ -66,6 +108,7 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 	dstBA := dst.Raw
 	srcBA := src.Raw
 	size := int(t.Size())
+	hasPointers := HasPointers(t)
 
 	var idx, jdx, i, j, count int
 	var err error
@@ -84,7 +127,11 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 		}
 		i = idx * size
 		j = jdx * size
-		copy(dstBA[i:i+size], srcBA[j:j+size])
+		if hasPointers {
+			CopyBytes(t, dstBA[i:i+size], srcBA[j:j+size])
+		} else {
+			copy(dstBA[i:i+size], srcBA[j:j+size])
+		}
 		// dstBA[i : i+size] = srcBA[j : j+size]
 		count++
 	}
@@ -102,12 +149,8 @@ func AsByteSlice(x interface{}) []byte {
 	xV := reflect.ValueOf(x)
 	xT := reflect.TypeOf(x).Elem() // expects a []T
 
-	hdr := reflect.SliceHeader{
-		Data: xV.Pointer(),
-		Len:  xV.Len() * int(xT.Size()),
-		Cap:  xV.Cap() * int(xT.Size()),
-	}
-	return *(*[]byte)(unsafe.Pointer(&hdr))
+	size := int(xT.Size())
+	return unsafe.Slice((*byte)(xV.UnsafePointer()), xV.Cap()*size)[:xV.Len()*size]
 }
 
 func FromMemory(ptr uintptr, memsize uintptr) []byte {

@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"github.com/pkg/errors"
+	"gorgonia.org/tensor/internal/storage"
 )
 
 // This file contains code for the execution engine to stack tensors
@@ -25,22 +26,29 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 		cur++
 	}
 
-	info := t.Info()
+	allRowMajor, allColMajor, masked := true, t.DataOrder().IsColMajor(), false
+	for _, T := range append([]DenseTensor{t}, others...) {
+		if !T.Shape().Eq(shape) {
+			return nil, errors.Errorf(shapeMismatch, shape, T.Shape())
+		}
+		if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
+			masked = true
+		}
+		allRowMajor = allRowMajor && isRowMajor(T)
+		allColMajor = allColMajor && isColMajor(T)
+	}
+	allNoMat := !masked && (allRowMajor || allColMajor)
+
+	// the result is in row major order, unless all the tensors are in col major order
 	var newStrides []int
-	if info.o.IsColMajor() {
+	var o DataOrder
+	if allNoMat && !allRowMajor {
+		o = ColMajor
 		newStrides = newShape.CalcStridesColMajor()
 	} else {
 		newStrides = newShape.CalcStrides()
-
 	}
-	ap := MakeAP(newShape, newStrides, info.o, info.Δ)
-
-	allNoMat := !t.RequiresIterator()
-	for _, ot := range others {
-		if allNoMat && ot.RequiresIterator() {
-			allNoMat = false
-		}
-	}
+	ap := MakeAP(newShape, newStrides, o, t.Info().Δ)
 
 	retVal = recycledDense(t.Dtype(), ap.Shape(), WithEngine(e))
 	retVal.setAP(&ap)
@@ -58,8 +66,8 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 }
 
 func (e StdEng) denseSimpleStack(t, retVal DenseTensor, axis int, others []DenseTensor) DenseTensor {
-	switch axis {
-	case 0:
+	switch {
+	case axis == 0 && !retVal.DataOrder().IsColMajor():
 		copyDense(retVal, t)
 		next := t.len()
 		for _, ot := range others {
@@ -105,6 +113,9 @@ func (e StdEng) denseViewStack(t, retVal DenseTensor, axis int, others []DenseTe
 }
 
 func (e StdEng) doViewStack(t, retVal DenseTensor, axisStride, batches int, it Iterator, others []DenseTensor, its []Iterator) error {
+	if storage.HasPointers(t.rtype()) {
+		return e.doViewStackArbitrary(t, retVal, axisStride, batches, it, others, its)
+	}
 	switch int(t.Dtype().Size()) {
 	case 1:
 		return e.doViewStack1(t, retVal, axisStride, batches, it, others, its)
@@ -365,7 +376,8 @@ func (e StdEng) doViewStack8(t, retVal DenseTensor, axisStride, batches int, it 
 
 func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches int, it Iterator, others []DenseTensor, its []Iterator) (err error) {
 	dt := t.Dtype()
-	data := retVal.hdr().Raw[:0] // truncate to 0
+	data := retVal.hdr().Raw
+	var written int
 	size := int(dt.Size())
 	var mask []bool
 	var retIsMasked bool
@@ -394,8 +406,7 @@ func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches 
 			if err != nil {
 				break
 			}
-			v := bs[id*size : id*size+size]
-			data = append(data, v...)
+			written += storage.CopyBytes(dt.Type, data[written:], bs[id*size:id*size+size])
 			if isMasked {
 				mask = append(mask, tmask[id])
 			}

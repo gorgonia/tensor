@@ -1099,6 +1099,15 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Add(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
@@ -1106,12 +1115,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Ints()
 
 		switch {
-		case as && bs:
-			VecAddI(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVI(at[0], bt, it)
 		case !as && bs:
@@ -1126,12 +1129,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int8s()
 
 		switch {
-		case as && bs:
-			VecAddI8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVI8(at[0], bt, it)
 		case !as && bs:
@@ -1146,12 +1143,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int16s()
 
 		switch {
-		case as && bs:
-			VecAddI16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVI16(at[0], bt, it)
 		case !as && bs:
@@ -1166,12 +1157,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int32s()
 
 		switch {
-		case as && bs:
-			VecAddI32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVI32(at[0], bt, it)
 		case !as && bs:
@@ -1186,12 +1171,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int64s()
 
 		switch {
-		case as && bs:
-			VecAddI64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVI64(at[0], bt, it)
 		case !as && bs:
@@ -1206,12 +1185,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uints()
 
 		switch {
-		case as && bs:
-			VecAddU(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVU(at[0], bt, it)
 		case !as && bs:
@@ -1226,12 +1199,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint8s()
 
 		switch {
-		case as && bs:
-			VecAddU8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVU8(at[0], bt, it)
 		case !as && bs:
@@ -1246,12 +1213,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint16s()
 
 		switch {
-		case as && bs:
-			VecAddU16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVU16(at[0], bt, it)
 		case !as && bs:
@@ -1266,12 +1227,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint32s()
 
 		switch {
-		case as && bs:
-			VecAddU32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVU32(at[0], bt, it)
 		case !as && bs:
@@ -1286,12 +1241,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint64s()
 
 		switch {
-		case as && bs:
-			VecAddU64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVU64(at[0], bt, it)
 		case !as && bs:
@@ -1306,12 +1255,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecAddF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -1326,12 +1269,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecAddF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -1346,12 +1283,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex64s()
 
 		switch {
-		case as && bs:
-			VecAddC64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVC64(at[0], bt, it)
 		case !as && bs:
@@ -1366,12 +1297,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex128s()
 
 		switch {
-		case as && bs:
-			VecAddC128(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVC128(at[0], bt, it)
 		case !as && bs:
@@ -1386,12 +1311,6 @@ func (e E) AddIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Strings()
 
 		switch {
-		case as && bs:
-			VecAddStr(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			AddIncrSVStr(at[0], bt, it)
 		case !as && bs:
@@ -1413,6 +1332,15 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Sub(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
@@ -1420,12 +1348,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Ints()
 
 		switch {
-		case as && bs:
-			VecSubI(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVI(at[0], bt, it)
 		case !as && bs:
@@ -1440,12 +1362,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int8s()
 
 		switch {
-		case as && bs:
-			VecSubI8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVI8(at[0], bt, it)
 		case !as && bs:
@@ -1460,12 +1376,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int16s()
 
 		switch {
-		case as && bs:
-			VecSubI16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVI16(at[0], bt, it)
 		case !as && bs:
@@ -1480,12 +1390,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int32s()
 
 		switch {
-		case as && bs:
-			VecSubI32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVI32(at[0], bt, it)
 		case !as && bs:
@@ -1500,12 +1404,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int64s()
 
 		switch {
-		case as && bs:
-			VecSubI64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVI64(at[0], bt, it)
 		case !as && bs:
@@ -1520,12 +1418,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uints()
 
 		switch {
-		case as && bs:
-			VecSubU(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVU(at[0], bt, it)
 		case !as && bs:
@@ -1540,12 +1432,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint8s()
 
 		switch {
-		case as && bs:
-			VecSubU8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVU8(at[0], bt, it)
 		case !as && bs:
@@ -1560,12 +1446,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint16s()
 
 		switch {
-		case as && bs:
-			VecSubU16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVU16(at[0], bt, it)
 		case !as && bs:
@@ -1580,12 +1460,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint32s()
 
 		switch {
-		case as && bs:
-			VecSubU32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVU32(at[0], bt, it)
 		case !as && bs:
@@ -1600,12 +1474,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint64s()
 
 		switch {
-		case as && bs:
-			VecSubU64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVU64(at[0], bt, it)
 		case !as && bs:
@@ -1620,12 +1488,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecSubF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -1640,12 +1502,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecSubF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -1660,12 +1516,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex64s()
 
 		switch {
-		case as && bs:
-			VecSubC64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVC64(at[0], bt, it)
 		case !as && bs:
@@ -1680,12 +1530,6 @@ func (e E) SubIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex128s()
 
 		switch {
-		case as && bs:
-			VecSubC128(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			SubIncrSVC128(at[0], bt, it)
 		case !as && bs:
@@ -1707,6 +1551,15 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Mul(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
@@ -1714,12 +1567,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Ints()
 
 		switch {
-		case as && bs:
-			VecMulI(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVI(at[0], bt, it)
 		case !as && bs:
@@ -1734,12 +1581,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int8s()
 
 		switch {
-		case as && bs:
-			VecMulI8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVI8(at[0], bt, it)
 		case !as && bs:
@@ -1754,12 +1595,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int16s()
 
 		switch {
-		case as && bs:
-			VecMulI16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVI16(at[0], bt, it)
 		case !as && bs:
@@ -1774,12 +1609,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int32s()
 
 		switch {
-		case as && bs:
-			VecMulI32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVI32(at[0], bt, it)
 		case !as && bs:
@@ -1794,12 +1623,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int64s()
 
 		switch {
-		case as && bs:
-			VecMulI64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVI64(at[0], bt, it)
 		case !as && bs:
@@ -1814,12 +1637,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uints()
 
 		switch {
-		case as && bs:
-			VecMulU(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVU(at[0], bt, it)
 		case !as && bs:
@@ -1834,12 +1651,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint8s()
 
 		switch {
-		case as && bs:
-			VecMulU8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVU8(at[0], bt, it)
 		case !as && bs:
@@ -1854,12 +1665,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint16s()
 
 		switch {
-		case as && bs:
-			VecMulU16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVU16(at[0], bt, it)
 		case !as && bs:
@@ -1874,12 +1679,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint32s()
 
 		switch {
-		case as && bs:
-			VecMulU32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVU32(at[0], bt, it)
 		case !as && bs:
@@ -1894,12 +1693,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint64s()
 
 		switch {
-		case as && bs:
-			VecMulU64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVU64(at[0], bt, it)
 		case !as && bs:
@@ -1914,12 +1707,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecMulF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -1934,12 +1721,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecMulF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -1954,12 +1735,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex64s()
 
 		switch {
-		case as && bs:
-			VecMulC64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVC64(at[0], bt, it)
 		case !as && bs:
@@ -1974,12 +1749,6 @@ func (e E) MulIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex128s()
 
 		switch {
-		case as && bs:
-			VecMulC128(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			MulIncrSVC128(at[0], bt, it)
 		case !as && bs:
@@ -2001,6 +1770,15 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Div(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
@@ -2008,12 +1786,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Ints()
 
 		switch {
-		case as && bs:
-			VecDivI(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVI(at[0], bt, it)
 		case !as && bs:
@@ -2028,12 +1800,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int8s()
 
 		switch {
-		case as && bs:
-			VecDivI8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVI8(at[0], bt, it)
 		case !as && bs:
@@ -2048,12 +1814,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int16s()
 
 		switch {
-		case as && bs:
-			VecDivI16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVI16(at[0], bt, it)
 		case !as && bs:
@@ -2068,12 +1828,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int32s()
 
 		switch {
-		case as && bs:
-			VecDivI32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVI32(at[0], bt, it)
 		case !as && bs:
@@ -2088,12 +1842,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int64s()
 
 		switch {
-		case as && bs:
-			VecDivI64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVI64(at[0], bt, it)
 		case !as && bs:
@@ -2108,12 +1856,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uints()
 
 		switch {
-		case as && bs:
-			VecDivU(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVU(at[0], bt, it)
 		case !as && bs:
@@ -2128,12 +1870,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint8s()
 
 		switch {
-		case as && bs:
-			VecDivU8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVU8(at[0], bt, it)
 		case !as && bs:
@@ -2148,12 +1884,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint16s()
 
 		switch {
-		case as && bs:
-			VecDivU16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVU16(at[0], bt, it)
 		case !as && bs:
@@ -2168,12 +1898,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint32s()
 
 		switch {
-		case as && bs:
-			VecDivU32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVU32(at[0], bt, it)
 		case !as && bs:
@@ -2188,12 +1912,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint64s()
 
 		switch {
-		case as && bs:
-			VecDivU64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVU64(at[0], bt, it)
 		case !as && bs:
@@ -2208,12 +1926,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecDivF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -2228,12 +1940,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecDivF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -2248,12 +1954,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex64s()
 
 		switch {
-		case as && bs:
-			VecDivC64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVC64(at[0], bt, it)
 		case !as && bs:
@@ -2268,12 +1968,6 @@ func (e E) DivIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex128s()
 
 		switch {
-		case as && bs:
-			VecDivC128(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			DivIncrSVC128(at[0], bt, it)
 		case !as && bs:
@@ -2295,6 +1989,15 @@ func (e E) PowIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Pow(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Float32:
 		at := a.Float32s()
@@ -2302,12 +2005,6 @@ func (e E) PowIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecPowF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			PowIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -2322,12 +2019,6 @@ func (e E) PowIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecPowF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			PowIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -2342,12 +2033,6 @@ func (e E) PowIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex64s()
 
 		switch {
-		case as && bs:
-			VecPowC64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			PowIncrSVC64(at[0], bt, it)
 		case !as && bs:
@@ -2362,12 +2047,6 @@ func (e E) PowIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Complex128s()
 
 		switch {
-		case as && bs:
-			VecPowC128(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			PowIncrSVC128(at[0], bt, it)
 		case !as && bs:
@@ -2389,6 +2068,15 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Mod(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
@@ -2396,12 +2084,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Ints()
 
 		switch {
-		case as && bs:
-			VecModI(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVI(at[0], bt, it)
 		case !as && bs:
@@ -2416,12 +2098,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int8s()
 
 		switch {
-		case as && bs:
-			VecModI8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVI8(at[0], bt, it)
 		case !as && bs:
@@ -2436,12 +2112,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int16s()
 
 		switch {
-		case as && bs:
-			VecModI16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVI16(at[0], bt, it)
 		case !as && bs:
@@ -2456,12 +2126,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int32s()
 
 		switch {
-		case as && bs:
-			VecModI32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVI32(at[0], bt, it)
 		case !as && bs:
@@ -2476,12 +2140,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Int64s()
 
 		switch {
-		case as && bs:
-			VecModI64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVI64(at[0], bt, it)
 		case !as && bs:
@@ -2496,12 +2154,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uints()
 
 		switch {
-		case as && bs:
-			VecModU(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVU(at[0], bt, it)
 		case !as && bs:
@@ -2516,12 +2168,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint8s()
 
 		switch {
-		case as && bs:
-			VecModU8(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVU8(at[0], bt, it)
 		case !as && bs:
@@ -2536,12 +2182,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint16s()
 
 		switch {
-		case as && bs:
-			VecModU16(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVU16(at[0], bt, it)
 		case !as && bs:
@@ -2556,12 +2196,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint32s()
 
 		switch {
-		case as && bs:
-			VecModU32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVU32(at[0], bt, it)
 		case !as && bs:
@@ -2576,12 +2210,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Uint64s()
 
 		switch {
-		case as && bs:
-			VecModU64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVU64(at[0], bt, it)
 		case !as && bs:
@@ -2596,12 +2224,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float32s()
 
 		switch {
-		case as && bs:
-			VecModF32(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVF32(at[0], bt, it)
 		case !as && bs:
@@ -2616,12 +2238,6 @@ func (e E) ModIncr(t reflect.Type, a *storage.Header, b *storage.Header, incr *s
 		it := incr.Float64s()
 
 		switch {
-		case as && bs:
-			VecModF64(at, bt)
-			if !is {
-				return e.Add(t, incr, a)
-			}
-			it[0] += at[0]
 		case as && !bs:
 			ModIncrSVF64(at[0], bt, it)
 		case !as && bs:
@@ -3726,19 +3342,21 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Add(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
 		bt := b.Ints()
 		it := incr.Ints()
 		switch {
-		case as && bs:
-			VecAddI(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVI(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3751,13 +3369,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int8s()
 		it := incr.Int8s()
 		switch {
-		case as && bs:
-			VecAddI8(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVI8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3770,13 +3381,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int16s()
 		it := incr.Int16s()
 		switch {
-		case as && bs:
-			VecAddI16(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVI16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3789,13 +3393,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int32s()
 		it := incr.Int32s()
 		switch {
-		case as && bs:
-			VecAddI32(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVI32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3808,13 +3405,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int64s()
 		it := incr.Int64s()
 		switch {
-		case as && bs:
-			VecAddI64(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVI64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3827,13 +3417,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uints()
 		it := incr.Uints()
 		switch {
-		case as && bs:
-			VecAddU(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVU(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3846,13 +3429,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint8s()
 		it := incr.Uint8s()
 		switch {
-		case as && bs:
-			VecAddU8(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVU8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3865,13 +3441,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint16s()
 		it := incr.Uint16s()
 		switch {
-		case as && bs:
-			VecAddU16(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVU16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3884,13 +3453,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint32s()
 		it := incr.Uint32s()
 		switch {
-		case as && bs:
-			VecAddU32(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVU32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3903,13 +3465,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint64s()
 		it := incr.Uint64s()
 		switch {
-		case as && bs:
-			VecAddU64(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVU64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3922,13 +3477,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecAddF32(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3941,13 +3489,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecAddF64(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3960,13 +3501,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex64s()
 		it := incr.Complex64s()
 		switch {
-		case as && bs:
-			VecAddC64(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVC64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3979,13 +3513,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex128s()
 		it := incr.Complex128s()
 		switch {
-		case as && bs:
-			VecAddC128(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVC128(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -3998,13 +3525,6 @@ func (e E) AddIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Strings()
 		it := incr.Strings()
 		switch {
-		case as && bs:
-			VecAddStr(at, bt)
-			if !is {
-				return e.AddIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return AddIterIncrSVStr(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4026,19 +3546,21 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Sub(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
 		bt := b.Ints()
 		it := incr.Ints()
 		switch {
-		case as && bs:
-			VecSubI(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVI(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4051,13 +3573,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int8s()
 		it := incr.Int8s()
 		switch {
-		case as && bs:
-			VecSubI8(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVI8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4070,13 +3585,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int16s()
 		it := incr.Int16s()
 		switch {
-		case as && bs:
-			VecSubI16(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVI16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4089,13 +3597,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int32s()
 		it := incr.Int32s()
 		switch {
-		case as && bs:
-			VecSubI32(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVI32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4108,13 +3609,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int64s()
 		it := incr.Int64s()
 		switch {
-		case as && bs:
-			VecSubI64(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVI64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4127,13 +3621,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uints()
 		it := incr.Uints()
 		switch {
-		case as && bs:
-			VecSubU(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVU(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4146,13 +3633,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint8s()
 		it := incr.Uint8s()
 		switch {
-		case as && bs:
-			VecSubU8(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVU8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4165,13 +3645,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint16s()
 		it := incr.Uint16s()
 		switch {
-		case as && bs:
-			VecSubU16(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVU16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4184,13 +3657,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint32s()
 		it := incr.Uint32s()
 		switch {
-		case as && bs:
-			VecSubU32(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVU32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4203,13 +3669,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint64s()
 		it := incr.Uint64s()
 		switch {
-		case as && bs:
-			VecSubU64(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVU64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4222,13 +3681,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecSubF32(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4241,13 +3693,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecSubF64(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4260,13 +3705,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex64s()
 		it := incr.Complex64s()
 		switch {
-		case as && bs:
-			VecSubC64(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVC64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4279,13 +3717,6 @@ func (e E) SubIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex128s()
 		it := incr.Complex128s()
 		switch {
-		case as && bs:
-			VecSubC128(at, bt)
-			if !is {
-				return e.SubIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return SubIterIncrSVC128(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4307,19 +3738,21 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Mul(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
 		bt := b.Ints()
 		it := incr.Ints()
 		switch {
-		case as && bs:
-			VecMulI(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVI(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4332,13 +3765,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int8s()
 		it := incr.Int8s()
 		switch {
-		case as && bs:
-			VecMulI8(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVI8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4351,13 +3777,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int16s()
 		it := incr.Int16s()
 		switch {
-		case as && bs:
-			VecMulI16(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVI16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4370,13 +3789,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int32s()
 		it := incr.Int32s()
 		switch {
-		case as && bs:
-			VecMulI32(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVI32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4389,13 +3801,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int64s()
 		it := incr.Int64s()
 		switch {
-		case as && bs:
-			VecMulI64(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVI64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4408,13 +3813,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uints()
 		it := incr.Uints()
 		switch {
-		case as && bs:
-			VecMulU(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVU(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4427,13 +3825,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint8s()
 		it := incr.Uint8s()
 		switch {
-		case as && bs:
-			VecMulU8(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVU8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4446,13 +3837,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint16s()
 		it := incr.Uint16s()
 		switch {
-		case as && bs:
-			VecMulU16(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVU16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4465,13 +3849,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint32s()
 		it := incr.Uint32s()
 		switch {
-		case as && bs:
-			VecMulU32(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVU32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4484,13 +3861,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint64s()
 		it := incr.Uint64s()
 		switch {
-		case as && bs:
-			VecMulU64(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVU64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4503,13 +3873,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecMulF32(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4522,13 +3885,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecMulF64(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4541,13 +3897,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex64s()
 		it := incr.Complex64s()
 		switch {
-		case as && bs:
-			VecMulC64(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVC64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4560,13 +3909,6 @@ func (e E) MulIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex128s()
 		it := incr.Complex128s()
 		switch {
-		case as && bs:
-			VecMulC128(at, bt)
-			if !is {
-				return e.MulIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return MulIterIncrSVC128(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4588,19 +3930,21 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Div(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
 		bt := b.Ints()
 		it := incr.Ints()
 		switch {
-		case as && bs:
-			VecDivI(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVI(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4613,13 +3957,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int8s()
 		it := incr.Int8s()
 		switch {
-		case as && bs:
-			VecDivI8(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVI8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4632,13 +3969,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int16s()
 		it := incr.Int16s()
 		switch {
-		case as && bs:
-			VecDivI16(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVI16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4651,13 +3981,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int32s()
 		it := incr.Int32s()
 		switch {
-		case as && bs:
-			VecDivI32(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVI32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4670,13 +3993,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int64s()
 		it := incr.Int64s()
 		switch {
-		case as && bs:
-			VecDivI64(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVI64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4689,13 +4005,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uints()
 		it := incr.Uints()
 		switch {
-		case as && bs:
-			VecDivU(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVU(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4708,13 +4017,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint8s()
 		it := incr.Uint8s()
 		switch {
-		case as && bs:
-			VecDivU8(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVU8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4727,13 +4029,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint16s()
 		it := incr.Uint16s()
 		switch {
-		case as && bs:
-			VecDivU16(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVU16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4746,13 +4041,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint32s()
 		it := incr.Uint32s()
 		switch {
-		case as && bs:
-			VecDivU32(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVU32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4765,13 +4053,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint64s()
 		it := incr.Uint64s()
 		switch {
-		case as && bs:
-			VecDivU64(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVU64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4784,13 +4065,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecDivF32(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4803,13 +4077,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecDivF64(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4822,13 +4089,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex64s()
 		it := incr.Complex64s()
 		switch {
-		case as && bs:
-			VecDivC64(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVC64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4841,13 +4101,6 @@ func (e E) DivIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex128s()
 		it := incr.Complex128s()
 		switch {
-		case as && bs:
-			VecDivC128(at, bt)
-			if !is {
-				return e.DivIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return DivIterIncrSVC128(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4869,19 +4122,21 @@ func (e E) PowIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Pow(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Float32:
 		at := a.Float32s()
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecPowF32(at, bt)
-			if !is {
-				return e.PowIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return PowIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4894,13 +4149,6 @@ func (e E) PowIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecPowF64(at, bt)
-			if !is {
-				return e.PowIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return PowIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4913,13 +4161,6 @@ func (e E) PowIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex64s()
 		it := incr.Complex64s()
 		switch {
-		case as && bs:
-			VecPowC64(at, bt)
-			if !is {
-				return e.PowIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return PowIterIncrSVC64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4932,13 +4173,6 @@ func (e E) PowIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Complex128s()
 		it := incr.Complex128s()
 		switch {
-		case as && bs:
-			VecPowC128(at, bt)
-			if !is {
-				return e.PowIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return PowIterIncrSVC128(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4960,19 +4194,21 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.Mod(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 	case Int:
 		at := a.Ints()
 		bt := b.Ints()
 		it := incr.Ints()
 		switch {
-		case as && bs:
-			VecModI(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVI(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -4985,13 +4221,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int8s()
 		it := incr.Int8s()
 		switch {
-		case as && bs:
-			VecModI8(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVI8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5004,13 +4233,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int16s()
 		it := incr.Int16s()
 		switch {
-		case as && bs:
-			VecModI16(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVI16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5023,13 +4245,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int32s()
 		it := incr.Int32s()
 		switch {
-		case as && bs:
-			VecModI32(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVI32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5042,13 +4257,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Int64s()
 		it := incr.Int64s()
 		switch {
-		case as && bs:
-			VecModI64(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVI64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5061,13 +4269,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uints()
 		it := incr.Uints()
 		switch {
-		case as && bs:
-			VecModU(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVU(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5080,13 +4281,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint8s()
 		it := incr.Uint8s()
 		switch {
-		case as && bs:
-			VecModU8(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVU8(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5099,13 +4293,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint16s()
 		it := incr.Uint16s()
 		switch {
-		case as && bs:
-			VecModU16(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVU16(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5118,13 +4305,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint32s()
 		it := incr.Uint32s()
 		switch {
-		case as && bs:
-			VecModU32(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVU32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5137,13 +4317,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Uint64s()
 		it := incr.Uint64s()
 		switch {
-		case as && bs:
-			VecModU64(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVU64(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5156,13 +4329,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float32s()
 		it := incr.Float32s()
 		switch {
-		case as && bs:
-			VecModF32(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVF32(at[0], bt, it, bit, iit)
 		case !as && bs:
@@ -5175,13 +4341,6 @@ func (e E) ModIterIncr(t reflect.Type, a *storage.Header, b *storage.Header, inc
 		bt := b.Float64s()
 		it := incr.Float64s()
 		switch {
-		case as && bs:
-			VecModF64(at, bt)
-			if !is {
-				return e.ModIter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return ModIterIncrSVF64(at[0], bt, it, bit, iit)
 		case !as && bs:
