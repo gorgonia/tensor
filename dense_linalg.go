@@ -28,7 +28,7 @@ func (t *Dense) Inner(other Tensor) (retVal interface{}, err error) {
 
 	// we do this check instead of the more common t.Shape()[1] != other.Shape()[0],
 	// basically to ensure a similarity with numpy's dot and vectors.
-	if t.len() != other.DataSize() {
+	if t.Shape().TotalSize() != other.Shape().TotalSize() {
 		return nil, errors.Errorf(shapeMismatch, t.Shape(), other.Shape())
 	}
 
@@ -185,8 +185,10 @@ func (t *Dense) Outer(other Tensor, opts ...FuncOpt) (retVal *Dense, err error) 
 	e := t.e
 
 	// DGER does not have any beta. So the values have to be zeroed first if the tensor is to be reused
-	retVal.Zero()
 	if op, ok := e.(OuterProder); ok {
+		if other, err = zeroForOuter(retVal, &t, other); err != nil {
+			return nil, errors.Wrapf(err, opFail, "Outer")
+		}
 		if err = op.Outer(t, other, retVal); err != nil {
 			return nil, errors.Wrapf(err, opFail, "engine.uter")
 		}
@@ -256,8 +258,13 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 	}
 
 	// we borrowClone because we don't want to touch the original Tensors
-	doT := t.Clone().(*Dense)
-	doOther := other.Clone().(*Dense)
+	var doT, doOther *Dense
+	if doT, err = cloneWithoutGaps(t); err != nil {
+		return
+	}
+	if doOther, err = cloneWithoutGaps(other.(*Dense)); err != nil {
+		return
+	}
 	defer ReturnTensor(doT)
 	defer ReturnTensor(doOther)
 
@@ -358,6 +365,13 @@ func handleReuse(reuse Tensor, expectedShape Shape, safe bool) (retVal *Dense, e
 			return
 		}
 		if !safe {
+			return
+		}
+		if retVal.len() != retVal.Shape().TotalSize() && !retVal.IsScalar() {
+			// a view with gaps between its elements cannot be reshaped, because the gaps belong to another tensor
+			if retVal.Dims() != expectedShape.Dims() || !retVal.Shape().Eq(expectedShape) {
+				return nil, errors.Errorf(shapeMismatch, expectedShape, retVal.Shape())
+			}
 			return
 		}
 		if err = reuseCheckShape(retVal, expectedShape); err != nil {

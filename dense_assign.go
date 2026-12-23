@@ -81,7 +81,10 @@ func assignArray(dest, src DenseTensor) (err error) {
 	}
 
 	var newStrides []int
-	if newStrides, err = BroadcastStrides(dest.Shape(), tmpShape, dstrides, tmpStrides); err != nil {
+	if dest.Shape().IsVector() && tmpShape.IsVector() && dest.Shape().TotalSize() == tmpShape.TotalSize() {
+		// there is nothing to broadcast. All the strides are needed, because a row vector uses the last one
+		newStrides = tmpStrides
+	} else if newStrides, err = BroadcastStrides(dest.Shape(), tmpShape, dstrides, tmpStrides); err != nil {
 		err = errors.Wrapf(err, "BroadcastStrides failed")
 		return
 	}

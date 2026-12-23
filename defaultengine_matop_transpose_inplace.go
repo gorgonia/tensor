@@ -4,6 +4,7 @@ package tensor
 
 import (
 	"github.com/pkg/errors"
+	"gorgonia.org/tensor/internal/storage"
 )
 
 func (e StdEng) Transpose(a Tensor, expStrides []int) error {
@@ -24,6 +25,11 @@ func (e StdEng) denseTranspose(a DenseTensor, expStrides []int) {
 	}
 
 	e.transposeMask(a)
+
+	if storage.HasPointers(a.rtype()) {
+		e.denseTransposeArbitrary(a, expStrides)
+		return
+	}
 
 	switch a.rtype().Size() {
 	case 1:
@@ -286,8 +292,9 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 	track.Set(0)
 	track.Set(size - 1) // first and last element of a transposedon't change
 
-	saved := make([]byte, typeSize, typeSize)
-	tmp := make([]byte, typeSize, typeSize)
+	saved := storage.Make(rtype, 1)
+	tmp := storage.Make(rtype, 1)
+	zero := storage.Make(rtype, 1)
 	var i int
 	data := a.arr().Raw
 	if len(data) < 4*typeSize {
@@ -299,10 +306,8 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 		end := start + typeSize
 
 		if track.IsSet(i) && track.IsSet(dest) {
-			copy(data[start:end], saved)
-			for i := range saved {
-				saved[i] = 0
-			}
+			storage.CopyBytes(rtype, data[start:end], saved)
+			storage.CopyBytes(rtype, saved, zero)
 			for i < size && track.IsSet(i) {
 				i++
 			}
@@ -312,9 +317,9 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 			continue
 		}
 		track.Set(i)
-		copy(tmp, data[start:end])
-		copy(data[start:end], saved)
-		copy(saved, tmp)
+		storage.CopyBytes(rtype, tmp, data[start:end])
+		storage.CopyBytes(rtype, data[start:end], saved)
+		storage.CopyBytes(rtype, saved, tmp)
 		i = dest
 	}
 }
