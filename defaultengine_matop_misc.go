@@ -62,40 +62,41 @@ func (StdEng) denseRepeatCheck(t Tensor, axis int, repeats []int) (newShape Shap
 	return
 }
 
-func (StdEng) denseRepeat(t, reuse DenseTensor, newShape Shape, axis, size int, repeats []int) (retVal DenseTensor, err error) {
+func (e StdEng) denseRepeat(t, reuse DenseTensor, newShape Shape, axis, size int, repeats []int) (retVal DenseTensor, err error) {
 	d, err := assertDense(reuse)
 	if err != nil {
 		return nil, errors.Wrapf(err, "Repeat reuse is not a *Dense")
 	}
-	var outers int
-	if t.IsScalar() {
-		outers = 1
-	} else {
-		outers = ProdInts(t.Shape()[0:axis])
+	if t, d, err = e.repeatOperands(t, d); err != nil {
+		return nil, errors.Wrapf(err, opFail, "Repeat")
+	}
+	if DenseTensor(d) != reuse {
+		defer func() {
+			if err != nil {
+				return
+			}
+			if _, err = copyDenseIter(reuse, d, nil, nil); err != nil {
+				retVal = nil
+				return
+			}
+			retVal = reuse
+		}()
 	}
 
-	var stride, newStride int
-	if newShape.IsVector() || t.IsVector() {
-		stride = 1 // special case because CalcStrides() will return []int{1} as the strides for a vector
-	} else {
-		stride = t.ostrides()[axis]
-	}
-
-	if newShape.IsVector() {
-		newStride = 1
-	} else {
-		newStride = d.ostrides()[axis]
-	}
+	// both t and d are in row major order, and they have the same shape after the axis. When all the axes are repeated,
+	// or t is a scalar, newShape is the shape of a vector
+	outers := ProdInts(newShape[:axis])
+	stride := ProdInts(newShape[axis+1:])
+	newStride := stride
 
 	var destStart, srcStart int
 	// fastCopy is not bypassing the copyDenseSliced method to populate the output tensor
 	var fastCopy bool
 	var fce fastcopier
 	// we need an engine for fastCopying...
-	e := t.Engine()
-	// e can never be nil. Error would have occurred elsewhere
+	// the engine can never be nil. Error would have occurred elsewhere
 	var ok bool
-	if fce, ok = e.(fastcopier); ok {
+	if fce, ok = t.Engine().(fastcopier); ok {
 		fastCopy = true
 	}
 
@@ -132,6 +133,21 @@ func (StdEng) denseRepeat(t, reuse DenseTensor, newShape Shape, axis, size int, 
 		}
 	}
 	return d, nil
+}
+
+// repeatOperands returns tensors in row major order to repeat t with. The result has to be copied to d if d is not
+// returned.
+func (e StdEng) repeatOperands(t DenseTensor, d *Dense) (src DenseTensor, dest *Dense, err error) {
+	if src, err = rowMajorOperand(t, d); err != nil {
+		return nil, nil, err
+	}
+	if mask := rowMajorMask(t); mask != nil && src != t {
+		src.(*Dense).mask = mask
+	}
+	if isRowMajor(d) {
+		return src, d, nil
+	}
+	return src, recycledDense(d.Dtype(), d.Shape().Clone(), WithEngine(d.Engine())), nil
 }
 
 func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, stride, newStride int, repeats []int) error {
@@ -251,6 +267,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	ss := make([]Shape, len(Ts))
 	var err error
 	var isMasked bool
+	if mt, ok := a.(MaskedTensor); ok {
+		isMasked = mt.IsMasked()
+	}
 	for i, T := range Ts {
 		ss[i] = T.Shape()
 		if mt, ok := T.(MaskedTensor); ok {
@@ -302,7 +321,7 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 			T.reshape(T.Shape()[1])
 		case v.Shape().IsScalarEquiv() && T.Shape().IsScalarEquiv():
 			copyArray(v.arrPtr(), T.arrPtr())
-			if mt, ok := T.(MaskedTensor); ok {
+			if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
 				copy(v.mask, mt.Mask())
 			}
 			start = end
@@ -332,32 +351,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 			}
 		}
 
-		var vmask, Tmask []bool
-		vmask = v.mask
-		v.mask = nil
-		if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
-			Tmask = mt.Mask()
-			mt.SetMask(nil)
-
-		}
-
 		if err = assignArray(v, T); err != nil {
 			return nil, errors.Wrap(err, "Unable to assignArray in denseConcat")
 		}
-		// if it's a masked tensor, we copy the mask as well
-		if Tmask != nil {
-			if vmask != nil {
-				if cap(vmask) < len(Tmask) {
-					vmask2 := make([]bool, len(Tmask))
-					copy(vmask2, vmask)
-					vmask = vmask2
-				}
-				copy(vmask, Tmask)
-				v.SetMask(vmask)
-			}
-			// mt.SetMask(Tmask)
-		}
-
 		start = end
 	}
 

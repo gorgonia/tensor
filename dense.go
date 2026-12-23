@@ -239,8 +239,8 @@ func (t *Dense) Clone() interface{} {
 		retVal.makeArray(t.Len())
 
 		if !t.old.IsZero() {
-			retVal.old = t.old.Clone()
 			t.old.CloneTo(&retVal.old)
+			retVal.transposeWith = append([]int(nil), t.transposeWith...)
 		}
 		copyDense(retVal, t)
 		retVal.lock()
@@ -276,7 +276,7 @@ func (t *Dense) MaskFromDense(tts ...*Dense) {
 
 	//Only make mask if none already. This way one of the tts can be t itself
 
-	if len(t.mask) < t.DataSize() {
+	if !t.IsMasked() {
 		t.makeMask()
 	}
 
@@ -284,6 +284,11 @@ func (t *Dense) MaskFromDense(tts ...*Dense) {
 		if tt != nil {
 			n := len(tt.mask)
 			if hasMask[i] {
+				if tt != t && t.Dims() == tt.Dims() && t.Shape().Eq(tt.Shape()) && !sameInts(t.Strides(), tt.Strides()) {
+					// the same element is at another position in each mask
+					orMaskIter(t.mask, tt.mask, newFlatIterator(&t.AP), newFlatIterator(&tt.AP))
+					continue
+				}
 				for j := range t.mask {
 					t.mask[j] = t.mask[j] || tt.mask[j%n]
 				}
@@ -340,11 +345,7 @@ func (t *Dense) fix() {
 
 // makeMask adds a mask slice to tensor if required
 func (t *Dense) makeMask() {
-	var size int
-	size = t.shape.TotalSize()
-	if len(t.mask) >= size {
-		t.mask = t.mask[:size]
-	}
+	size := t.len() // for a view, this includes the gaps between its elements
 	if cap(t.mask) < size {
 		t.mask = make([]bool, size)
 	}
@@ -396,8 +397,11 @@ func (t *Dense) ShallowClone() *Dense {
 	retVal.flag = t.flag
 	retVal.array = t.array
 
-	retVal.old = t.old
-	retVal.transposeWith = t.transposeWith
+	if !t.old.IsZero() {
+		// both tensors return these to a pool, so they cannot share them
+		t.old.CloneTo(&retVal.old)
+		retVal.transposeWith = append([]int(nil), t.transposeWith...)
+	}
 	retVal.viewOf = t.viewOf
 	retVal.mask = t.mask
 	retVal.maskIsSoft = t.maskIsSoft
@@ -451,147 +455,146 @@ func (t *Dense) SoftenMask() bool {
 	return t.maskIsSoft
 }
 
-// MaskFromSlice makes mask from supplied slice
-func (t *Dense) MaskFromSlice(x interface{}) {
-	t.makeMask()
-	n := len(t.mask)
+// fillMask sets the elements of a mask whose values in a slice are not 0. Additional values are ignored.
+func fillMask(mask []bool, x interface{}) {
+	n := len(mask)
 	switch m := x.(type) {
 	case []bool:
-		copy(t.mask, m)
+		copy(mask, m)
 		return
 	case []int:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []int8:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []int16:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []int32:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []int64:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []uint:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []byte:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []uint16:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []uint32:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []uint64:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []float32:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []float64:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []complex64:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []complex128:
 		for i, v := range m {
-			if v != 0 {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != 0 {
+				mask[i] = true
 			}
 		}
 	case []string:
 		for i, v := range m {
-			if v != "" {
-				t.mask[i] = true
-			}
 			if i >= n {
 				return
+			}
+			if v != "" {
+				mask[i] = true
 			}
 		}
 	default:
