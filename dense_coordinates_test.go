@@ -54,6 +54,12 @@ func TestDense_negativeCoordinates(t *testing.T) {
 				}
 			}
 		}
+		if err := T.SetMaskAt(true, -1, -4); err != nil {
+			t.Errorf("%v: %v", name, err)
+		}
+		if m, _ := T.MaskAt(2, 0); !m {
+			t.Errorf("%v: SetMaskAt with negative coordinates did not mask the element", name)
+		}
 		if err := T.SetAt(100.0, -1, -1); err != nil {
 			t.Errorf("%v: %v", name, err)
 		}
@@ -66,6 +72,9 @@ func TestDense_negativeCoordinates(t *testing.T) {
 			}
 			if err := T.SetAt(1.0, coord...); err == nil {
 				t.Errorf("%v: expected an error when setting %v", name, coord)
+			}
+			if err := T.SetMaskAt(true, coord...); err == nil {
+				t.Errorf("%v: expected an error when masking %v", name, coord)
 			}
 		}
 	}
