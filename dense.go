@@ -624,9 +624,46 @@ func (t *Dense) Eq(other interface{}) bool {
 			return false
 		}
 
-		return t.array.Eq(&ot.array)
+		if hasSameLayout(t, ot) {
+			return t.array.Eq(&ot.array)
+		}
+		a, err := rowMajorElements(t)
+		if err != nil {
+			return false
+		}
+		b, err := rowMajorElements(ot)
+		if err != nil {
+			return false
+		}
+		return a.Eq(b)
 	}
 	return false
+}
+
+// hasSameLayout returns true if the elements of two tensors with the same shape are at the same places in their memory,
+// and there is nothing else in it.
+func hasSameLayout(a, b *Dense) bool {
+	size := a.Shape().TotalSize()
+	if a.len() != size || b.len() != size || len(a.strides) != len(b.strides) {
+		return false
+	}
+	for i, stride := range a.strides {
+		if stride != b.strides[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// rowMajorElements returns a copy of the elements of t in row major order. The mask is ignored.
+func rowMajorElements(t *Dense) (*array, error) {
+	unmasked := *t
+	unmasked.mask = nil
+	retVal := New(Of(t.t), WithShape(t.Shape().Clone()...))
+	if _, err := copyDenseIter(retVal, &unmasked, nil, nil); err != nil {
+		return nil, err
+	}
+	return &retVal.array, nil
 }
 
 func (t *Dense) Zero() {
