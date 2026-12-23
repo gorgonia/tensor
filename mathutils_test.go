@@ -1,6 +1,7 @@
 package tensor
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,6 +25,12 @@ func TestDivmod(t *testing.T) {
 		if r != er {
 			t.Errorf("Expected %d %% %d to equal %d. Got %d instead", a, b, er, r)
 		}
+	}
+
+	// Go on windows/amd64 can crash when it recovers from a hardware fault such as this one.
+	// See https://github.com/golang/go/issues/81238
+	if runtime.GOOS == "windows" {
+		return
 	}
 
 	assert := assert.New(t)
