@@ -4,6 +4,8 @@ import (
 	"github.com/pkg/errors"
 )
 
+// AllAxes makes Argmax, Argmin and Repeat work on the flattened tensor. The reductions Sum, Max and Min do not use it: they
+// reduce all the axes if they are called without axes, and -1 is their last axis.
 const AllAxes int = -1
 
 // MinInt returns the lowest between two ints. If both are the  same it returns the first
