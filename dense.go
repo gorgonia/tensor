@@ -439,6 +439,14 @@ func (t *Dense) ResetMask(val ...bool) error {
 	if len(val) > 0 {
 		fillValue = val[0]
 	}
+	if t.IsMaterializable() {
+		// the mask of a view can have elements that are not part of it
+		it := newFlatIterator(&t.AP)
+		for i, err := it.Next(); err == nil; i, err = it.Next() {
+			t.mask[i] = fillValue
+		}
+		return nil
+	}
 	memsetBools(t.mask, fillValue)
 	return nil
 }
@@ -667,14 +675,16 @@ func rowMajorElements(t *Dense) (*array, error) {
 }
 
 func (t *Dense) Zero() {
+	if t.IsMasked() {
+		t.ResetMask()
+	}
 	if t.IsMaterializable() {
+		// the memory of a view can have elements that are not part of it
 		it := newFlatIterator(&t.AP)
 		if err := t.zeroIter(it); err != nil {
 			panic(err)
 		}
-	}
-	if t.IsMasked() {
-		t.ResetMask()
+		return
 	}
 	t.array.Zero()
 }
