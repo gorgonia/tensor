@@ -152,8 +152,8 @@ func (a *array) swap(i, j int) {
 
 /* *Array is a Memory */
 
-// Uintptr returns the pointer of the first value of the slab
-func (a *array) Uintptr() uintptr { return uintptr(unsafe.Pointer(&a.Header.Raw[0])) }
+// Uintptr returns the pointer of the first value of the slab. The array may be empty, in which case there is no such value.
+func (a *array) Uintptr() uintptr { return uintptr(unsafe.Pointer(unsafe.SliceData(a.Header.Raw))) }
 
 // MemSize returns how big the slice is in bytes
 func (a *array) MemSize() uintptr { return uintptr(len(a.Header.Raw)) }

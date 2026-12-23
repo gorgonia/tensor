@@ -1,4 +1,4 @@
-// +build !amd64 noasm
+//go:build !amd64 || noasm
 
 package tensor
 
