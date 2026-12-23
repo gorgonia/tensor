@@ -332,3 +332,30 @@ func prepDataUnary(a Tensor, reuse Tensor) (dataA, dataReuse *storage.Header, ai
 	}
 	return
 }
+
+// cmpResultType returns whether the result of a comparison has the type of the operands instead of booleans. Like in PyTorch,
+// zeros and ones are written, or added, to a tensor that has the type of the operands. It is an error if the tensor cannot
+// hold the result.
+func cmpResultType(reuse DenseTensor, operands Dtype, incr, same bool) (bool, error) {
+	switch {
+	case reuse == nil || same:
+		return same, nil
+	case reuse.Dtype() == Bool && !incr:
+		return false, nil
+	case reuse.Dtype() == Bool:
+		return false, errors.New("the result of a comparison cannot be added to a tensor of booleans")
+	case reuse.Dtype() == operands && typeclassCheck(operands, numberTypes) == nil:
+		return true, nil
+	}
+	return false, errors.Wrap(errors.Errorf(typeMismatch, operands, reuse.Dtype()), "Cannot use reuse")
+}
+
+// addToIncr adds the result of an operation to the tensor passed in with WithIncr.
+func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, error) {
+	if err != nil {
+		return nil, err
+	}
+	retVal, err := e.Add(incr, result, UseUnsafe())
+	ReturnTensor(result)
+	return retVal, err
+}
