@@ -55,6 +55,24 @@ func TestDense_Filled(t *testing.T) {
 		}
 	}
 
+	for _, masked := range []bool{false, true} {
+		scalar := New(FromScalar(1.0))
+		scalar.mask = []bool{masked}
+		want := 1.0
+		if masked {
+			want = 9.0
+		}
+		got, err := scalar.Filled(9.0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assert.Equal(t, want, got.(*Dense).ScalarValue())
+		assert.Equal(t, 1.0, scalar.ScalarValue(), "the input changed")
+		if _, err = scalar.Filled(9); masked && err == nil {
+			t.Error("expected an error for an int")
+		}
+	}
+
 	// elements outside of a slice are left alone
 	T := New(WithShape(3, 3), WithBacking(Range(Float64, 0, 9), []bool{true, true, true, true, true, true, true, true, true}))
 	view, err := T.Slice(nil, makeRS(1, 3))
@@ -137,10 +155,20 @@ func TestCS_At_bounds(t *testing.T) {
 					if err == nil {
 						t.Errorf("%v: expected an error at (%d, %d), got %v", name, r, c, got)
 					}
+					if err = T.SetAt(1.0, coord...); err == nil {
+						t.Errorf("%v: expected an error when setting (%d, %d)", name, r, c)
+					}
 					continue
 				}
 				if want := dense[(r+2)%2*3+(c+3)%3]; err != nil || got != want {
 					t.Errorf("%v: want %v at (%d, %d), got %v, %v", name, want, r, c, got, err)
+				}
+				// only the elements that are stored can be set
+				if err = T.SetAt(got, coord...); (err == nil) != (got != 0.0) {
+					t.Errorf("%v: setting %v at (%d, %d): %v", name, got, r, c, err)
+				}
+				if err = T.SetAt(1, coord...); err == nil {
+					t.Errorf("%v: expected an error for an int at (%d, %d)", name, r, c)
 				}
 			}
 		}
@@ -192,6 +220,14 @@ func TestZero_slices(t *testing.T) {
 			assert.Equal(t, wantMask, parent.mask, id)
 		}
 	}
+}
+
+func TestCS_SetAt(t *testing.T) {
+	T := CSRFromCoord(Shape{2, 3}, []int{0, 1}, []int{1, 2}, []float64{5, 6})
+	assert.NoError(t, T.SetAt(7.0, 0, 1))
+	assert.NoError(t, T.SetAt(8.0, -1, -1))
+	assert.Error(t, T.SetAt(9.0, 0))
+	assert.Equal(t, []float64{0, 7, 0, 0, 0, 8}, T.Dense().Data())
 }
 
 func TestCS_T(t *testing.T) {

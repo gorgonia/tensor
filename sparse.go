@@ -200,18 +200,11 @@ func (t *CS) At(coord ...int) (interface{}, error) {
 	if len(coord) != t.Dims() {
 		return nil, errors.Errorf("Expected coordinates to be of %d-dimensions. Got %v instead", t.Dims(), coord)
 	}
-	var positive [2]int
-	for axis, c := range coord {
-		size := t.s[axis]
-		if c < -size || c >= size {
-			return nil, errors.Errorf(indexOOBAxis, c, axis, size)
-		}
-		if c < 0 {
-			c += size
-		}
-		positive[axis] = c
+	r, c, err := t.position(coord)
+	if err != nil {
+		return nil, err
 	}
-	if i, ok := t.at(positive[:]...); ok {
+	if i, ok := t.at(r, c); ok {
 		return t.Get(i), nil
 	}
 	if t.z == nil {
@@ -221,11 +214,33 @@ func (t *CS) At(coord ...int) (interface{}, error) {
 }
 
 func (t *CS) SetAt(v interface{}, coord ...int) error {
-	if i, ok := t.at(coord...); ok {
-		t.Set(i, v)
-		return nil
+	if len(coord) != t.Dims() {
+		return errors.Errorf("Expected coordinates to be of %d-dimensions. Got %v instead", t.Dims(), coord)
+	}
+	r, c, err := t.position(coord)
+	if err != nil {
+		return err
+	}
+	if i, ok := t.at(r, c); ok {
+		return errors.Wrap(t.setValue(i, v), "SetAt()")
 	}
 	return errors.Errorf("Cannot set value in a compressed sparse matrix: Coordinate %v not found", coord)
+}
+
+// position returns the row and the column of a coordinate. Negative coordinates count from the end.
+func (t *CS) position(coord []int) (r, c int, err error) {
+	var positive [2]int
+	for axis, x := range coord {
+		size := t.s[axis]
+		if x < -size || x >= size {
+			return 0, 0, errors.Errorf(indexOOBAxis, x, axis, size)
+		}
+		if x < 0 {
+			x += size
+		}
+		positive[axis] = x
+	}
+	return positive[0], positive[1], nil
 }
 
 func (t *CS) Reshape(...int) error { return errors.New("compressed sparse matrix cannot be reshaped") }
