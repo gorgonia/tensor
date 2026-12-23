@@ -1,6 +1,10 @@
 package tensor
 
-import "reflect"
+import (
+	"reflect"
+
+	"gorgonia.org/tensor/internal/storage"
+)
 
 // strided.go contains loops that walk access patterns directly. Going through an Iterator costs an
 // interface call per element, which dominates the cost of simply moving data around.
@@ -42,10 +46,15 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 		return 0, false
 	}
 
-	size := int(dst.rtype().Size())
+	typ := dst.rtype()
+	size := int(typ.Size())
 	last := len(dap.shape) - 1
 	if dap.strides[last] == 1 && sap.strides[last] == 1 {
-		return copyRuns(dst.hdr().Raw, src.hdr().Raw, dap, sap, size), true
+		return copyRuns(typ, dst.hdr().Raw, src.hdr().Raw, dap, sap), true
+	}
+	if storage.HasPointers(typ) {
+		// the loops do not copy pointers in a way that the garbage collector sees, so the iterators are used
+		return 0, false
 	}
 
 	run := dap.shape[last]
@@ -88,8 +97,7 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 			}
 		})
 	case 16:
-		// other types of this size, such as strings, may contain pointers
-		if dst.rtype().Kind() != reflect.Complex128 {
+		if typ.Kind() != reflect.Complex128 {
 			return 0, false
 		}
 		d, s := dst.hdr().Complex128s(), src.hdr().Complex128s()
@@ -108,10 +116,11 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 }
 
 // copyRuns copies data where the elements of the last axis are contiguous in both dst and src.
-func copyRuns(dst, src []byte, dap, sap *AP, size int) (copied int) {
+func copyRuns(typ reflect.Type, dst, src []byte, dap, sap *AP) (copied int) {
+	size := int(typ.Size())
 	run := dap.shape[len(dap.shape)-1]
 	eachRun(dap, sap, func(d, s int) {
-		copy(dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
+		storage.CopyBytes(typ, dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
 		copied += run
 	})
 	return copied
