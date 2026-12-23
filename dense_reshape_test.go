@@ -107,7 +107,7 @@ func TestDense_Reshape_maskedCopyOfView(t *testing.T) {
 	}
 	T := view.Clone().(*Dense)
 	if !T.IsMasked() {
-		t.Skip("the mask was not cloned")
+		t.Fatal("the mask was not cloned")
 	}
 	if err = T.Reshape(4); err != nil {
 		t.Fatal(err)
