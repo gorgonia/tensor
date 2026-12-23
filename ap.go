@@ -259,13 +259,8 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		ndEnd = ndEnd - (size-end)*stride
 
 		if step > 0 {
-			newShape[i] = (end - start + step - 1) / step // rounded up, to include the last element
+			newShape[i] = sliceLen(start, end, step)
 			newStrides[i] = stride * step
-
-			//fix
-			if newShape[i] <= 0 {
-				newShape[i] = 1
-			}
 		} else {
 			newShape[i] = (end - start)
 			newStrides[i] = stride

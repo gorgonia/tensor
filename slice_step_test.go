@@ -65,3 +65,92 @@ func TestSlice_step(t *testing.T) {
 		}
 	}
 }
+
+// Slicing two axes with a step has to select the same elements for all the layouts.
+func TestSlice_stepLayouts(t *testing.T) {
+	fill := func(t *testing.T, T *Dense) *Dense {
+		shape := T.Shape()
+		for i := 0; i < shape.TotalSize(); i++ {
+			coord, err := Itol(i, shape, shape.CalcStrides())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = T.SetAt(float64(i), coord...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return T
+	}
+	layouts := map[string]func(t *testing.T, shape Shape) *Dense{
+		"rowMajor": func(t *testing.T, shape Shape) *Dense { return New(WithShape(shape...), Of(Float64)) },
+		"colMajor": func(t *testing.T, shape Shape) *Dense {
+			return New(WithShape(shape...), Of(Float64), AsFortran(nil))
+		},
+		"transposed": func(t *testing.T, shape Shape) *Dense {
+			reversed := make(Shape, len(shape))
+			for i := range shape {
+				reversed[i] = shape[len(shape)-1-i]
+			}
+			T := New(WithShape(reversed...), Of(Float64))
+			if err := T.T(); err != nil {
+				t.Fatal(err)
+			}
+			return T
+		},
+		"view": func(t *testing.T, shape Shape) *Dense {
+			larger := make(Shape, len(shape))
+			slices := make([]Slice, len(shape))
+			for i := range shape {
+				larger[i] = shape[i] + 2
+				slices[i] = makeRS(1, shape[i]+1)
+			}
+			T, err := New(WithShape(larger...), Of(Float64)).Slice(slices...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return T.(*Dense)
+		},
+	}
+	for _, shape := range []Shape{{5, 4}, {4, 5, 3}} {
+		for name, makeT := range layouts {
+			t.Run(fmt.Sprintf("%v/%v", shape, name), func(t *testing.T) {
+				T := fill(t, makeT(t, shape))
+				var slices []Slice // all the slices with at least two elements
+				for start := 0; start < 4; start++ {
+					for end := start + 2; end <= 4; end++ {
+						for step := 1; step < end-start; step++ {
+							slices = append(slices, makeRS(start, end, step))
+						}
+					}
+				}
+				selected := func(s Slice, i int) bool {
+					return i >= s.Start() && i < s.End() && (i-s.Start())%s.Step() == 0
+				}
+				for _, s0 := range slices {
+					for _, s1 := range slices {
+						var want []float64
+						for i := 0; i < shape.TotalSize(); i++ {
+							coord, err := Itol(i, shape, shape.CalcStrides())
+							if err != nil {
+								t.Fatal(err)
+							}
+							if selected(s0, coord[0]) && selected(s1, coord[1]) {
+								want = append(want, float64(i))
+							}
+						}
+						view, err := T.Slice(s0, s1)
+						if err != nil {
+							t.Fatal(err)
+						}
+						var got []float64
+						it := view.Iterator()
+						for i, err := it.Next(); err == nil; i, err = it.Next() {
+							got = append(got, view.(*Dense).Get(i).(float64))
+						}
+						assert.Equal(t, want, got, "slices %v and %v", s0, s1)
+					}
+				}
+			})
+		}
+	}
+}
