@@ -39,6 +39,15 @@ const (
 		return errors.Errorf("Cannot increment on scalar increment. a: %d, b %d", a.TypedLen(t), b.TypedLen(t))
 	}
 	{{$name := .Name}}
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.{{$name}}(t, res, b); err != nil {
+			return err
+		}
+		return e.Add(t, incr, res)
+	}
+
 	switch t {
 		{{range .Kinds -}}
 		case {{reflectKind .}}:
@@ -47,12 +56,6 @@ const (
 			it := incr.{{sliceOf .}}
 
 			switch {
-			case as && bs:
-				Vec{{$name}}{{short .}}(at, bt)
-				if !is {
-					return e.Add(t, incr, a)
-				}
-				it[0]+= at[0]
 			case as && !bs:
 				{{$name}}IncrSV{{short .}}(at[0], bt, it)
 			case !as && bs :
@@ -99,6 +102,15 @@ const (
 		return errors.Errorf("Cannot increment on a scalar increment. len(a): %d, len(b) %d", a.TypedLen(t), b.TypedLen(t))
 	}
 	{{$name := .Name}}
+	if as && bs {
+		// the result cannot be written to a or b, because they are not the result of the operation
+		res := &storage.Header{Raw: append([]byte(nil), a.Raw...)}
+		if err = e.{{$name}}(t, res, b); err != nil {
+			return err
+		}
+		return e.AddIter(t, incr, res, iit, nil)
+	}
+
 	switch t {
 		{{range .Kinds -}}
 	case {{reflectKind .}}:
@@ -106,13 +118,6 @@ const (
 		bt := b.{{sliceOf .}}
 		it := incr.{{sliceOf .}}
 		switch {
-		case as && bs:
-			Vec{{$name}}{{short .}}(at, bt)
-			if !is {
-				return e.{{$name}}Iter(t, incr, a, iit, ait)
-			}
-			it[0] += at[0]
-			return
 		case as && !bs:
 			return {{$name}}IterIncrSV{{short .}}(at[0], bt, it, bit, iit)
 		case !as && bs:

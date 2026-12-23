@@ -2,7 +2,6 @@ package tensor
 
 import (
 	"fmt"
-	"reflect"
 	"unsafe"
 
 	"github.com/pkg/errors"
@@ -108,16 +107,7 @@ func (t *Dense) Data() interface{} {
 		return t.Get(0)
 	}
 
-	// build a type of []T
-	shdr := reflect.SliceHeader{
-		Data: t.array.Uintptr(),
-		Len:  t.array.Len(),
-		Cap:  t.array.Cap(),
-	}
-	sliceT := reflect.SliceOf(t.t.Type)
-	ptr := unsafe.Pointer(&shdr)
-	val := reflect.Indirect(reflect.NewAt(sliceT, ptr))
-	return val.Interface()
+	return t.array.Data()
 }
 
 // DataSize returns the size of the underlying array. Typically t.DataSize() == t.Shape().TotalSize()
