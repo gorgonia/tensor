@@ -461,6 +461,7 @@ func TestInvSqrt(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := q.Clone().(*Dense)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -609,6 +610,7 @@ func TestInv(t *testing.T) {
 	invFn = func(q *Dense) bool {
 		a := q.Clone().(*Dense)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -760,6 +762,7 @@ func TestLog10(t *testing.T) {
 	invFn = func(q *Dense) bool {
 		a := q.Clone().(*Dense)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -977,6 +980,7 @@ func TestTanh(t *testing.T) {
 	invFn = func(q *Dense) bool {
 		a := q.Clone().(*Dense)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -1139,6 +1143,7 @@ func TestLog2(t *testing.T) {
 	invFn = func(q *Dense) bool {
 		a := q.Clone().(*Dense)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())

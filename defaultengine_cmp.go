@@ -15,10 +15,11 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gt failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -93,10 +94,11 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gte failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -171,10 +173,11 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lt failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -249,10 +252,11 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lte failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -327,10 +331,11 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Eq failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {
@@ -405,10 +410,11 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Ne failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, _, _, same, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !safe {

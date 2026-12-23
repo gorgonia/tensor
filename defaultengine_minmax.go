@@ -16,10 +16,11 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MinBetween failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -78,10 +79,11 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MaxBetween failed")
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
