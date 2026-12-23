@@ -205,100 +205,54 @@ func (t *Dense) Outer(other Tensor, opts ...FuncOpt) (retVal *Dense, err error) 
 // This function is a Go implementation of Numpy's tensordot method. It simplifies a lot of what Numpy does.
 func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err error) {
 	ts := t.Shape()
-	td := len(ts)
-
 	os := other.Shape()
-	od := len(os)
 
-	na := len(axesA)
-	nb := len(axesB)
-	sameLength := na == nb
-	if sameLength {
-		for i := 0; i < na; i++ {
-			if ts[axesA[i]] != os[axesB[i]] {
-				sameLength = false
-				break
-			}
-			if axesA[i] < 0 {
-				axesA[i] += td
-			}
-
-			if axesB[i] < 0 {
-				axesB[i] += od
-			}
-		}
-	}
-
-	if !sameLength {
+	if len(axesA) != len(axesB) {
 		err = errors.Errorf(shapeMismatch, ts, os)
 		return
 	}
 
-	// handle shapes
-	var notins []int
-	for i := 0; i < td; i++ {
-		notin := true
-		for _, a := range axesA {
-			if i == a {
-				notin = false
-				break
-			}
-		}
-		if notin {
-			notins = append(notins, i)
-		}
+	// the axes are copied, because they are changed below and they belong to the caller
+	var notinsA, notinsB []int
+	if axesA, notinsA, err = contractedAxes(axesA, len(ts)); err != nil {
+		return
+	}
+	if axesB, notinsB, err = contractedAxes(axesB, len(os)); err != nil {
+		return
 	}
 
-	newAxesA := BorrowInts(len(notins) + len(axesA))
-	defer ReturnInts(newAxesA)
-	newAxesA = newAxesA[:0]
-	newAxesA = append(notins, axesA...)
 	n2 := 1
-	for _, a := range axesA {
+	for i, a := range axesA {
+		if ts[a] != os[axesB[i]] {
+			err = errors.Errorf(shapeMismatch, ts, os)
+			return
+		}
 		n2 *= ts[a]
 	}
 
+	// move the contracted axes to the end of t, and to the start of other. Each list needs memory of its own
+	newAxesA := make([]int, 0, len(ts))
+	newAxesA = append(append(newAxesA, notinsA...), axesA...)
+	newAxesB := make([]int, 0, len(os))
+	newAxesB = append(append(newAxesB, axesB...), notinsB...)
+
+	// handle shapes
 	newShapeT := Shape(BorrowInts(2))
 	defer ReturnInts(newShapeT)
 	newShapeT[0] = ts.TotalSize() / n2
 	newShapeT[1] = n2
-
-	retShape1 := BorrowInts(len(ts))
-	defer ReturnInts(retShape1)
-	retShape1 = retShape1[:0]
-	for _, ni := range notins {
-		retShape1 = append(retShape1, ts[ni])
-	}
-
-	// work on other now
-	notins = notins[:0]
-	for i := 0; i < od; i++ {
-		notin := true
-		for _, a := range axesB {
-			if i == a {
-				notin = false
-				break
-			}
-		}
-		if notin {
-			notins = append(notins, i)
-		}
-	}
-
-	newAxesB := BorrowInts(len(notins) + len(axesB))
-	defer ReturnInts(newAxesB)
-	newAxesB = newAxesB[:0]
-	newAxesB = append(axesB, notins...)
 
 	newShapeO := Shape(BorrowInts(2))
 	defer ReturnInts(newShapeO)
 	newShapeO[0] = n2
 	newShapeO[1] = os.TotalSize() / n2
 
-	retShape2 := BorrowInts(len(ts))
-	retShape2 = retShape2[:0]
-	for _, ni := range notins {
-		retShape2 = append(retShape2, os[ni])
+	retShape := make([]int, 0, len(notinsA)+len(notinsB)+1)
+	for _, ni := range notinsA {
+		retShape = append(retShape, ts[ni])
+	}
+	for _, ni := range notinsB {
+		retShape = append(retShape, os[ni])
 	}
 
 	// we borrowClone because we don't want to touch the original Tensors
@@ -324,19 +278,10 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 		return
 	}
 
-	// the magic happens here
-	var rt Tensor
-	if rt, err = Dot(doT, doOther); err != nil {
+	// the magic happens here. Dot is not used, because it treats matrices with one row or column as vectors
+	if retVal, err = doT.MatMul(doOther); err != nil {
 		return
 	}
-	retVal = rt.(*Dense)
-
-	retShape := BorrowInts(len(retShape1) + len(retShape2))
-	defer ReturnInts(retShape)
-
-	retShape = retShape[:0]
-	retShape = append(retShape, retShape1...)
-	retShape = append(retShape, retShape2...)
 
 	if len(retShape) == 0 { // In case a scalar is returned, it should be returned as shape = {1}
 		retShape = append(retShape, 1)
@@ -347,6 +292,32 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 	}
 
 	return
+}
+
+// contractedAxes returns a copy of the axes in which the negative ones are counted from the end, and the axes that are not
+// in the list.
+func contractedAxes(axes []int, dims int) (retVal, notins []int, err error) {
+	contracted := make([]bool, dims)
+	retVal = make([]int, len(axes))
+	for i, a := range axes {
+		if a < 0 {
+			a += dims
+		}
+		if a < 0 || a >= dims {
+			return nil, nil, errors.Errorf(invalidAxis, axes[i], dims)
+		}
+		if contracted[a] {
+			return nil, nil, errors.Errorf(repeatedAxis, a)
+		}
+		contracted[a] = true
+		retVal[i] = a
+	}
+	for a, ok := range contracted {
+		if !ok {
+			notins = append(notins, a)
+		}
+	}
+	return retVal, notins, nil
 }
 
 // SVD does the Single Value Decomposition for the *Dense.
