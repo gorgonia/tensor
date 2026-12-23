@@ -206,7 +206,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		switch {
 		case b.IsVector():
 			// check size
-			if a.len() != b.len() {
+			if a.Shape().TotalSize() != b.Shape().TotalSize() {
 				err = errors.Errorf(shapeMismatch, a.Shape(), b.Shape())
 				return
 			}
@@ -216,8 +216,9 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			}
 			return New(FromScalar(ret)), nil
 		case b.IsMatrix():
-			b.T()
-			defer b.UT()
+			if b, err = transposedView(b); err != nil {
+				return nil, errors.Wrapf(err, opFail, "Dot")
+			}
 			switch {
 			case reuse != nil && incr != nil:
 				return b.MatVecMul(a, WithReuse(reuse), WithIncr(incr))
@@ -377,19 +378,25 @@ func (e StdEng) Inner(a, b Tensor) (retVal interface{}, err error) {
 		return nil, errors.Wrapf(err, opFail, "StdEng.Inner")
 	}
 
-	switch A := ad.Data().(type) {
-	case []float32:
-		B := bd.Float32s()
-		retVal = whichblas.Sdot(len(A), A, 1, B, 1)
-	case []float64:
-		B := bd.Float64s()
-		retVal = whichblas.Ddot(len(A), A, 1, B, 1)
-	case []complex64:
-		B := bd.Complex64s()
-		retVal = whichblas.Cdotu(len(A), A, 1, B, 1)
-	case []complex128:
-		B := bd.Complex128s()
-		retVal = whichblas.Zdotu(len(A), A, 1, B, 1)
+	ad, incA, err := blasVectorOperand(ad)
+	if err != nil {
+		return nil, errors.Wrapf(err, opFail, "StdEng.Inner")
+	}
+	bd, incB, err := blasVectorOperand(bd)
+	if err != nil {
+		return nil, errors.Wrapf(err, opFail, "StdEng.Inner")
+	}
+	n := ad.Shape().TotalSize()
+
+	switch ad.Dtype() {
+	case Float32:
+		retVal = whichblas.Sdot(n, ad.Float32s(), incA, bd.Float32s(), incB)
+	case Float64:
+		retVal = whichblas.Ddot(n, ad.Float64s(), incA, bd.Float64s(), incB)
+	case Complex64:
+		retVal = whichblas.Cdotu(n, ad.Complex64s(), incA, bd.Complex64s(), incB)
+	case Complex128:
+		retVal = whichblas.Zdotu(n, ad.Complex128s(), incA, bd.Complex128s(), incB)
 	}
 	return
 }
@@ -405,60 +412,37 @@ func (e StdEng) MatVecMul(a, b, prealloc Tensor) (err error) {
 		return errors.Wrapf(err, opFail, "StdEng.MatVecMul")
 	}
 
-	m := ad.oshape()[0]
-	n := ad.oshape()[1]
+	if !pd.Shape().IsVector() && !pd.Shape().IsScalarEquiv() {
+		return errors.Errorf("Expected a vector for the result. Got a tensor of shape %v", pd.Shape())
+	}
+	incY, ok := blasIncOf(pd)
+	if !ok || overlaps(pd, ad) || overlaps(pd, bd) {
+		return e.viaTemporary(pd, func(tmp DenseTensor) error { return e.MatVecMul(a, b, tmp) })
+	}
+	ad, matA, err := blasMatrixOperand(ad)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.MatVecMul")
+	}
+	bd, incX, err := blasVectorOperand(bd)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.MatVecMul")
+	}
 
-	tA := blas.NoTrans
-	do := a.DataOrder()
-	z := ad.oldAP().IsZero()
-
-	var lda int
-	switch {
-	case do.IsRowMajor() && z:
-		lda = n
-	case do.IsRowMajor() && !z:
-		tA = blas.Trans
-		lda = n
-	case do.IsColMajor() && z:
-		tA = blas.Trans
-		lda = m
-		m, n = n, m
-	case do.IsColMajor() && !z:
-		lda = m
+	// the size of the matrix as it is in memory
+	m, n := ad.Shape()[0], ad.Shape()[1]
+	if matA.trans != blas.NoTrans {
 		m, n = n, m
 	}
 
-	incX, incY := 1, 1 // step size
-
-	// ASPIRATIONAL TODO: different incX and incY
-	// TECHNICAL DEBT. TECHDEBT. TECH DEBT
-	// Example use case:
-	// log.Printf("a %v %v", ad.Strides(), ad.ostrides())
-	// log.Printf("b %v", b.Strides())
-	// incX := a.Strides()[0]
-	// incY = b.Strides()[0]
-
-	switch A := ad.Data().(type) {
-	case []float64:
-		x := bd.Float64s()
-		y := pd.Float64s()
-		alpha, beta := float64(1), float64(0)
-		whichblas.Dgemv(tA, m, n, alpha, A, lda, x, incX, beta, y, incY)
-	case []float32:
-		x := bd.Float32s()
-		y := pd.Float32s()
-		alpha, beta := float32(1), float32(0)
-		whichblas.Sgemv(tA, m, n, alpha, A, lda, x, incX, beta, y, incY)
-	case []complex64:
-		x := bd.Complex64s()
-		y := pd.Complex64s()
-		var alpha, beta complex64 = complex(1, 0), complex(0, 0)
-		whichblas.Cgemv(tA, m, n, alpha, A, lda, x, incX, beta, y, incY)
-	case []complex128:
-		x := bd.Complex128s()
-		y := pd.Complex128s()
-		var alpha, beta complex128 = complex(1, 0), complex(0, 0)
-		whichblas.Zgemv(tA, m, n, alpha, A, lda, x, incX, beta, y, incY)
+	switch ad.Dtype() {
+	case Float64:
+		whichblas.Dgemv(matA.trans, m, n, 1, ad.Float64s(), matA.stride, bd.Float64s(), incX, 0, pd.Float64s(), incY)
+	case Float32:
+		whichblas.Sgemv(matA.trans, m, n, 1, ad.Float32s(), matA.stride, bd.Float32s(), incX, 0, pd.Float32s(), incY)
+	case Complex64:
+		whichblas.Cgemv(matA.trans, m, n, 1, ad.Complex64s(), matA.stride, bd.Complex64s(), incX, 0, pd.Complex64s(), incY)
+	case Complex128:
+		whichblas.Zgemv(matA.trans, m, n, 1, ad.Complex128s(), matA.stride, bd.Complex128s(), incX, 0, pd.Complex128s(), incY)
 	default:
 		return errors.Errorf(typeNYI, "matVecMul", bd.Data())
 	}
@@ -477,104 +461,48 @@ func (e StdEng) MatMul(a, b, prealloc Tensor) (err error) {
 		return errors.Wrapf(err, opFail, "StdEng.MatMul")
 	}
 
-	ado := a.DataOrder()
-	bdo := b.DataOrder()
-	cdo := prealloc.DataOrder()
+	if pd.Dims() != 2 {
+		return errors.Errorf(dimMismatch, 2, pd.Dims())
+	}
+	matC, ok := blasMatrixOf(pd)
+	if !ok || overlaps(pd, ad) || overlaps(pd, bd) {
+		return e.viaTemporary(pd, func(tmp DenseTensor) error { return e.MatMul(a, b, tmp) })
+	}
+	ad, matA, err := blasMatrixOperand(ad)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.MatMul")
+	}
+	bd, matB, err := blasMatrixOperand(bd)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.MatMul")
+	}
 
 	// get result shapes. k is the shared dimension
 	// a is (m, k)
 	// b is (k, n)
 	// c is (m, n)
-	var m, n, k int
-	m = ad.Shape()[0]
-	k = ad.Shape()[1]
-	n = bd.Shape()[1]
+	m, k, n := ad.Shape()[0], ad.Shape()[1], bd.Shape()[1]
 
-	// wrt the strides, we use the original strides, because that's what BLAS needs, instead of calling .Strides()
-	// lda in colmajor = number of rows;
-	// lda in row major = number of cols
-	var lda, ldb, ldc int
-	switch {
-	case ado.IsColMajor():
-		lda = m
-	case ado.IsRowMajor():
-		lda = k
+	if matC.trans != blas.NoTrans {
+		// BLAS cannot write the transpose of the result, but Cᵀ = Bᵀ * Aᵀ
+		ad, bd = bd, ad
+		matA, matB = matB.flip(), matA.flip()
+		m, n = n, m
 	}
 
-	switch {
-	case bdo.IsColMajor():
-		ldb = bd.Shape()[0]
-	case bdo.IsRowMajor():
-		ldb = n
-	}
-
-	switch {
-	case cdo.IsColMajor():
-		ldc = prealloc.Shape()[0]
-	case cdo.IsRowMajor():
-		ldc = prealloc.Shape()[1]
-	}
-
-	// check for trans
-	tA, tB := blas.NoTrans, blas.NoTrans
-	if !ad.oldAP().IsZero() {
-		tA = blas.Trans
-		if ado.IsRowMajor() {
-			lda = m
-		} else {
-			lda = k
-		}
-	}
-	if !bd.oldAP().IsZero() {
-		tB = blas.Trans
-		if bdo.IsRowMajor() {
-			ldb = bd.Shape()[0]
-		} else {
-			ldb = bd.Shape()[1]
-		}
-	}
-
-	switch A := ad.Data().(type) {
-	case []float64:
-		B := bd.Float64s()
-		C := pd.Float64s()
-		alpha, beta := float64(1), float64(0)
-		if ado.IsColMajor() && bdo.IsColMajor() {
-			whichblas.Dgemm(tA, tB, n, m, k, alpha, B, ldb, A, lda, beta, C, ldc)
-		} else {
-			whichblas.Dgemm(tA, tB, m, n, k, alpha, A, lda, B, ldb, beta, C, ldc)
-		}
-	case []float32:
-		B := bd.Float32s()
-		C := pd.Float32s()
-		alpha, beta := float32(1), float32(0)
-		if ado.IsColMajor() && bdo.IsColMajor() {
-			whichblas.Sgemm(tA, tB, n, m, k, alpha, B, ldb, A, lda, beta, C, ldc)
-		} else {
-			whichblas.Sgemm(tA, tB, m, n, k, alpha, A, lda, B, ldb, beta, C, ldc)
-		}
-	case []complex64:
-		B := bd.Complex64s()
-		C := pd.Complex64s()
-		var alpha, beta complex64 = complex(1, 0), complex(0, 0)
-		if ado.IsColMajor() && bdo.IsColMajor() {
-			whichblas.Cgemm(tA, tB, n, m, k, alpha, B, ldb, A, lda, beta, C, ldc)
-		} else {
-			whichblas.Cgemm(tA, tB, m, n, k, alpha, A, lda, B, ldb, beta, C, ldc)
-		}
-	case []complex128:
-		B := bd.Complex128s()
-		C := pd.Complex128s()
-		var alpha, beta complex128 = complex(1, 0), complex(0, 0)
-		if ado.IsColMajor() && bdo.IsColMajor() {
-			whichblas.Zgemm(tA, tB, n, m, k, alpha, B, ldb, A, lda, beta, C, ldc)
-		} else {
-			whichblas.Zgemm(tA, tB, m, n, k, alpha, A, lda, B, ldb, beta, C, ldc)
-		}
+	switch ad.Dtype() {
+	case Float64:
+		whichblas.Dgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float64s(), matA.stride, bd.Float64s(), matB.stride, 0, pd.Float64s(), matC.stride)
+	case Float32:
+		whichblas.Sgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float32s(), matA.stride, bd.Float32s(), matB.stride, 0, pd.Float32s(), matC.stride)
+	case Complex64:
+		whichblas.Cgemm(matA.trans, matB.trans, m, n, k, 1, ad.Complex64s(), matA.stride, bd.Complex64s(), matB.stride, 0, pd.Complex64s(), matC.stride)
+	case Complex128:
+		whichblas.Zgemm(matA.trans, matB.trans, m, n, k, 1, ad.Complex128s(), matA.stride, bd.Complex128s(), matB.stride, 0, pd.Complex128s(), matC.stride)
 	default:
 		return errors.Errorf(typeNYI, "matMul", ad.Data())
 	}
-	return
+	return nil
 }
 
 // Outer is a thin wrapper over S/Dger
@@ -585,64 +513,39 @@ func (e StdEng) Outer(a, b, prealloc Tensor) (err error) {
 		return errors.Wrapf(err, opFail, "StdEng.Outer")
 	}
 
-	m := ad.Size()
-	n := bd.Size()
-	pdo := pd.DataOrder()
-
-	// the stride of a Vector is always going to be [1],
-	// incX := t.Strides()[0]
-	// incY := other.Strides()[0]
-	incX, incY := 1, 1
-	// lda := pd.Strides()[0]
-	var lda int
-	switch {
-	case pdo.IsColMajor():
-		aShape := a.Shape().Clone()
-		bShape := b.Shape().Clone()
-		if err = a.Reshape(aShape[0], 1); err != nil {
-			return err
-		}
-		if err = b.Reshape(1, bShape[0]); err != nil {
-			return err
-		}
-
-		if err = e.MatMul(a, b, prealloc); err != nil {
-			return err
-		}
-
-		if err = b.Reshape(bShape...); err != nil {
-			return
-		}
-		if err = a.Reshape(aShape...); err != nil {
-			return
-		}
-		return nil
-
-	case pdo.IsRowMajor():
-		lda = pd.Shape()[1]
+	if pd.Dims() != 2 {
+		return errors.Errorf(dimMismatch, 2, pd.Dims())
+	}
+	matC, ok := blasMatrixOf(pd)
+	if !ok {
+		return e.viaTemporary(pd, func(tmp DenseTensor) error { return e.Outer(a, b, tmp) })
+	}
+	ad, incX, err := blasVectorOperand(ad)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.Outer")
+	}
+	bd, incY, err := blasVectorOperand(bd)
+	if err != nil {
+		return errors.Wrapf(err, opFail, "StdEng.Outer")
 	}
 
-	switch x := ad.Data().(type) {
-	case []float64:
-		y := bd.Float64s()
-		A := pd.Float64s()
-		alpha := float64(1)
-		whichblas.Dger(m, n, alpha, x, incX, y, incY, A, lda)
-	case []float32:
-		y := bd.Float32s()
-		A := pd.Float32s()
-		alpha := float32(1)
-		whichblas.Sger(m, n, alpha, x, incX, y, incY, A, lda)
-	case []complex64:
-		y := bd.Complex64s()
-		A := pd.Complex64s()
-		var alpha complex64 = complex(1, 0)
-		whichblas.Cgeru(m, n, alpha, x, incX, y, incY, A, lda)
-	case []complex128:
-		y := bd.Complex128s()
-		A := pd.Complex128s()
-		var alpha complex128 = complex(1, 0)
-		whichblas.Zgeru(m, n, alpha, x, incX, y, incY, A, lda)
+	m, n := ad.Shape().TotalSize(), bd.Shape().TotalSize()
+	if matC.trans != blas.NoTrans {
+		// the transpose of the result is the outer product of b and a
+		ad, bd = bd, ad
+		incX, incY = incY, incX
+		m, n = n, m
+	}
+
+	switch ad.Dtype() {
+	case Float64:
+		whichblas.Dger(m, n, 1, ad.Float64s(), incX, bd.Float64s(), incY, pd.Float64s(), matC.stride)
+	case Float32:
+		whichblas.Sger(m, n, 1, ad.Float32s(), incX, bd.Float32s(), incY, pd.Float32s(), matC.stride)
+	case Complex64:
+		whichblas.Cgeru(m, n, 1, ad.Complex64s(), incX, bd.Complex64s(), incY, pd.Complex64s(), matC.stride)
+	case Complex128:
+		whichblas.Zgeru(m, n, 1, ad.Complex128s(), incX, bd.Complex128s(), incY, pd.Complex128s(), matC.stride)
 	default:
 		return errors.Errorf(typeNYI, "outer", b.Data())
 	}
@@ -650,6 +553,17 @@ func (e StdEng) Outer(a, b, prealloc Tensor) (err error) {
 }
 
 /* UNEXPORTED UTILITY FUNCTIONS */
+
+// viaTemporary calls fn with a new tensor for the result, and then copies the result to dst. It is for when BLAS cannot
+// write to dst, because of its layout, or because it shares memory with an operand.
+func (e StdEng) viaTemporary(dst DenseTensor, fn func(tmp DenseTensor) error) error {
+	tmp := New(Of(dst.Dtype()), WithShape(dst.Shape().Clone()...), WithEngine(dst.Engine()))
+	if err := fn(tmp); err != nil {
+		return err
+	}
+	_, err := copyDenseIter(dst, tmp, nil, nil)
+	return err
+}
 
 func (e StdEng) checkTwoFloatTensors(a, b Tensor) (ad, bd DenseTensor, err error) {
 	if err = e.checkAccessible(a); err != nil {
