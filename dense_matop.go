@@ -21,13 +21,11 @@ func (t *Dense) T(axes ...int) (err error) {
 			return
 		}
 
-		// check if the current axes are just a reverse of the previous transpose's
-		isReversed := true
-		for i, s := range t.oshape() {
-			if transform.Shape()[i] != s {
-				isReversed = false
-				break
-			}
+		// check if the current axes are just a reverse of the previous transpose's. The shapes are not enough to know,
+		// because different transposes can have the same shape
+		isReversed := len(t.transposeWith) == len(axes)
+		for i := 0; isReversed && i < len(axes); i++ {
+			isReversed = t.transposeWith[axes[i]] == i
 		}
 
 		// if it is reversed, well, we just restore the backed up one
@@ -37,7 +35,13 @@ func (t *Dense) T(axes ...int) (err error) {
 		}
 
 		// cool beans. No funny reversals. We'd have to actually do transpose then
-		t.Transpose()
+		if err = t.Transpose(); err != nil {
+			return err
+		}
+		// the strides are different after moving the elements
+		if transform, axes, err = t.AP.T(axes...); err != nil {
+			return handleNoOp(err)
+		}
 	}
 
 	// swap out the old and the new
@@ -87,7 +91,7 @@ func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	return
 }
 
-// At returns the value at the given coordinate
+// At returns the value at the given coordinate. Negative coordinates count from the end, so -1 is the last element of an axis.
 func (t *Dense) At(coords ...int) (interface{}, error) {
 	if !t.IsNativelyAccessible() {
 		return nil, errors.Errorf(inaccessibleData, t)
@@ -187,14 +191,8 @@ func (t *Dense) CopyTo(other *Dense) error {
 		return errors.Errorf(sizeMismatch, t.Size(), other.Size())
 	}
 
-	// easy peasy lemon squeezy
-	if t.viewOf == 0 && other.viewOf == 0 {
-		copyDense(other, t)
-		return nil
-	}
-
-	// TODO: use copyDenseIter
-	return errors.Errorf(methodNYI, "CopyTo", "views")
+	_, err := copyDenseIter(other, t, nil, nil)
+	return err
 }
 
 // Narrow narrows the tensor.
@@ -361,7 +359,24 @@ func (t *Dense) transposeIndex(i int, transposePat, strides []int) int {
 // For a 2D ndarray, ndarray.at(i,j) is
 //		at = ndarray.strides[0]*i + ndarray.strides[1]*j
 // This is of course, extensible to any number of dimensions.
+//
+// Negative coordinates count from the end of their axis, so -1 is the last element.
 func (t *Dense) at(coords ...int) (at int, err error) {
+	copied := false
+	for i, coord := range coords {
+		if coord >= 0 || i >= t.Dims() {
+			continue
+		}
+		size := t.Shape()[i]
+		if coord+size < 0 {
+			return -1, errors.Errorf(indexOOBAxis, coord, i, size)
+		}
+		if !copied { // coords can belong to the caller
+			coords = append([]int(nil), coords...)
+			copied = true
+		}
+		coords[i] = coord + size
+	}
 	return Ltoi(t.Shape(), t.Strides(), coords...)
 }
 

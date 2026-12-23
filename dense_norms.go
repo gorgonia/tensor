@@ -313,7 +313,7 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 			if retVal, err = t.multiSVDNorm(rowAxis, colAxis); err != nil {
 				return
 			}
-			return retVal.Sum(len(t.Shape()) - 1)
+			return retVal.Sum(retVal.Dims() - 1)
 		case ord == Norm(0):
 			err = errors.Errorf("Norm order 0 undefined for matrices")
 			return
