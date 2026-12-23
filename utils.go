@@ -222,6 +222,15 @@ func CheckSlice(s Slice, size int) error {
 	return nil
 }
 
+// sliceLen returns the length of an axis after slicing it. It is rounded up, to include the last element that the step
+// reaches. An empty slice has a length of 1.
+func sliceLen(start, end, step int) int {
+	if end <= start {
+		return 1
+	}
+	return (end-start-1)/step + 1
+}
+
 // SliceDetails is a function that takes a slice and spits out its details. The whole reason for this is to handle the nil Slice, which is this: a[:]
 func SliceDetails(s Slice, size int) (start, end, step int, err error) {
 	if s == nil {

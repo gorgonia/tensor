@@ -31,7 +31,7 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		return nil, errors.Wrapf(err, "StdEng.MinBetween")
 	}
 	// check to see if anything needs to be created
-	if reuse == nil {
+	if safe && reuse == nil {
 		if swap {
 			reuse = NewDense(b.Dtype(), b.Shape().Clone(), WithEngine(e))
 		} else {
@@ -51,7 +51,7 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		case !safe && reuse == nil:
 			err = e.E.MinBetweenIter(typ, dataA, dataB, ait, bit)
 			retVal = a
-		case safe && reuse != nil:
+		case reuse != nil:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
@@ -68,7 +68,7 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	case !safe && reuse == nil:
 		err = e.E.MinBetween(typ, dataA, dataB)
 		retVal = a
-	case safe && reuse != nil:
+	case reuse != nil:
 		storage.Copy(typ, dataReuse, dataA)
 		err = e.E.MinBetween(typ, dataReuse, dataB)
 		retVal = reuse
@@ -97,7 +97,7 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		return nil, errors.Wrapf(err, "StdEng.MaxBetween")
 	}
 	// check to see if anything needs to be created
-	if reuse == nil {
+	if safe && reuse == nil {
 		if swap {
 			reuse = NewDense(b.Dtype(), b.Shape().Clone(), WithEngine(e))
 		} else {
@@ -117,7 +117,7 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		case !safe && reuse == nil:
 			err = e.E.MaxBetweenIter(typ, dataA, dataB, ait, bit)
 			retVal = a
-		case safe && reuse != nil:
+		case reuse != nil:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
@@ -134,7 +134,7 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	case !safe && reuse == nil:
 		err = e.E.MaxBetween(typ, dataA, dataB)
 		retVal = a
-	case safe && reuse != nil:
+	case reuse != nil:
 		storage.Copy(typ, dataReuse, dataA)
 		err = e.E.MaxBetween(typ, dataReuse, dataB)
 		retVal = reuse
@@ -178,7 +178,7 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	}
 
 	// check to see if anything needs to be created
-	if reuse == nil {
+	if safe && reuse == nil {
 		reuse = NewDense(a.Dtype(), a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
@@ -194,13 +194,13 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		case !safe && reuse == nil:
 			err = e.E.MinBetweenIter(typ, dataA, dataB, ait, bit)
 			retVal = a
-		case safe && reuse != nil && !leftTensor:
+		case reuse != nil && !leftTensor:
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
 			err = e.E.MinBetweenIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
-		case safe && reuse != nil && leftTensor:
+		case reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
@@ -216,31 +216,21 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		return
 	}
 
-	// handle special case where A and B have both len 1
-	if len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
-		switch {
-		case safe && reuse != nil && leftTensor:
-			storage.Copy(typ, dataReuse, dataA)
-			err = e.E.MinBetween(typ, dataReuse, dataB)
-			retVal = reuse
-			return
-		case safe && reuse != nil && !leftTensor:
-			storage.Copy(typ, dataReuse, dataB)
-			err = e.E.MinBetween(typ, dataReuse, dataA)
-			retVal = reuse
-			return
-		}
+	if !leftTensor && len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
+		// when both have one element, the result is written to the first operand, which has to be the tensor
+		dataA, dataB = dataB, dataA
+		leftTensor = true
 	}
 	// standard
 	switch {
 	case !safe && reuse == nil:
 		err = e.E.MinBetween(typ, dataA, dataB)
 		retVal = a
-	case safe && reuse != nil && leftTensor:
+	case reuse != nil && leftTensor:
 		storage.Copy(typ, dataReuse, dataA)
 		err = e.E.MinBetween(typ, dataReuse, dataB)
 		retVal = reuse
-	case safe && reuse != nil && !leftTensor:
+	case reuse != nil && !leftTensor:
 		storage.Copy(typ, dataReuse, dataB)
 		err = e.E.MinBetween(typ, dataA, dataReuse)
 		retVal = reuse
@@ -288,7 +278,7 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	}
 
 	// check to see if anything needs to be created
-	if reuse == nil {
+	if safe && reuse == nil {
 		reuse = NewDense(a.Dtype(), a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
@@ -304,13 +294,13 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		case !safe && reuse == nil:
 			err = e.E.MaxBetweenIter(typ, dataA, dataB, ait, bit)
 			retVal = a
-		case safe && reuse != nil && !leftTensor:
+		case reuse != nil && !leftTensor:
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
 			err = e.E.MaxBetweenIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
-		case safe && reuse != nil && leftTensor:
+		case reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
@@ -326,31 +316,21 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		return
 	}
 
-	// handle special case where A and B have both len 1
-	if len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
-		switch {
-		case safe && reuse != nil && leftTensor:
-			storage.Copy(typ, dataReuse, dataA)
-			err = e.E.MaxBetween(typ, dataReuse, dataB)
-			retVal = reuse
-			return
-		case safe && reuse != nil && !leftTensor:
-			storage.Copy(typ, dataReuse, dataB)
-			err = e.E.MaxBetween(typ, dataReuse, dataA)
-			retVal = reuse
-			return
-		}
+	if !leftTensor && len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
+		// when both have one element, the result is written to the first operand, which has to be the tensor
+		dataA, dataB = dataB, dataA
+		leftTensor = true
 	}
 	// standard
 	switch {
 	case !safe && reuse == nil:
 		err = e.E.MaxBetween(typ, dataA, dataB)
 		retVal = a
-	case safe && reuse != nil && leftTensor:
+	case reuse != nil && leftTensor:
 		storage.Copy(typ, dataReuse, dataA)
 		err = e.E.MaxBetween(typ, dataReuse, dataB)
 		retVal = reuse
-	case safe && reuse != nil && !leftTensor:
+	case reuse != nil && !leftTensor:
 		storage.Copy(typ, dataReuse, dataB)
 		err = e.E.MaxBetween(typ, dataA, dataReuse)
 		retVal = reuse
