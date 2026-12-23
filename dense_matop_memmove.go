@@ -7,6 +7,11 @@ import "github.com/pkg/errors"
 // Transpose() actually transposes the data.
 // This is a generalized version of the inplace matrix transposition algorithm from Wikipedia:
 // https://en.wikipedia.org/wiki/In-place_matrix_transposition
+//
+// The elements of a view with gaps between them are not moved, because the gaps belong to another tensor. Use Materialize()
+// to get a tensor without gaps.
+//
+// If there is an error, then the tensor stays as it was.
 func (t *Dense) Transpose() error {
 	// if there is no oldinfo, that means the current info is the latest, and not the transpose
 	if t.old.IsZero() {
@@ -17,10 +22,13 @@ func (t *Dense) Transpose() error {
 		return nil // cannot transpose scalars - no data movement
 	}
 
-	defer func() {
+	if t.len() != t.Shape().TotalSize() {
+		// the memory between the elements of a view belongs to another tensor, so the elements stay where they are. The
+		// strides are already those of the transpose
 		t.old.zero()
 		t.transposeWith = nil
-	}()
+		return nil
+	}
 
 	expShape := t.Shape()
 
@@ -32,24 +40,26 @@ func (t *Dense) Transpose() error {
 		expStrides = expShape.CalcStrides()
 	}
 	defer ReturnInts(expStrides)
-	defer func() {
-		copy(t.AP.strides, expStrides) // dimensions do not change, so it's actually safe to do this
-		t.sanity()
-	}()
 
-	if t.IsVector() {
-		// no data movement
-		return nil
+	// vectors need no data movement
+	if !t.IsVector() {
+		// actually move data
+		var e Engine = t.e
+
+		transposer, ok := e.(Transposer)
+		if !ok {
+			return errors.Errorf("Engine does not support Transpose()")
+		}
+		if err := transposer.Transpose(t, expStrides); err != nil {
+			return err
+		}
 	}
 
-	// actually move data
-	var e Engine = t.e
-
-	transposer, ok := e.(Transposer)
-	if !ok {
-		return errors.Errorf("Engine does not support Transpose()")
-	}
-	return transposer.Transpose(t, expStrides)
+	copy(t.AP.strides, expStrides) // dimensions do not change, so it's actually safe to do this
+	t.old.zero()
+	t.transposeWith = nil
+	t.sanity()
+	return nil
 }
 
 // Repeat is like Numpy's repeat. It repeats the elements of an array.
