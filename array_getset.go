@@ -306,7 +306,10 @@ func (a *array) Memset(x interface{}) error {
 
 	}
 
-	xv := reflect.ValueOf(x)
+	xv, err := a.valueOf(x)
+	if err != nil {
+		return err
+	}
 	l := a.Len()
 	for i := 0; i < l; i++ {
 		val := reflect.NewAt(a.t.Type, storage.ElementAt(i, unsafe.Pointer(&a.Header.Raw[0]), a.t.Size()))
@@ -500,7 +503,10 @@ func (a *array) memsetIter(x interface{}, it Iterator) (err error) {
 		}
 		err = handleNoOp(err)
 	default:
-		xv := reflect.ValueOf(x)
+		var xv reflect.Value
+		if xv, err = a.valueOf(x); err != nil {
+			return err
+		}
 		for i, err = it.Next(); err == nil; i, err = it.Next() {
 			val := reflect.NewAt(a.t.Type, storage.ElementAt(i, unsafe.Pointer(&a.Header.Raw[0]), a.t.Size()))
 			val = reflect.Indirect(val)
@@ -768,7 +774,7 @@ func (a *array) zeroIter(it Iterator) (err error) {
 		for i, err = it.Next(); err == nil; i, err = it.Next() {
 			val := reflect.NewAt(a.t.Type, storage.ElementAt(i, unsafe.Pointer(&a.Header.Raw[0]), a.t.Size()))
 			val = reflect.Indirect(val)
-			val.Set(reflect.Zero(a.t))
+			val.Set(reflect.Zero(a.t.Type))
 		}
 		err = handleNoOp(err)
 	}

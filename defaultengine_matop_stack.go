@@ -26,22 +26,29 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 		cur++
 	}
 
-	info := t.Info()
+	allRowMajor, allColMajor, masked := true, t.DataOrder().IsColMajor(), false
+	for _, T := range append([]DenseTensor{t}, others...) {
+		if !T.Shape().Eq(shape) {
+			return nil, errors.Errorf(shapeMismatch, shape, T.Shape())
+		}
+		if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
+			masked = true
+		}
+		allRowMajor = allRowMajor && isRowMajor(T)
+		allColMajor = allColMajor && isColMajor(T)
+	}
+	allNoMat := !masked && (allRowMajor || allColMajor)
+
+	// the result is in row major order, unless all the tensors are in col major order
 	var newStrides []int
-	if info.o.IsColMajor() {
+	var o DataOrder
+	if allNoMat && !allRowMajor {
+		o = ColMajor
 		newStrides = newShape.CalcStridesColMajor()
 	} else {
 		newStrides = newShape.CalcStrides()
-
 	}
-	ap := MakeAP(newShape, newStrides, info.o, info.Δ)
-
-	allNoMat := !t.RequiresIterator()
-	for _, ot := range others {
-		if allNoMat && ot.RequiresIterator() {
-			allNoMat = false
-		}
-	}
+	ap := MakeAP(newShape, newStrides, o, t.Info().Δ)
 
 	retVal = recycledDense(t.Dtype(), ap.Shape(), WithEngine(e))
 	retVal.setAP(&ap)
@@ -59,8 +66,8 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 }
 
 func (e StdEng) denseSimpleStack(t, retVal DenseTensor, axis int, others []DenseTensor) DenseTensor {
-	switch axis {
-	case 0:
+	switch {
+	case axis == 0 && !retVal.DataOrder().IsColMajor():
 		copyDense(retVal, t)
 		next := t.len()
 		for _, ot := range others {

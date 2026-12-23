@@ -16,165 +16,184 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 		return
 	}
 
+	a = preserveOperand(a, opts...)
+
 	var reuse DenseTensor
-	var safe, _, incr bool
+	var safe, incr bool
 	if reuse, safe, _, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
-		return
+		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
-	switch {
-	case safe && reuse == nil:
-		// create reuse
-		if v, ok := a.(View); ok {
-			if v.IsMaterializable() {
-				reuse = v.Materialize().(DenseTensor)
-			} else {
-				reuse = v.Clone().(DenseTensor)
-			}
-		} else {
-			reuse = New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))
-		}
-	case reuse != nil:
-		if !reuse.IsNativelyAccessible() {
-			return nil, errors.Errorf(inaccessibleData, reuse)
-		}
-		if a.Size() != reuse.Size() {
-			return nil, errors.Errorf(shapeMismatch, a.Shape(), reuse.Shape())
-		}
-	}
-
-	// PREP DATA
 	typ := a.Dtype().Type
-	var dataA, dataReuse, used *storage.Header
-	var ait, rit, uit Iterator
-	var useIter bool
-	if dataA, dataReuse, ait, rit, useIter, err = prepDataUnary(a, reuse); err != nil {
-		return nil, errors.Wrapf(err, "StdEng.Map")
+
+	if incr {
+		var result Tensor
+		if result, err = e.Map(fn, a); err != nil {
+			return nil, err
+		}
+		return e.Add(reuse, result, UseUnsafe())
 	}
 
-	// HANDLE USE CASES
-	switch {
-	case !safe:
-		used = dataA
-		uit = ait
-	default:
-		used = dataReuse
-		uit = rit
-	}
-
-	// DO
-	if useIter {
-		err = e.E.MapIter(typ, fn, used, incr, uit)
-	} else {
-		err = e.E.Map(typ, fn, used, incr)
-	}
-	if err != nil {
-		err = errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
-		return
-	}
-
-	// SET RETVAL
+	// the function is applied to the elements of retVal, in place
 	switch {
 	case reuse != nil:
-		if err = reuseCheckShape(reuse, a.Shape()); err != nil {
-			err = errors.Wrapf(err, "Reuse shape check failed")
-			return
+		var dataA, dataReuse *storage.Header
+		var ait, rit Iterator
+		var useIter bool
+		if dataA, dataReuse, ait, rit, useIter, err = prepDataUnary(a, reuse); err != nil {
+			return nil, errors.Wrapf(err, "StdEng.Map")
+		}
+		if useIter {
+			storage.CopyIter(typ, dataReuse, dataA, rit, ait)
+		} else {
+			storage.Copy(typ, dataReuse, dataA)
 		}
 		retVal = reuse
 	case !safe:
 		retVal = a
 	default:
-		retVal = reuse
+		if v, ok := a.(View); ok && v.IsMaterializable() {
+			retVal = v.Materialize()
+		} else {
+			retVal = a.Clone().(Tensor)
+		}
 	}
-	return
+
+	if retVal.RequiresIterator() {
+		err = e.E.MapIter(typ, fn, retVal.hdr(), false, retVal.Iterator())
+	} else {
+		err = e.E.Map(typ, fn, retVal.hdr(), false)
+	}
+	if err != nil {
+		return nil, errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
+	}
+	return retVal, nil
 }
 
+// Reduce applies fn to the elements of a along an axis. Negative axes count from the end. The mask is ignored.
 func (e StdEng) Reduce(fn interface{}, a Tensor, axis int, defaultValue interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
-	if !a.IsNativelyAccessible() {
-		return nil, errors.Errorf(inaccessibleData, a)
-	}
-	var at, reuse DenseTensor
-	var dataA, dataReuse *storage.Header
-	if at, reuse, dataA, dataReuse, err = e.prepReduce(a, axis, opts...); err != nil {
-		err = errors.Wrap(err, "Prep Reduce failed")
-		return
-	}
-
-	lastAxis := a.Dims() - 1
-	typ := a.Dtype().Type
-
-	// actual call out to the internal engine
-	switch {
-	case (axis == 0 && at.DataOrder().IsRowMajor()) || ((axis == lastAxis || axis == len(a.Shape())-1) && at.DataOrder().IsColMajor()):
-		var size, split int
-		if at.DataOrder().IsColMajor() {
-			return nil, errors.Errorf("NYI: colmajor")
-		}
-		size = a.Shape()[0]
-		split = a.DataSize() / size
-		storage.CopySliced(typ, dataReuse, 0, split, dataA, 0, split)
-		err = e.E.ReduceFirst(typ, dataA, dataReuse, split, size, fn)
-	case (axis == lastAxis && at.DataOrder().IsRowMajor()) || (axis == 0 && at.DataOrder().IsColMajor()):
-		var dimSize int
-		if at.DataOrder().IsColMajor() {
-			return nil, errors.Errorf("NYI: colmajor")
-		}
-		dimSize = a.Shape()[axis]
-		err = e.E.ReduceLast(typ, dataA, dataReuse, dimSize, defaultValue, fn)
-	default:
-		dim0 := a.Shape()[0]
-		dimSize := a.Shape()[axis]
-		outerStride := a.Strides()[0]
-		stride := a.Strides()[axis]
-		expected := reuse.Strides()[0]
-		err = e.E.ReduceDefault(typ, dataA, dataReuse, dim0, dimSize, outerStride, stride, expected, fn)
-	}
-	retVal = reuse
-	return
+	return e.OptimizedReduce(a, axis, fn, fn, fn, defaultValue, opts...)
 }
 
+// OptimizedReduce is like Reduce, but with a function each for the first axis, the last axis, and the axes between them.
 func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, defaultValue interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !a.IsNativelyAccessible() {
 		return nil, errors.Errorf(inaccessibleData, a)
 	}
-
-	var at, reuse DenseTensor
-	var dataA, dataReuse *storage.Header
-	if at, reuse, dataA, dataReuse, err = e.prepReduce(a, axis, opts...); err != nil {
-		err = errors.Wrap(err, "Prep Reduce failed")
-		return
+	if err = unaryCheck(a, nil); err != nil {
+		return nil, errors.Wrap(err, "Reduce failed")
+	}
+	if axis, err = reductionAxis(axis, a.Dims()); err != nil {
+		return nil, err
 	}
 
-	lastAxis := a.Dims() - 1
-	typ := a.Dtype().Type
+	newShape := make(Shape, 0, a.Dims())
+	newShape = append(append(newShape, a.Shape()[:axis]...), a.Shape()[axis+1:]...)
+	reuse, safe, _, incr, _, err := handleFuncOpts(newShape, a.Dtype(), DataOrder(0), true, opts...)
+	if err != nil {
+		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if !safe {
+		return nil, errors.New("Reduce only supports safe operations.")
+	}
+
+	if a.Shape().TotalSize() == 0 {
+		return e.reduceEmpty(newShape, a.Dtype(), reuse, incr, defaultValue)
+	}
+
+	at, err := reductionOperand(a)
+	if err != nil {
+		return nil, errors.Wrap(err, "Reduce failed")
+	}
+
+	// the result is written to a new tensor first if it cannot be written to the reuse tensor directly
+	result := reuse
+	if reuse == nil || incr || reuse.RequiresIterator() || sharesMemory(at, reuse) {
+		result = New(Of(a.Dtype()), WithShape(newShape...))
+	}
 
 	// actual call out to the internal engine
-	switch {
-	case (axis == 0 && at.DataOrder().IsRowMajor()) || ((axis == lastAxis || axis == len(a.Shape())-1) && at.DataOrder().IsColMajor()):
-		var size, split int
-		if at.DataOrder().IsColMajor() {
-			return nil, errors.Errorf("NYI: colmajor")
-		}
-		size = a.Shape()[0]
-		split = a.DataSize() / size
-		storage.CopySliced(typ, dataReuse, 0, split, dataA, 0, split)
-		err = e.E.ReduceFirst(typ, dataA, dataReuse, split, size, firstFn)
-	case (axis == lastAxis && at.DataOrder().IsRowMajor()) || (axis == 0 && at.DataOrder().IsColMajor()):
-		var dimSize int
-		if at.DataOrder().IsColMajor() {
-			return nil, errors.Errorf("NYI: colmajor")
-		}
-		dimSize = a.Shape()[axis]
-		err = e.E.ReduceLast(typ, dataA, dataReuse, dimSize, defaultValue, lastFn)
+	typ := a.Dtype().Type
+	dataA, dataResult := at.hdr(), result.hdr()
+	switch axis {
+	case 0:
+		size := at.Shape()[0]
+		split := at.DataSize() / size
+		storage.CopySliced(typ, dataResult, 0, split, dataA, 0, split)
+		err = e.E.ReduceFirst(typ, dataA, dataResult, split, size, firstFn)
+	case at.Dims() - 1:
+		err = e.E.ReduceLast(typ, dataA, dataResult, at.Shape()[axis], defaultValue, lastFn)
 	default:
-		dim0 := a.Shape()[0]
-		dimSize := a.Shape()[axis]
-		outerStride := a.Strides()[0]
-		stride := a.Strides()[axis]
-		expected := reuse.Strides()[0]
-		err = e.E.ReduceDefault(typ, dataA, dataReuse, dim0, dimSize, outerStride, stride, expected, defaultFn)
+		err = e.E.ReduceDefault(typ, dataA, dataResult, at.Shape()[0], at.Shape()[axis], at.Strides()[0], at.Strides()[axis], result.Strides()[0], defaultFn)
 	}
-	retVal = reuse
-	return
+	if err != nil {
+		return nil, err
+	}
+
+	switch {
+	case incr:
+		return e.Add(reuse, result, UseUnsafe())
+	case reuse != nil && result != reuse:
+		if _, err = copyDenseIter(reuse, result, nil, nil); err != nil {
+			return nil, err
+		}
+		return reuse, nil
+	}
+	return result, nil
+}
+
+func containsInt(a []int, x int) bool {
+	for _, v := range a {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}
+
+// reduceEmpty returns the result of reducing a tensor without elements, which has the default value everywhere.
+func (e StdEng) reduceEmpty(shape Shape, dt Dtype, reuse DenseTensor, incr bool, defaultValue interface{}) (Tensor, error) {
+	result := New(Of(dt), WithShape(shape...))
+	if shape.TotalSize() > 0 {
+		if err := result.Memset(defaultValue); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case reuse == nil:
+		return result, nil
+	case shape.TotalSize() == 0:
+		return reuse, nil
+	case incr:
+		return e.Add(reuse, result, UseUnsafe())
+	}
+	_, err := copyDenseIter(reuse, result, nil, nil)
+	return reuse, err
+}
+
+// reductionAxis returns the axis of a tensor with a number of dimensions. Like in PyTorch, negative axes count from the end.
+func reductionAxis(axis, dims int) (int, error) {
+	if axis < -dims || axis >= dims {
+		return 0, errors.Errorf(invalidAxis, axis, dims)
+	}
+	if axis < 0 {
+		axis += dims
+	}
+	return axis, nil
+}
+
+// reductionOperand returns a tensor with the elements of a in row major order and without gaps between them. That is a
+// itself if possible, and a copy otherwise.
+func reductionOperand(a Tensor) (DenseTensor, error) {
+	at, err := getDenseTensor(a)
+	if err != nil {
+		return nil, err
+	}
+	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() {
+		return at, nil
+	}
+	retVal := New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))
+	storage.CopyIter(a.Dtype().Type, retVal.hdr(), at.hdr(), FlatIteratorFromDense(retVal), FlatIteratorFromDense(at))
+	return retVal, nil
 }
 
 func (e StdEng) Sum(a Tensor, along ...int) (retVal Tensor, err error) {
@@ -211,8 +230,32 @@ func (e StdEng) reduce(
 	case *Dense:
 		hdr := at.hdr()
 		typ := at.t.Type
-		monotonic, incr1 := IsMonotonicInts(along) // if both are true, then it means all axes are accounted for, then it'll return a scalar value
-		if (monotonic && incr1 && len(along) == a.Dims()) || len(along) == 0 {
+
+		// the axes are copied, because they belong to the caller
+		axes := make([]int, len(along))
+		for i, axis := range along {
+			if axes[i], err = reductionAxis(axis, a.Dims()); err != nil {
+				return nil, err
+			}
+		}
+		sort.Ints(axes)
+		for i := 1; i < len(axes); i++ {
+			if axes[i] == axes[i-1] {
+				return nil, errors.Errorf("cannot perform %s with repeated axis %d", op, axes[i])
+			}
+		}
+
+		// like in PyTorch, the sum of no elements is 0, but they have no maximum or minimum
+		if op != "Sum" {
+			for i, dim := range a.Shape() {
+				if dim == 0 && (len(axes) == 0 || containsInt(axes, i)) {
+					return nil, errors.Errorf("%s needs at least one element along axis %d of a tensor with shape %v", op, i, a.Shape())
+				}
+			}
+		}
+
+		// without repeated axes, this means that all the axes are accounted for, so it returns a scalar value
+		if len(axes) == a.Dims() || len(axes) == 0 {
 			var ret interface{}
 			if ret, err = monotonicMethod(typ, hdr); err != nil {
 				return
@@ -226,17 +269,8 @@ func (e StdEng) reduce(
 		defaultVal := reflect.Zero(typ).Interface()
 
 		retVal = a
-		dimsReduced := 0
-		sort.Slice(along, func(i, j int) bool { return along[i] < along[j] })
-
-		for _, axis := range along {
-			axis -= dimsReduced
-			dimsReduced++
-			if axis >= retVal.Dims() {
-				err = errors.Errorf(dimMismatch, retVal.Dims(), axis)
-				return
-			}
-
+		for i, axis := range axes {
+			axis -= i // the axes before it are not there anymore
 			if retVal, err = e.OptimizedReduce(retVal, axis, firstFn, lastFn, defaultFn, defaultVal); err != nil {
 				return
 			}
@@ -247,62 +281,4 @@ func (e StdEng) reduce(
 		return nil, errors.Errorf("Cannot perform %s on %T", op, a)
 	}
 
-}
-
-func (StdEng) prepReduce(a Tensor, axis int, opts ...FuncOpt) (at, reuse DenseTensor, dataA, dataReuse *storage.Header, err error) {
-	if axis >= a.Dims() {
-		err = errors.Errorf(dimMismatch, axis, a.Dims())
-		return
-	}
-
-	if err = unaryCheck(a, nil); err != nil {
-		err = errors.Wrap(err, "prepReduce failed")
-		return
-	}
-
-	// FUNC PREP
-	var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
-		err = errors.Wrap(err, "Unable to prep unary tensor")
-		return
-	}
-
-	var newShape Shape
-	for i, s := range a.Shape() {
-		if i == axis {
-			continue
-		}
-		newShape = append(newShape, s)
-	}
-
-	switch {
-	case !safe:
-		err = errors.New("Reduce only supports safe operations.")
-		return
-	case reuse != nil && !reuse.IsNativelyAccessible():
-		err = errors.Errorf(inaccessibleData, reuse)
-		return
-	case reuse != nil:
-		if reuse.Shape().TotalSize() != newShape.TotalSize() {
-			err = errors.Errorf(shapeMismatch, reuse.Shape(), newShape)
-			return
-		}
-		reuse.Reshape(newShape...)
-	case safe && reuse == nil:
-		reuse = New(Of(a.Dtype()), WithShape(newShape...))
-	}
-
-	// DATA PREP
-	if dataA, dataReuse, _, _, _, err = prepDataUnary(a, reuse); err != nil {
-		err = errors.Wrapf(err, "StdEng.Reduce data prep")
-		return
-	}
-	useIter := a.RequiresIterator() || reuse.RequiresIterator()
-
-	var ok bool
-	if at, ok = a.(DenseTensor); !ok || useIter {
-		err = errors.Errorf("Reduce does not (yet) support iterable tensors")
-		return
-	}
-	return
 }
