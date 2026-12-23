@@ -201,7 +201,7 @@ func (e StdEng) softMaxLastDimF64(output Tensor, x Tensor, axis int, logSoftMax 
 	for ii := 0; ii < outerSize; ii++ {
 		wg.Add(1)
 		go func(ii int, wg *sync.WaitGroup) {
-			maxInput := xArr[0]
+			maxInput := xArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
 
@@ -448,7 +448,7 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 	for ii := 0; ii < outerSize; ii++ {
 		wg.Add(1)
 		go func(ii int, wg *sync.WaitGroup) {
-			maxInput := xArr[0]
+			maxInput := xArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
 

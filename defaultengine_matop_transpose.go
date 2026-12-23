@@ -25,6 +25,11 @@ func (e StdEng) denseTranspose(a DenseTensor, expStrides []int) {
 
 	e.transposeMask(a)
 
+	if a.rtype() == Complex128.Type {
+		e.denseTransposeComplex128(a, expStrides)
+		return
+	}
+
 	switch a.rtype().Size() {
 	case 1:
 		e.denseTranspose1(a, expStrides)
@@ -47,12 +52,7 @@ func (e StdEng) transposeMask(a DenseTensor) {
 	orig := a.(*Dense).Mask()
 	tmp := make([]bool, len(orig))
 
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		tmp[j] = orig[i]
-		j++
-	}
+	permuteBools(tmp, orig, a.Info())
 	copy(orig, tmp)
 }
 
@@ -62,12 +62,7 @@ func (e StdEng) denseTranspose1(a DenseTensor, expStrides []int) {
 	u8s := tmpArr.Uint8s()
 
 	orig := a.hdr().Uint8s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u8s[j] = orig[i]
-		j++
-	}
+	permuteUint8s(u8s, orig, a.Info())
 	copy(orig, u8s)
 }
 
@@ -77,12 +72,7 @@ func (e StdEng) denseTranspose2(a DenseTensor, expStrides []int) {
 	u16s := tmpArr.Uint16s()
 
 	orig := a.hdr().Uint16s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u16s[j] = orig[i]
-		j++
-	}
+	permuteUint16s(u16s, orig, a.Info())
 	copy(orig, u16s)
 }
 
@@ -92,12 +82,7 @@ func (e StdEng) denseTranspose4(a DenseTensor, expStrides []int) {
 	u32s := tmpArr.Uint32s()
 
 	orig := a.hdr().Uint32s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u32s[j] = orig[i]
-		j++
-	}
+	permuteUint32s(u32s, orig, a.Info())
 	copy(orig, u32s)
 }
 
@@ -107,13 +92,18 @@ func (e StdEng) denseTranspose8(a DenseTensor, expStrides []int) {
 	u64s := tmpArr.Uint64s()
 
 	orig := a.hdr().Uint64s()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		u64s[j] = orig[i]
-		j++
-	}
+	permuteUint64s(u64s, orig, a.Info())
 	copy(orig, u64s)
+}
+
+func (e StdEng) denseTransposeComplex128(a DenseTensor, expStrides []int) {
+	var tmpArr array
+	e.makeArray(&tmpArr, a.Dtype(), a.Size())
+	c128s := tmpArr.Complex128s()
+
+	orig := a.hdr().Complex128s()
+	permuteComplex128s(c128s, orig, a.Info())
+	copy(orig, c128s)
 }
 
 func (e StdEng) denseTransposeString(a DenseTensor, expStrides []int) {
@@ -122,12 +112,7 @@ func (e StdEng) denseTransposeString(a DenseTensor, expStrides []int) {
 	strs := tmpArr.Strings()
 
 	orig := a.hdr().Strings()
-	it := newFlatIterator(a.Info())
-	var j int
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		strs[j] = orig[i]
-		j++
-	}
+	permuteStrings(strs, orig, a.Info())
 	copy(orig, strs)
 }
 
