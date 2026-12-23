@@ -139,3 +139,32 @@ func TestDense_SVD_colMajor(t *testing.T) {
 		}
 	}
 }
+
+// With UseUnsafe, memory is only shared if the elements are stored in the same way.
+func TestMat64_sharedMemory(t *testing.T) {
+	rowMajor := New(WithShape(2, 3), WithBacking(Range(Float64, 0, 6)))
+	m, err := ToMat64(rowMajor, UseUnsafe())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Set(0, 1, 100)
+	if x, _ := rowMajor.At(0, 1); x != 100.0 {
+		t.Errorf("ToMat64 did not share the memory of a row-major tensor: got %v", x)
+	}
+
+	colMajor := New(WithShape(2, 3), Of(Float64), AsFortran(nil))
+	if m, err = ToMat64(colMajor, UseUnsafe()); err != nil {
+		t.Fatal(err)
+	}
+	m.Set(0, 1, 100)
+	if x, _ := colMajor.At(0, 1); x != 0.0 {
+		t.Errorf("ToMat64 shared the memory of a column-major tensor: got %v", x)
+	}
+
+	contiguous := mat.NewDense(2, 3, []float64{0, 1, 2, 3, 4, 5})
+	T := FromMat64(contiguous, UseUnsafe())
+	contiguous.Set(1, 2, 100)
+	if x, _ := T.At(1, 2); x != 100.0 {
+		t.Errorf("FromMat64 did not share the memory of a contiguous matrix: got %v", x)
+	}
+}
