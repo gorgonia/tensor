@@ -380,15 +380,15 @@ func scalarPool(size uintptr) *sync.Pool {
 	return pool
 }
 
-func allocScalar(a interface{}) []byte {
+// allocScalar returns memory for the value of a. If it is pooled, then it has to be returned with freeScalar.
+func allocScalar(a interface{}) (bs []byte, pooled bool) {
 	atype := reflect.TypeOf(a)
 	if storage.HasPointers(atype) {
-		// the memory in the pool is not for a specific type, so the garbage collector would not see the pointers
-		return storage.Make(atype, 1)
+		// The memory in the pool is used for values of any type. The garbage collector would not see the pointers in it,
+		// and if this memory got into the pool, it would take the numbers that are written to it for pointers.
+		return storage.Make(atype, 1), false
 	}
-	size := atype.Size()
-	pool := scalarPool(size)
-	return pool.Get().([]byte)
+	return scalarPool(atype.Size()).Get().([]byte), true
 }
 
 func freeScalar(bs []byte) {
@@ -421,9 +421,7 @@ func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
 			}
 		}
 	default:
-		hdr.Raw = allocScalar(a)
-		// memory with pointers must not get into the pool, where it would be reused for values of any type
-		newAlloc = !storage.HasPointers(reflect.TypeOf(a))
+		hdr.Raw, newAlloc = allocScalar(a)
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 
