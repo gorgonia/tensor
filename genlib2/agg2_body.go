@@ -328,7 +328,7 @@ const agg2CmpBodyRaw = `// check to see if anything needs to be created
 `
 
 const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
-	if reuse == nil{
+	if safe && reuse == nil {
 		{{if .VV -}}
 		if swap{
 			reuse = NewDense(b.Dtype(), b.Shape().Clone(), WithEngine(e))
@@ -354,20 +354,20 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 			err = e.E.{{.Name}}Iter(typ, dataA, dataB, ait, bit)
 			retVal = a
 		{{if .VV -}}
-		case  safe && reuse != nil:
+		case reuse != nil:
 			storage.CopyIter(typ,dataReuse,dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
 			err = e.E.{{.Name}}Iter(typ, dataReuse, dataB, iit, bit)
 			retVal = reuse
 		{{else -}}
-		case safe && reuse != nil && !leftTensor:
+		case reuse != nil && !leftTensor:
 			storage.CopyIter(typ,dataReuse,dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
 			err = e.E.{{.Name}}Iter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
-		case safe && reuse != nil && leftTensor:
+		case reuse != nil && leftTensor:
 			storage.CopyIter(typ,dataReuse,dataA, iit, ait)
 			ait.Reset()
 			iit.Reset()
@@ -390,12 +390,17 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 	// handle special case where A and B have both len 1
 	if len(dataA.Raw) == int(typ.Size()) && len(dataB.Raw) == int(typ.Size()) {
 		switch {
-		case safe && reuse != nil && leftTensor:
+		case !safe && reuse == nil && !leftTensor:
+			// the result is written to the first operand, which has to be the tensor
+			err = e.E.{{.Name}}(typ, dataB, dataA)
+			retVal = a
+			return
+		case reuse != nil && leftTensor:
 			storage.Copy(typ,dataReuse,dataA)
 			err = e.E.{{.Name}}(typ, dataReuse, dataB)
 			retVal = reuse
 			return
-		case safe && reuse != nil && !leftTensor:
+		case reuse != nil && !leftTensor:
 			storage.Copy(typ,dataReuse,dataB)
 			err = e.E.{{.Name}}(typ, dataReuse, dataA)
 			retVal = reuse
@@ -410,16 +415,16 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 			err = e.E.{{.Name}}(typ, dataA, dataB)
 			retVal = a
 		{{if .VV -}}
-		case  safe && reuse != nil:
+		case reuse != nil:
 			storage.Copy(typ,dataReuse,dataA)
 			err = e.E.{{.Name}}(typ, dataReuse, dataB)
 			retVal = reuse
 		{{else -}}
-		case safe && reuse != nil && leftTensor:
+		case reuse != nil && leftTensor:
 			storage.Copy(typ,dataReuse,dataA)
 			err = e.E.{{.Name}}(typ, dataReuse, dataB)
 			retVal = reuse
-		case safe && reuse != nil && !leftTensor:
+		case reuse != nil && !leftTensor:
 			storage.Copy(typ,dataReuse,dataB)
 			err = e.E.{{.Name}}(typ, dataA, dataReuse)
 			retVal = reuse
