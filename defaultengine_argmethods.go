@@ -25,16 +25,20 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 	typ := t.rtype()
 
 	// SPECIAL CASE: FLAT ARGMAX
+	// The index is the position of the element in row major order, whatever the layout of t is
 	if axis == AllAxes {
 		var index int
-		if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
-			if index = e.E.ArgmaxFlatMasked(typ, dataA, mt.Mask()); index == -1 {
-				return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
-			}
+		flat, err := rowMajorOperand(t, nil)
+		if err != nil {
+			return nil, errors.Wrapf(err, opFail, "Argmax")
+		}
+		if mask := rowMajorMask(t); mask != nil {
+			index = e.E.ArgmaxFlatMasked(typ, flat.hdr(), mask)
 		} else {
-			if index = e.E.ArgmaxFlat(typ, dataA); index == -1 {
-				return nil, errors.Errorf("t is not supported -  %T of %v", t, t.Dtype())
-			}
+			index = e.E.ArgmaxFlat(typ, flat.hdr())
+		}
+		if index == -1 {
+			return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
 		}
 		return New(FromScalar(index)), nil
 	}
@@ -111,17 +115,21 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 	dataA := t.hdr()
 	typ := t.rtype()
 
-	// SPECIAL CASE: FLAT ARGMAX
+	// SPECIAL CASE: FLAT ARGMIN
+	// The index is the position of the element in row major order, whatever the layout of t is
 	if axis == AllAxes {
 		var index int
-		if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
-			if index = e.E.ArgminFlatMasked(typ, dataA, mt.Mask()); index == -1 {
-				return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
-			}
+		flat, err := rowMajorOperand(t, nil)
+		if err != nil {
+			return nil, errors.Wrapf(err, opFail, "Argmin")
+		}
+		if mask := rowMajorMask(t); mask != nil {
+			index = e.E.ArgminFlatMasked(typ, flat.hdr(), mask)
 		} else {
-			if index = e.E.ArgminFlat(typ, dataA); index == -1 {
-				return nil, errors.Errorf("t is not supported -  %T of %v", t, t.Dtype())
-			}
+			index = e.E.ArgminFlat(typ, flat.hdr())
+		}
+		if index == -1 {
+			return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
 		}
 		return New(FromScalar(index)), nil
 	}

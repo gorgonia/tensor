@@ -87,14 +87,8 @@ func Copy(dst, src Tensor) error {
 			return errors.Errorf("Cannot copy from DenseTensor to %T", dst)
 		}
 
-		if st.RequiresIterator() || dt.RequiresIterator() {
-			siter := st.Iterator()
-			diter := dt.Iterator()
-			_, err := copyDenseIter(dt, st, diter, siter)
-			return err
-		}
-		copyDense(dt, st)
-		return nil
+		_, err := copyDenseIter(dt, st, nil, nil)
+		return err
 	default:
 		return errors.Errorf("NYI for Copy %T", src)
 	}

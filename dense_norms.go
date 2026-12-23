@@ -88,6 +88,12 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 		return
 	}
 
+	if t.len() != t.Shape().TotalSize() && !t.IsScalar() {
+		// the elements between those of a non-contiguous view are not part of it
+		if t, err = cloneWithoutGaps(t); err != nil {
+			return
+		}
+	}
 	dims := t.Dims()
 
 	// simple case
@@ -307,7 +313,7 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 			if retVal, err = t.multiSVDNorm(rowAxis, colAxis); err != nil {
 				return
 			}
-			return retVal.Sum(len(t.Shape()) - 1)
+			return retVal.Sum(retVal.Dims() - 1)
 		case ord == Norm(0):
 			err = errors.Errorf("Norm order 0 undefined for matrices")
 			return

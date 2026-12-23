@@ -290,9 +290,33 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 			}
 		}
 
+		// the outer dimension is another one if the axes were transposed without moving the elements
+		if !order.IsNotContiguous() && !isContiguous(newShape, newStrides, order) {
+			order = MakeDataOrder(order, NonContiguous)
+		}
+
 		newAP = MakeAP(newShape, newStrides, order, ap.Δ)
 	}
 	return
+}
+
+// isContiguous returns true if the strides are those of elements that are next to each other, in the given data order.
+func isContiguous(shape Shape, strides []int, o DataOrder) bool {
+	expected := 1
+	for i := range shape {
+		axis := i
+		if o.IsRowMajor() {
+			axis = len(shape) - 1 - i
+		}
+		if shape[axis] == 1 {
+			continue // there is no next element, so the stride is not used
+		}
+		if strides[axis] != expected {
+			return false
+		}
+		expected *= shape[axis]
+	}
+	return true
 }
 
 // T returns the transposed metadata based on the given input
@@ -310,6 +334,9 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 		for i := 0; i < dims; i++ {
 			axes[i] = dims - 1 - i
 		}
+	} else {
+		// the axes are kept, and they are returned to a pool afterwards, so they cannot be those of the caller
+		axes = append([]int(nil), axes...)
 	}
 	a = axes
 
@@ -334,7 +361,12 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 		if axes[0] == 0 {
 			return
 		}
-		strides[0], strides[1] = 1, 1
+		// the stride of the axis with one element is not used, but it is the same
+		stride := currentStride[0]
+		if currentShape[0] == 1 {
+			stride = currentStride[1]
+		}
+		strides[0], strides[1] = stride, stride
 		shape[0], shape[1] = currentShape[1], currentShape[0]
 	default:
 		copy(shape, currentShape)
