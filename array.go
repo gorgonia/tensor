@@ -228,14 +228,10 @@ func copyDense(dst, src DenseTensor) int {
 
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < len(smask) {
-				dmask = make([]bool, len(smask))
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask, smask)
+			copy(md.Mask(), ms.Mask())
 		}
 	}
 
@@ -256,14 +252,10 @@ func copyDenseSliced(dst DenseTensor, dstart, dend int, src DenseTensor, sstart,
 
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < dend {
-				dmask = make([]bool, dend)
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask[dstart:dend], smask[sstart:send])
+			copy(md.Mask()[dstart:dend], ms.Mask()[sstart:send])
 		}
 	}
 	if e := src.Engine(); e != nil {
@@ -335,20 +327,33 @@ func copyDenseIter(dst, src DenseTensor, diter, siter Iterator) (int, error) {
 	// if it's a masked tensor, we copy the mask as well
 	if ms, ok := src.(MaskedTensor); ok && ms.IsMasked() {
 		if md, ok := dst.(MaskedTensor); ok {
-			dmask := md.Mask()
-			smask := ms.Mask()
-			if cap(dmask) < len(smask) {
-				dmask = make([]bool, len(smask))
-				copy(dmask, md.Mask())
-				md.SetMask(dmask)
+			if !md.IsMasked() {
+				md.SetMask(make([]bool, dst.len()))
 			}
-			copy(dmask, smask)
+			copyMaskIter(md.Mask(), ms.Mask(), diter, siter)
 		}
 	}
 	if copied, ok := copyDenseStrided(dst, src, diter, siter); ok {
 		return copied, nil
 	}
 	return storage.CopyIter(dst.rtype(), dst.hdr(), src.hdr(), diter, siter), nil
+}
+
+// copyMaskIter copies the elements of a mask that the iterators walk. The iterators are reset afterwards.
+func copyMaskIter(dst, src []bool, diter, siter Iterator) {
+	for {
+		i, err := diter.Next()
+		if err != nil {
+			break
+		}
+		j, err := siter.Next()
+		if err != nil {
+			break
+		}
+		dst[i] = src[j]
+	}
+	diter.Reset()
+	siter.Reset()
 }
 
 type scalarPtrCount struct {
@@ -375,15 +380,15 @@ func scalarPool(size uintptr) *sync.Pool {
 	return pool
 }
 
-func allocScalar(a interface{}) []byte {
+// allocScalar returns memory for the value of a. If it is pooled, then it has to be returned with freeScalar.
+func allocScalar(a interface{}) (bs []byte, pooled bool) {
 	atype := reflect.TypeOf(a)
 	if storage.HasPointers(atype) {
-		// the memory in the pool is not for a specific type, so the garbage collector would not see the pointers
-		return storage.Make(atype, 1)
+		// The memory in the pool is used for values of any type. The garbage collector would not see the pointers in it,
+		// and if this memory got into the pool, it would take the numbers that are written to it for pointers.
+		return storage.Make(atype, 1), false
 	}
-	size := atype.Size()
-	pool := scalarPool(size)
-	return pool.Get().([]byte)
+	return scalarPool(atype.Size()).Get().([]byte), true
 }
 
 func freeScalar(bs []byte) {
@@ -416,8 +421,7 @@ func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
 			}
 		}
 	default:
-		hdr.Raw = allocScalar(a)
-		newAlloc = true
+		hdr.Raw, newAlloc = allocScalar(a)
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 

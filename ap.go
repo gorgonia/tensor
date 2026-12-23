@@ -334,6 +334,9 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 		for i := 0; i < dims; i++ {
 			axes[i] = dims - 1 - i
 		}
+	} else {
+		// the axes are kept, and they are returned to a pool afterwards, so they cannot be those of the caller
+		axes = append([]int(nil), axes...)
 	}
 	a = axes
 
@@ -358,7 +361,12 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 		if axes[0] == 0 {
 			return
 		}
-		strides[0], strides[1] = 1, 1
+		// the stride of the axis with one element is not used, but it is the same
+		stride := currentStride[0]
+		if currentShape[0] == 1 {
+			stride = currentStride[1]
+		}
+		strides[0], strides[1] = stride, stride
 		shape[0], shape[1] = currentShape[1], currentShape[0]
 	default:
 		copy(shape, currentShape)
