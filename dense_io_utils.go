@@ -1,9 +1,9 @@
 package tensor
 
 // load replaces t with the tensor that decode reads into an empty tensor. If there is an error, then t does not change. If t is
-// a view, then it is not one afterwards, and its parent does not change.
+// a view, then it is not one afterwards, and its parent does not change. Views of t keep the elements from before.
 func (t *Dense) load(decode func(loaded *Dense) error) error {
-	loaded := &Dense{e: t.e, oe: t.oe, flag: t.flag}
+	loaded := &Dense{e: t.e, oe: t.oe} // the flags of t describe its old memory
 	if loaded.e == nil {
 		loaded.e = StdEng{}
 	}

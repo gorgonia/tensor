@@ -18,6 +18,16 @@ func (w *binaryWriter) w(x interface{}) {
 		return
 	}
 
+	switch v := x.(type) { // int and uint have no fixed size
+	case int:
+		if x = int64(v); strconv.IntSize == 32 {
+			x = int32(v)
+		}
+	case uint:
+		if x = uint64(v); strconv.IntSize == 32 {
+			x = uint32(v)
+		}
+	}
 	w.err = binary.Write(w, binary.LittleEndian, x)
 	w.seq++
 }
@@ -31,15 +41,43 @@ func (w *binaryWriter) Err() error {
 
 type binaryReader struct {
 	io.Reader
-	err error
-	seq int
+	err       error
+	seq       int
+	bigEndian bool
 }
 
 func (r *binaryReader) Read(data interface{}) {
 	if r.err != nil {
 		return
 	}
-	r.err = binary.Read(r.Reader, binary.LittleEndian, data)
+	var order binary.ByteOrder = binary.LittleEndian
+	if r.bigEndian {
+		order = binary.BigEndian
+	}
+	switch v := data.(type) { // int and uint have no fixed size
+	case *int:
+		if strconv.IntSize == 32 {
+			var x int32
+			r.err = binary.Read(r.Reader, order, &x)
+			*v = int(x)
+		} else {
+			var x int64
+			r.err = binary.Read(r.Reader, order, &x)
+			*v = int(x)
+		}
+	case *uint:
+		if strconv.IntSize == 32 {
+			var x uint32
+			r.err = binary.Read(r.Reader, order, &x)
+			*v = uint(x)
+		} else {
+			var x uint64
+			r.err = binary.Read(r.Reader, order, &x)
+			*v = uint(x)
+		}
+	default:
+		r.err = binary.Read(r.Reader, order, data)
+	}
 	r.seq++
 }
 
@@ -81,19 +119,20 @@ func (t *Dense) WriteNpy(w io.Writer) (err error) {
 		header = header + strings.Repeat(" ", padding)
 	}
 	bw := binaryWriter{Writer: w}
-	bw.Write([]byte("\x93NUMPY"))                              // stupid magic
+	bw.w([]byte("\x93NUMPY")) // stupid magic
 	bw.w(byte(1))             // major version
 	bw.w(byte(0))             // minor version
 	bw.w(uint16(len(header))) // 4 bytes to denote header length
 	if err = bw.Err() ; err != nil {
 		return err
 	}
-	bw.Write([]byte(header))
+	bw.w([]byte(header))
 
 	bw.seq = 0
+	fillval := t.FillValue()
 	t.forEachRowMajor(func(i int) {
 		if t.IsMasked() && t.mask[i] {
-			bw.w(t.FillValue())
+			bw.w(fillval)
 		} else {
 			bw.w(t.Get(i))
 		}
@@ -271,7 +310,10 @@ func (t *Dense) readNpy(r io.Reader) (err error) {
 		return errors.New("No dtype information in npy file")
 	}
 
-	// TODO: check for endianness. For now we assume everything is little endian
+	if len(match[1]) == 0 {
+		return errors.New("No dtype information in npy file")
+	}
+	br.bigEndian = match[1][0] == '>'
 	if t.t, err = fromNumpyDtype(string(match[1][1:])); err != nil {
 		return
 	}
@@ -309,6 +351,11 @@ func (t *Dense) readNpy(r io.Reader) (err error) {
 	t.makeArray(size)
 
 	switch t.t.Kind() {
+	case reflect.Bool:
+		data := t.Bools()
+		for i := 0; i < size; i++ {
+			br.Read(&data[i])
+		}
 	{{range .Kinds -}}
 	case reflect.{{reflectKind .}}:
 		data := t.{{sliceOf .}}
@@ -316,6 +363,8 @@ func (t *Dense) readNpy(r io.Reader) (err error) {
 			br.Read(&data[i])
 		}
 	{{end -}}
+	default:
+		return errors.Errorf("Unsupported Dtype in npy file: %v", t.t)
 	}
 	if err = br.Err(); err != nil {
 		return err

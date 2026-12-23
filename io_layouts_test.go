@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/gob"
 	"errors"
 	"fmt"
@@ -157,6 +158,19 @@ type failingWriter struct{}
 
 func (failingWriter) Write(p []byte) (int, error) { return 0, errors.New("no space left") }
 
+// limitedWriter only has space for a number of bytes.
+type limitedWriter struct{ space int }
+
+func (w *limitedWriter) Write(p []byte) (int, error) {
+	if len(p) > w.space {
+		n := w.space
+		w.space = 0
+		return n, errors.New("no space left")
+	}
+	w.space -= len(p)
+	return len(p), nil
+}
+
 func TestWrite_error(t *testing.T) {
 	a := New(WithShape(3, 1), WithBacking([]float64{1, 2, 3}))
 	if err := a.WriteCSV(failingWriter{}); err == nil {
@@ -164,6 +178,18 @@ func TestWrite_error(t *testing.T) {
 	}
 	if err := a.WriteNpy(failingWriter{}); err == nil {
 		t.Error("expected the error of the writer from WriteNpy")
+	}
+	var complete bytes.Buffer
+	if err := a.WriteNpy(&complete); err != nil {
+		t.Fatal(err)
+	}
+	for size := 0; size < complete.Len(); size++ {
+		if err := a.WriteNpy(&limitedWriter{size}); err == nil {
+			t.Errorf("expected an error from WriteNpy with space for %d of %d bytes", size, complete.Len())
+		}
+	}
+	if err := a.WriteNpy(&limitedWriter{complete.Len()}); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -220,6 +246,8 @@ func TestLoad_existingTensors(t *testing.T) {
 		for name, load := range loaders {
 			for targetName, target := range targets {
 				got := target()
+				got.maskIsSoft = true
+				got.flag = MakeMemoryFlag(got.flag, ManuallyManaged)
 				if err := load(got); err != nil {
 					t.Errorf("%v into a %v tensor: %v", name, targetName, err)
 					continue
@@ -227,6 +255,9 @@ func TestLoad_existingTensors(t *testing.T) {
 				if !got.Shape().Eq(want.Shape()) || got.IsMasked() || got.IsView() || got.Dtype() != Float64 {
 					t.Errorf("%v into a %v tensor: got shape %v, type %v, mask %v, view %v", name, targetName, got.Shape(), got.Dtype(), got.IsMasked(), got.IsView())
 					continue
+				}
+				if !got.maskIsSoft || got.IsManuallyManaged() {
+					t.Errorf("%v into a %v tensor: soft mask %v, manually managed %v", name, targetName, got.maskIsSoft, got.IsManuallyManaged())
 				}
 				for i := 0; i < 6; i++ {
 					w, _ := want.At(i/3, i%3)
@@ -281,6 +312,66 @@ func TestLoad_errors(t *testing.T) {
 			if got.Get(i) != want {
 				t.Errorf("%v: want %v at %d, got %v", name, want, i, got.Get(i))
 			}
+		}
+	}
+}
+
+func TestNpy_types(t *testing.T) {
+	for _, dt := range []Dtype{Bool, Int, Int8, Int16, Int32, Int64, Uint, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Complex64, Complex128} {
+		a := New(WithShape(2, 3), Of(dt))
+		if dt == Bool {
+			copy(a.Bools(), []bool{true, false, false, true, true, false})
+		} else {
+			copyDense(a, New(WithBacking(Range(dt, 1, 7))))
+		}
+		var file bytes.Buffer
+		if err := a.WriteNpy(&file); err != nil {
+			t.Errorf("%v: %v", dt, err)
+			continue
+		}
+		b := New(Of(Float64))
+		if err := b.ReadNpy(&file); err != nil {
+			t.Errorf("%v: %v", dt, err)
+			continue
+		}
+		// there is one type in the file for int and the integer of the same size
+		if fmt.Sprint(a.Data()) != fmt.Sprint(b.Data()) || !b.Shape().Eq(a.Shape()) || a.Dtype().Size() != b.Dtype().Size() {
+			t.Errorf("%v: want %v, got %v of shape %v and type %v", dt, a.Data(), b.Data(), b.Shape(), b.Dtype())
+		}
+	}
+}
+
+func TestReadNpy_byteOrder(t *testing.T) {
+	for _, tc := range []struct {
+		descr string
+		order binary.ByteOrder
+		data  interface{}
+	}{
+		{"<f8", binary.LittleEndian, []float64{1, -2.5}},
+		{">f8", binary.BigEndian, []float64{1, -2.5}},
+		{"<i8", binary.LittleEndian, []int64{1, -300}},
+		{">i8", binary.BigEndian, []int64{1, -300}},
+		{">u4", binary.BigEndian, []uint32{1, 70000}},
+		{">i2", binary.BigEndian, []int16{1, -300}},
+	} {
+		header := fmt.Sprintf("{'descr': '%v', 'fortran_order': False, 'shape': (2,), }", tc.descr)
+		var file bytes.Buffer
+		file.WriteString("\x93NUMPY\x01\x00")
+		for _, x := range []interface{}{uint16(len(header)), []byte(header)} {
+			if err := binary.Write(&file, binary.LittleEndian, x); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := binary.Write(&file, tc.order, tc.data); err != nil {
+			t.Fatal(err)
+		}
+		T := New(Of(Float64))
+		if err := T.ReadNpy(&file); err != nil {
+			t.Errorf("%v: %v", tc.descr, err)
+			continue
+		}
+		if fmt.Sprint(T.Data()) != fmt.Sprint(tc.data) {
+			t.Errorf("%v: want %v, got %v", tc.descr, tc.data, T.Data())
 		}
 	}
 }
