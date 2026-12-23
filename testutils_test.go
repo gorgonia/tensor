@@ -421,6 +421,10 @@ func (t *Dense) Generate(r *rand.Rand, size int) reflect.Value {
 
 	v.flag = flag
 	v.AP.o = order
+	if !scalar {
+		// the strides have to match the order, like they do in tensors made with AsFortran
+		v.AP.strides = v.AP.calcStrides()
+	}
 
 	// generate engine
 	oeint := r.Intn(2)

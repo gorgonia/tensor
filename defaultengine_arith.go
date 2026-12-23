@@ -13,10 +13,11 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Add failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -77,10 +78,11 @@ func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Sub failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -141,10 +143,11 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mul failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -205,10 +208,11 @@ func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Div failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -269,10 +273,11 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Pow failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type
@@ -333,10 +338,11 @@ func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mod failed")
 	}
+	b = preserveOperand(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	typ := a.Dtype().Type

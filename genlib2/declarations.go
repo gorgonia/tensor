@@ -83,7 +83,7 @@ var funcOptCheck = map[string]string{
 
 var funcOptDecl = map[string]string{
 	"reuse":  "reuse := New(Of(a.t), WithShape(a.Shape().Clone()...))\n",
-	"incr":   "incr := New(Of(a.t), WithShape(a.Shape().Clone()...))\n",
+	"incr":   "incr := New(Of(a.t), WithShape(a.Shape().Clone()...))\nmatchDataOrder(incr, a.DataOrder())\n",
 	"unsafe": "",
 	"assame": `if err := typeclassCheck(q.Dtype(), {{.TypeClassName}}); err != nil {
 		return true // we exit early if the generated type is not something we can handle

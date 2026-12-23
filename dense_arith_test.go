@@ -673,6 +673,7 @@ func TestDense_Add_incr(t *testing.T) {
 	iden := func(a *Dense) bool {
 		b := New(Of(a.t), WithShape(a.Shape().Clone()...), WithEngine(a.Engine()))
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -702,6 +703,7 @@ func TestDense_Sub_incr(t *testing.T) {
 	inv := func(a *Dense) bool {
 		b := New(Of(a.t), WithShape(a.Shape().Clone()...), WithEngine(a.Engine()))
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -732,6 +734,7 @@ func TestDense_Mul_incr(t *testing.T) {
 		b := New(Of(a.t), WithShape(a.Shape().Clone()...), WithEngine(a.Engine()))
 		b.Memset(identityVal(1, a.t))
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -762,6 +765,7 @@ func TestDense_Div_incr(t *testing.T) {
 		b := New(Of(a.t), WithShape(a.Shape().Clone()...), WithEngine(a.Engine()))
 		b.Memset(identityVal(1, a.t))
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -792,6 +796,7 @@ func TestDense_Pow_incr(t *testing.T) {
 		b := New(Of(a.t), WithShape(a.Shape().Clone()...), WithEngine(a.Engine()))
 		b.Memset(identityVal(1, a.t))
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -1908,6 +1913,7 @@ func TestDense_AddScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(0, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
@@ -1938,6 +1944,7 @@ func TestDense_AddScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(0, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -1968,6 +1975,7 @@ func TestDense_SubScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(0, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
@@ -2000,6 +2008,7 @@ func TestDense_MulScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(1, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
@@ -2030,6 +2039,7 @@ func TestDense_MulScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(1, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
 		correct.Add(incr, UseUnsafe())
@@ -2060,6 +2070,7 @@ func TestDense_DivScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(1, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))
@@ -2092,6 +2103,7 @@ func TestDense_PowScalar_incr(t *testing.T) {
 		a := q.Clone().(*Dense)
 		b := identityVal(1, q.t)
 		incr := New(Of(a.t), WithShape(a.Shape().Clone()...))
+		matchDataOrder(incr, a.DataOrder())
 
 		correct := a.Clone().(*Dense)
 		incr.Memset(identityVal(100, a.t))

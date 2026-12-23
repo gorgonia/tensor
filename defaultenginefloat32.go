@@ -30,7 +30,7 @@ func handleFuncOptsF32(expShape Shape, o DataOrder, opts ...FuncOpt) (reuse Dens
 		}
 
 		if !incr && reuse != nil {
-			reuse.setDataOrder(o)
+			matchDataOrder(reuse, o)
 			// err = reuse.reshape(expShape...)
 		}
 
@@ -172,9 +172,10 @@ func (e Float32Engine) FMAScalar(a Tensor, x interface{}, y Tensor) (retVal Tens
 // Add performs a + b elementwise. Both a and b must have the same shape.
 // Acceptable FuncOpts are: UseUnsafe(), WithReuse(T), WithIncr(T)
 func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
-	if a.RequiresIterator() || b.RequiresIterator() {
+	if a.RequiresIterator() || b.RequiresIterator() || !a.DataOrder().HasSameOrder(b.DataOrder()) {
 		return e.StdEng.Add(a, b, opts...)
 	}
+	b = preserveOperand(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -183,6 +184,9 @@ func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	}
 	if err = e.checkThree(a, b, reuse); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
+	}
+	if reuse != nil && reuse.RequiresIterator() {
+		return e.StdEng.Add(a, b, opts...)
 	}
 
 	var hdrA, hdrB, hdrReuse *storage.Header
