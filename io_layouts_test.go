@@ -351,6 +351,8 @@ func TestReadNpy_byteOrder(t *testing.T) {
 		{">f8", binary.BigEndian, []float64{1, -2.5}},
 		{"<i8", binary.LittleEndian, []int64{1, -300}},
 		{">i8", binary.BigEndian, []int64{1, -300}},
+		{"<u8", binary.LittleEndian, []uint64{1, 1 << 40}},
+		{">u8", binary.BigEndian, []uint64{1, 1 << 40}},
 		{">u4", binary.BigEndian, []uint32{1, 70000}},
 		{">i2", binary.BigEndian, []int16{1, -300}},
 	} {
