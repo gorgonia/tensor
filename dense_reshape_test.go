@@ -100,20 +100,45 @@ func TestDense_Reshape_copyOfView(t *testing.T) {
 }
 
 func TestDense_Reshape_maskedCopyOfView(t *testing.T) {
-	orig := New(WithShape(2, 3), WithBacking([]float64{0, 1, 2, 3, 4, 5}, []bool{false, true, false, false, false, true}))
-	view, err := orig.Slice(nil, makeRS(1, 3))
-	if err != nil {
+	data := func() []float64 { return []float64{0, 1, 2, 3, 4, 5} }
+	mask := func() []bool { return []bool{false, true, true, false, false, false} }
+	for _, tc := range []struct {
+		name string
+		orig *Dense
+		data []float64
+		mask []bool
+	}{
+		{"row major", New(WithShape(2, 3), WithBacking(data(), mask())), []float64{1, 2, 4, 5}, []bool{true, true, false, false}},
+		{"col major", New(WithShape(2, 3), AsFortran(data(), mask())), []float64{1, 4, 2, 5}, []bool{true, false, true, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			view, err := tc.orig.Slice(nil, makeRS(1, 3))
+			if err != nil {
+				t.Fatal(err)
+			}
+			T := view.Clone().(*Dense)
+			if !T.IsMasked() {
+				t.Fatal("the mask was not cloned")
+			}
+			if err = T.Reshape(4); err != nil {
+				t.Fatal(err)
+			}
+			assert.Equal(t, tc.data, T.Data())
+			assert.Equal(t, tc.mask, T.Mask())
+		})
+	}
+}
+
+// engineWithoutTranspose has the methods of its Engine, but not the ones of StdEng
+type engineWithoutTranspose struct{ Engine }
+
+func TestDense_Reshape_transposeError(t *testing.T) {
+	T := New(WithShape(2, 3), WithBacking(Range(Float64, 0, 6)))
+	if err := T.T(); err != nil {
 		t.Fatal(err)
 	}
-	T := view.Clone().(*Dense)
-	if !T.IsMasked() {
-		t.Fatal("the mask was not cloned")
-	}
-	if err = T.Reshape(4); err != nil {
-		t.Fatal(err)
-	}
-	assert.Equal(t, []float64{1, 2, 4, 5}, T.Data())
-	assert.Equal(t, []bool{true, false, false, true}, T.Mask())
+	T.e = engineWithoutTranspose{StdEng{}}
+	assert.Error(t, T.Reshape(6))
 }
 
 // The elements of a view are in the memory of another tensor, so they cannot be moved.

@@ -132,7 +132,9 @@ func (t *Dense) Reshape(dims ...int) error {
 	}
 
 	if !t.old.IsZero() {
-		t.Transpose()
+		if err := t.Transpose(); err != nil {
+			return err
+		}
 	}
 	if err := t.compact(); err != nil {
 		return err
@@ -148,10 +150,11 @@ func (t *Dense) compact() error {
 		return nil
 	}
 
-	retVal := New(Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e))
+	opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e)}
 	if t.o.IsColMajor() {
-		retVal = New(Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e), AsFortran(nil))
+		opts = append(opts, AsFortran(nil))
 	}
+	retVal := New(opts...)
 	var mask []bool
 	if t.IsMasked() {
 		mask = make([]bool, retVal.len())
