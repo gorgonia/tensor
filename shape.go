@@ -236,12 +236,7 @@ func (s Shape) S(slices ...Slice) (retVal Shape, err error) {
 		}
 
 		if step > 0 {
-			retVal[d] = (end - start) / step
-
-			//fix
-			if retVal[d] <= 0 {
-				retVal[d] = 1
-			}
+			retVal[d] = sliceLen(start, end, step)
 		} else {
 			retVal[d] = (end - start)
 		}
