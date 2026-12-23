@@ -24,6 +24,10 @@ import (
 
 // GobEncode implements gob.GobEncoder
 func (t *Dense) GobEncode() (p []byte, err error) {
+	if t, err = t.withoutGaps(); err != nil {
+		return nil, err
+	}
+
 	var buf bytes.Buffer
 	encoder := gob.NewEncoder(&buf)
 
@@ -56,7 +60,11 @@ func (t *Dense) GobEncode() (p []byte, err error) {
 }
 
 // GobDecode implements gob.GobDecoder
-func (t *Dense) GobDecode(p []byte) (err error) {
+func (t *Dense) GobDecode(p []byte) error {
+	return t.load(func(loaded *Dense) error { return loaded.gobDecode(p) })
+}
+
+func (t *Dense) gobDecode(p []byte) (err error) {
 	buf := bytes.NewBuffer(p)
 	decoder := gob.NewDecoder(buf)
 
@@ -191,27 +199,23 @@ func (t *Dense) WriteNpy(w io.Writer) (err error) {
 	bw.Write([]byte(header))
 
 	bw.seq = 0
-	if t.IsMasked() {
-		fillval := t.FillValue()
-		it := FlatMaskedIteratorFromDense(t)
-		for i, err := it.Next(); err == nil; i, err = it.Next() {
-			if t.mask[i] {
-				bw.w(fillval)
-			} else {
-				bw.w(t.Get(i))
-			}
-		}
-	} else {
-		for i := 0; i < t.len(); i++ {
+	t.forEachRowMajor(func(i int) {
+		if t.IsMasked() && t.mask[i] {
+			bw.w(t.FillValue())
+		} else {
 			bw.w(t.Get(i))
 		}
-	}
+	})
 
 	return bw.Err()
 }
 
 // ReadNpy reads NumPy formatted files into a *Dense
-func (t *Dense) ReadNpy(r io.Reader) (err error) {
+func (t *Dense) ReadNpy(r io.Reader) error {
+	return t.load(func(loaded *Dense) error { return loaded.readNpy(r) })
+}
+
+func (t *Dense) readNpy(r io.Reader) (err error) {
 	br := binaryReader{Reader: r}
 	var magic [6]byte
 	if br.Read(magic[:]); string(magic[:]) != "\x93NUMPY" {
@@ -376,49 +380,27 @@ func (t *Dense) WriteCSV(w io.Writer, formats ...string) (err error) {
 	}
 
 	cw := csv.NewWriter(w)
-	it := IteratorFromDense(t)
-	coord := it.Coord()
-
-	// rows := t.Shape()[0]
 	cols := t.Shape()[1]
 	record := make([]string, 0, cols)
-	var i, k, lastCol int
-	isMasked := t.IsMasked()
-	fillval := t.FillValue()
-	fillstr := fmt.Sprintf(format, fillval)
-	for i, err = it.Next(); err == nil; i, err = it.Next() {
-		record = append(record, fmt.Sprintf(format, t.Get(i)))
-		if isMasked {
-			if t.mask[i] {
-				record[k] = fillstr
-			}
-			k++
+	fillstr := fmt.Sprintf(format, t.FillValue())
+	t.forEachRowMajor(func(i int) {
+		if t.IsMasked() && t.mask[i] {
+			record = append(record, fillstr)
+		} else {
+			record = append(record, fmt.Sprintf(format, t.Get(i)))
 		}
-		if lastCol == cols-1 {
-			if err = cw.Write(record); err != nil {
-				// TODO: wrap errors
-				return
+		if len(record) == cols {
+			if err == nil {
+				err = cw.Write(record)
 			}
-			cw.Flush()
 			record = record[:0]
 		}
-
-		// cleanup
-		switch {
-		case t.IsRowVec():
-			// lastRow = coord[len(coord)-2]
-			lastCol = coord[len(coord)-1]
-		case t.IsColVec():
-			// lastRow = coord[len(coord)-1]
-			lastCol = coord[len(coord)-2]
-		case t.IsVector():
-			lastCol = coord[len(coord)-1]
-		default:
-			// lastRow = coord[len(coord)-2]
-			lastCol = coord[len(coord)-1]
-		}
+	})
+	if err != nil {
+		return err
 	}
-	return nil
+	cw.Flush()
+	return cw.Error()
 }
 
 // convFromStrs converts a []string to a slice of the Dtype provided. It takes a provided backing slice.
@@ -657,7 +639,11 @@ func convFromStrs(to Dtype, record []string, into interface{}) (interface{}, err
 // ReadCSV reads a CSV into a *Dense. It will override the underlying data.
 //
 // BUG(chewxy): reading CSV doesn't handle CSVs with different columns per row yet.
-func (t *Dense) ReadCSV(r io.Reader, opts ...FuncOpt) (err error) {
+func (t *Dense) ReadCSV(r io.Reader, opts ...FuncOpt) error {
+	return t.load(func(loaded *Dense) error { return loaded.readCSV(r, opts...) })
+}
+
+func (t *Dense) readCSV(r io.Reader, opts ...FuncOpt) (err error) {
 	fo := ParseFuncOpts(opts...)
 	as := fo.As()
 	if as.Type == nil {
@@ -693,8 +679,13 @@ func (t *Dense) ReadCSV(r io.Reader, opts ...FuncOpt) (err error) {
 
 // FBEncode encodes to a byte slice using flatbuffers.
 //
-// Only natively accessible data can be encided
+// Only natively accessible data can be encoded. The mask is not encoded.
 func (t *Dense) FBEncode() ([]byte, error) {
+	t, err := t.withoutGaps()
+	if err != nil {
+		return nil, err
+	}
+
 	builder := flatbuffers.NewBuilder(1024)
 
 	fb.DenseStartShapeVector(builder, len(t.shape))
@@ -760,6 +751,10 @@ func (t *Dense) FBEncode() ([]byte, error) {
 
 // FBDecode decodes a byteslice from a flatbuffer table into a *Dense
 func (t *Dense) FBDecode(buf []byte) error {
+	return t.load(func(loaded *Dense) error { return loaded.fbDecode(buf) })
+}
+
+func (t *Dense) fbDecode(buf []byte) error {
 	serialized := fb.GetRootAsDense(buf, 0)
 
 	o := serialized.O()
@@ -818,8 +813,13 @@ func (t *Dense) FBDecode(buf []byte) error {
 
 /* PB SERIALIZATION */
 
-// PBEncode encodes the Dense into a protobuf byte slice.
+// PBEncode encodes the Dense into a protobuf byte slice. The mask is not encoded.
 func (t *Dense) PBEncode() ([]byte, error) {
+	t, err := t.withoutGaps()
+	if err != nil {
+		return nil, err
+	}
+
 	var toSerialize pb.Dense
 	toSerialize.Shape = make([]int32, len(t.shape))
 	for i, v := range t.shape {
@@ -853,6 +853,10 @@ func (t *Dense) PBEncode() ([]byte, error) {
 
 // PBDecode unmarshalls a protobuf byteslice into a *Dense.
 func (t *Dense) PBDecode(buf []byte) error {
+	return t.load(func(loaded *Dense) error { return loaded.pbDecode(buf) })
+}
+
+func (t *Dense) pbDecode(buf []byte) error {
 	var toSerialize pb.Dense
 	if err := toSerialize.Unmarshal(buf); err != nil {
 		return err
