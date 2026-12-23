@@ -132,10 +132,51 @@ func (t *Dense) Reshape(dims ...int) error {
 	}
 
 	if !t.old.IsZero() {
-		t.Transpose()
+		if err := t.Transpose(); err != nil {
+			return err
+		}
+	}
+	if err := t.compact(); err != nil {
+		return err
 	}
 
 	return t.reshape(dims...)
+}
+
+// compact removes the gaps between the elements of a tensor that is not a view. A copy of a non-contiguous view has the
+// same layout as the view, so it has gaps too. This includes the results of operations on such a view.
+func (t *Dense) compact() error {
+	if t.viewOf != 0 || t.IsScalar() || t.len() == t.Shape().TotalSize() {
+		return nil
+	}
+
+	opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e)}
+	if t.o.IsColMajor() {
+		opts = append(opts, AsFortran(nil))
+	}
+	retVal := New(opts...)
+	var mask []bool
+	if t.IsMasked() {
+		mask = make([]bool, retVal.len())
+		src, dst := newFlatIterator(&t.AP), newFlatIterator(&retVal.AP)
+		for i, err := src.Next(); err == nil; i, err = src.Next() {
+			j, err := dst.Next()
+			if err != nil {
+				return err
+			}
+			mask[j] = t.mask[i]
+		}
+	}
+	// the elements are copied with iterators that do not skip the ones that are masked
+	unmasked := *t
+	unmasked.mask = nil
+	if _, err := copyDenseIter(retVal, &unmasked, nil, nil); err != nil {
+		return err
+	}
+	t.array = retVal.array
+	t.AP = retVal.AP
+	t.mask = mask
+	return nil
 }
 
 func (t *Dense) reshape(dims ...int) error {
