@@ -25,6 +25,11 @@ func (e StdEng) denseTranspose(a DenseTensor, expStrides []int) {
 
 	e.transposeMask(a)
 
+	if a.rtype() == Complex128.Type {
+		e.denseTransposeComplex128(a, expStrides)
+		return
+	}
+
 	switch a.rtype().Size() {
 	case 1:
 		e.denseTranspose1(a, expStrides)
@@ -89,6 +94,16 @@ func (e StdEng) denseTranspose8(a DenseTensor, expStrides []int) {
 	orig := a.hdr().Uint64s()
 	permuteUint64s(u64s, orig, a.Info())
 	copy(orig, u64s)
+}
+
+func (e StdEng) denseTransposeComplex128(a DenseTensor, expStrides []int) {
+	var tmpArr array
+	e.makeArray(&tmpArr, a.Dtype(), a.Size())
+	c128s := tmpArr.Complex128s()
+
+	orig := a.hdr().Complex128s()
+	permuteComplex128s(c128s, orig, a.Info())
+	copy(orig, c128s)
 }
 
 func (e StdEng) denseTransposeString(a DenseTensor, expStrides []int) {

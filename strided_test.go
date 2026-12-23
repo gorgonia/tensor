@@ -113,6 +113,31 @@ func TestMaterialize_matchesIterator(t *testing.T) {
 	}
 }
 
+// The other tests also pass if everything is copied with the iterators, only slower. The strided loops do not advance
+// the iterators, which shows that they were used.
+func TestCopy_usesStridedLoops(t *testing.T) {
+	for _, dt := range []Dtype{Uint8, Int16, Float32, Float64, Complex128} {
+		for _, o := range []ConsOpt{nil, AsFortran(nil)} { // the last axis is only contiguous without AsFortran
+			T := stridedTestDense(dt, Shape{7, 9}, o)
+			view, err := T.Slice(makeRS(1, 6), makeRS(2, 8))
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := view.(*Dense)
+			dst := New(Of(dt), WithShape(5, 6))
+			diter, siter := newFlatIterator(dst.Info()), newFlatIterator(src.Info())
+
+			copied, err := copyDenseIter(dst, src, diter, siter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assert.Equal(t, 30, copied, "%v", dt)
+			assert.Equal(t, iterated(src), iterated(dst), "%v", dt)
+			assert.False(t, diter.Done() || siter.Done(), "%v was copied with the iterators", dt)
+		}
+	}
+}
+
 // Copying between overlapping views has to keep copying element by element.
 func TestCopy_overlapping(t *testing.T) {
 	T := New(WithShape(3, 4), WithBacking(Range(Float64, 0, 12)))

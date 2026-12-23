@@ -1,5 +1,7 @@
 package tensor
 
+import "reflect"
+
 // strided.go contains loops that walk access patterns directly. Going through an Iterator costs an
 // interface call per element, which dominates the cost of simply moving data around.
 
@@ -85,7 +87,21 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 				si += sstride
 			}
 		})
+	case 16:
+		// other types of this size, such as strings, may contain pointers
+		if dst.rtype().Kind() != reflect.Complex128 {
+			return 0, false
+		}
+		d, s := dst.hdr().Complex128s(), src.hdr().Complex128s()
+		eachRun(dap, sap, func(di, si int) {
+			for i := 0; i < run; i++ {
+				d[di] = s[si]
+				di += dstride
+				si += sstride
+			}
+		})
 	default:
+		// there is no loop for elements of this size, so the iterators are used
 		return 0, false
 	}
 	return dap.shape.TotalSize(), true
@@ -238,6 +254,16 @@ func permuteUint32s(dst, src []uint32, ap *AP) {
 }
 
 func permuteUint64s(dst, src []uint64, ap *AP) {
+	eachPermutedRun(ap, func(d, s, stride, n int) {
+		row := dst[d : d+n]
+		for i := range row {
+			row[i] = src[s]
+			s += stride
+		}
+	})
+}
+
+func permuteComplex128s(dst, src []complex128, ap *AP) {
 	eachPermutedRun(ap, func(d, s, stride, n int) {
 		row := dst[d : d+n]
 		for i := range row {
