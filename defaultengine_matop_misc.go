@@ -137,6 +137,8 @@ func (StdEng) denseRepeat(t, reuse DenseTensor, newShape Shape, axis, size int, 
 func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, stride, newStride int, repeats []int) error {
 	sarr := src.arr()
 	darr := dest.arr()
+	typ := sarr.t.Type
+	hasPointers := storage.HasPointers(typ)
 
 	var destStart, srcStart int
 	for i := 0; i < outers; i++ {
@@ -191,7 +193,11 @@ func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, 
 
 				// finally we copy things.
 				for i := 0; i < len(dRange); i += len(sRange) {
-					copy(dRange[i:], sRange)
+					if hasPointers {
+						storage.CopyBytes(typ, dRange[i:], sRange)
+					} else {
+						copy(dRange[i:], sRange)
+					}
 				}
 				srcStart += stride
 				destStart += tmp
