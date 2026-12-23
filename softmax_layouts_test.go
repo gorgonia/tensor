@@ -189,6 +189,61 @@ func TestSoftMax_reuseOperand(t *testing.T) {
 	}
 }
 
+func TestSoftMax_incr(t *testing.T) {
+	shape := Shape{2, 3, 4}
+	for name, f := range map[string]func(a, b Tensor, opts ...FuncOpt) (Tensor, error){
+		"SoftMax":     func(a, _ Tensor, opts ...FuncOpt) (Tensor, error) { return SoftMax(a, 1, opts...) },
+		"LogSoftMax":  func(a, _ Tensor, opts ...FuncOpt) (Tensor, error) { return LogSoftMax(a, -1, opts...) },
+		"SoftMaxB":    func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return SoftMaxB(a, b, 1, opts...) },
+		"LogSoftMaxB": func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return LogSoftMaxB(a, b, 2, opts...) },
+	} {
+		for _, dt := range []Dtype{Float32, Float64} {
+			for _, layoutA := range selByIdxLayouts {
+				for _, layoutI := range selByIdxLayouts {
+					if !layoutI.contiguous {
+						continue // no operation accepts these as increment tensors
+					}
+					for _, same := range []bool{false, true} {
+						id := fmt.Sprintf("%v/%v/%v/incr=%v/incr is an operand=%v", name, dt, layoutA.name, layoutI.name, same)
+						a := selByIdxFill(layoutA.make(shape, Of(dt)), 1)
+						b := selByIdxFill(New(WithShape(shape...), Of(dt)), 2)
+						incr := selByIdxFill(layoutI.make(shape, Of(dt)), 3)
+						if same {
+							if !layoutA.contiguous {
+								continue
+							}
+							incr = a
+						}
+						result, err := f(a, b)
+						if err != nil {
+							t.Fatalf("%v: %v", id, err)
+						}
+						want := selByIdxValues(incr)
+						for i, x := range selByIdxValues(result) {
+							want[i] += x
+						}
+						got, err := f(a, b, WithIncr(incr))
+						if err != nil {
+							t.Errorf("%v: %v", id, err)
+							continue
+						}
+						values := selByIdxValues(got)
+						for i := range want {
+							if math.Abs(values[i]-want[i]) > 1e-5*math.Max(1, math.Abs(want[i])) {
+								t.Errorf("%v: want %v, got %v", id, want, values)
+								break
+							}
+						}
+						if got != Tensor(incr) {
+							t.Errorf("%v: expected the tensor that was passed in", id)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestSoftMax_scalar(t *testing.T) {
 	x := New(FromScalar(1.0))
 	for name, f := range map[string]func() (Tensor, error){

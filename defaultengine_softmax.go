@@ -110,8 +110,8 @@ func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ..
 }
 
 // viaRowMajor calls fn, which only supports tensors in row major order, with operands of any layout. The result has the
-// shape and type of the first operand. It is written to the reuse tensor, to the first operand if the operation is
-// unsafe, or to a new tensor.
+// shape and type of the first operand. It is written to the reuse tensor, added to the increment tensor, written to the
+// first operand if the operation is unsafe, or to a new tensor.
 func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) error, operands []Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	first := operands[0]
 	if first.Dims() == 0 {
@@ -131,9 +131,19 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 		}
 	}
 
-	reuse, safe, toReuse, _, _, err := handleFuncOpts(first.Shape(), first.Dtype(), order, true, opts...)
+	reuse, safe, toReuse, incr, _, err := handleFuncOpts(first.Shape(), first.Dtype(), order, true, opts...)
 	if err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		result := New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
+		if err = fn(result, rowMajor); err != nil {
+			return nil, err
+		}
+		if retVal, err = e.Add(reuse, result, UseUnsafe()); err != nil {
+			return nil, errors.Wrap(err, "Unable to add to the increment tensor")
+		}
+		return retVal, nil
 	}
 	switch {
 	case toReuse:
