@@ -215,28 +215,28 @@ func TestLinalg_layouts(t *testing.T) {
 			if isComplex && !op.complex {
 				continue
 			}
-			// check runs the operation, and returns what is wrong
-			check := func(la, lb, lc int) (problems []string) {
+			// check runs the operation, and returns what is wrong. ok is false if the layouts do not exist for the shapes
+			check := func(la, lb, lc int) (problems []string, ok bool) {
 				defer func() {
 					if r := recover(); r != nil {
-						problems = append(problems, fmt.Sprintf("panic: %v", r))
+						problems, ok = append(problems, fmt.Sprintf("panic: %v", r)), true
 					}
 				}()
 				a, b := operand(la, op.a, 0), operand(lb, op.b, 50)
 				if a == nil || b == nil {
-					return nil
+					return nil, false
 				}
 				var opts []FuncOpt
 				var c *linalgOperand
 				if lc >= 0 {
 					if c = operand(lc, op.c, 90); c == nil {
-						return nil
+						return nil, false
 					}
 					opts = append(opts, WithReuse(c.T))
 				}
 				ret, err := op.f(a.T, b.T, opts...)
 				if err != nil {
-					return []string{err.Error()}
+					return []string{err.Error()}, true
 				}
 				want := op.want(a.values, b.values)
 				if got := linalgValues(ret); !linalgClose(got, want) {
@@ -249,13 +249,13 @@ func TestLinalg_layouts(t *testing.T) {
 					problems = append(problems, "b: "+s)
 				}
 				if c == nil {
-					return problems
+					return problems, true
 				}
 				if got := linalgValues(c.T); !linalgClose(got, want) {
 					problems = append(problems, fmt.Sprintf("want %v in the tensor for the result, got %v", want, got))
 				}
 				if c.outer.len() == op.c.TotalSize() {
-					return problems
+					return problems, true
 				}
 				// put the original elements back, to see if something else changed
 				var i int
@@ -266,15 +266,18 @@ func TestLinalg_layouts(t *testing.T) {
 				if s := c.changed(op.c); s != "" {
 					problems = append(problems, "outside of the result: "+s)
 				}
-				return problems
+				return problems, true
 			}
 			t.Run(fmt.Sprintf("%T/%v/%v", engine.e, engine.dt, op.name), func(t *testing.T) {
 				var failed, total int
 				for la := range linalgLayouts {
 					for lb := range linalgLayouts {
 						for lc := -1; lc < len(linalgLayouts) && (lc < 0 || !op.noReuse); lc++ {
+							problems, ok := check(la, lb, lc)
+							if !ok {
+								continue
+							}
 							total++
-							problems := check(la, lb, lc)
 							if len(problems) == 0 {
 								continue
 							}
@@ -287,6 +290,9 @@ func TestLinalg_layouts(t *testing.T) {
 							}
 						}
 					}
+				}
+				if total == 0 {
+					t.Error("no combinations were tested")
 				}
 				if failed > 0 {
 					t.Errorf("%d of %d combinations failed", failed, total)
