@@ -316,6 +316,9 @@ func convToFloat64(x interface{}) float64 {
 // FromMat64 converts a *"gonum/matrix/mat64".Dense into a *tensorf64.Tensor.
 func FromMat64(m *mat.Dense, opts ...FuncOpt) *Dense {
 	r, c := m.Dims()
+	if m.RawMatrix().Stride != c {
+		m = mat.DenseCopyOf(m) // m is a slice of a larger matrix, so there are other elements between its rows
+	}
 	fo := ParseFuncOpts(opts...)
 	defer returnOpOpt(fo)
 	toCopy := fo.Safe()
@@ -414,12 +417,15 @@ func ToMat64(t *Dense, opts ...FuncOpt) (retVal *mat.Dense, err error) {
 	r := t.Shape()[0]
 	c := t.Shape()[1]
 
+	// mat.Dense is row major, and its elements are next to each other
+	isRowMajor := !t.IsMaterializable() && t.DataOrder().IsRowMajor() && t.len() == r*c
+
 	var data []float64
 	switch {
-	case t.t == Float64 && toCopy && !t.IsMaterializable():
+	case t.t == Float64 && toCopy && isRowMajor:
 		data = make([]float64, t.len())
 		copy(data, t.Float64s())
-	case !t.IsMaterializable():
+	case isRowMajor:
 		data = convToFloat64s(t)
 	default:
 		it := newFlatIterator(&t.AP)
