@@ -2,7 +2,6 @@ package tensor
 
 import (
 	"fmt"
-	"reflect"
 	"unsafe"
 
 	"github.com/pkg/errors"
@@ -108,16 +107,7 @@ func (t *Dense) Data() interface{} {
 		return t.Get(0)
 	}
 
-	// build a type of []T
-	shdr := reflect.SliceHeader{
-		Data: t.array.Uintptr(),
-		Len:  t.array.Len(),
-		Cap:  t.array.Cap(),
-	}
-	sliceT := reflect.SliceOf(t.t.Type)
-	ptr := unsafe.Pointer(&shdr)
-	val := reflect.Indirect(reflect.NewAt(sliceT, ptr))
-	return val.Interface()
+	return t.array.Data()
 }
 
 // DataSize returns the size of the underlying array. Typically t.DataSize() == t.Shape().TotalSize()
@@ -208,8 +198,8 @@ func (t *Dense) Clone() interface{} {
 		retVal.makeArray(t.Len())
 
 		if !t.old.IsZero() {
-			retVal.old = t.old.Clone()
 			t.old.CloneTo(&retVal.old)
+			retVal.transposeWith = append([]int(nil), t.transposeWith...)
 		}
 		copyDense(retVal, t)
 		retVal.lock()
@@ -366,8 +356,11 @@ func (t *Dense) ShallowClone() *Dense {
 	retVal.flag = t.flag
 	retVal.array = t.array
 
-	retVal.old = t.old
-	retVal.transposeWith = t.transposeWith
+	if !t.old.IsZero() {
+		// both tensors return these to a pool, so they cannot share them
+		t.old.CloneTo(&retVal.old)
+		retVal.transposeWith = append([]int(nil), t.transposeWith...)
+	}
 	retVal.viewOf = t.viewOf
 	retVal.mask = t.mask
 	retVal.maskIsSoft = t.maskIsSoft

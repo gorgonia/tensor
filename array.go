@@ -139,15 +139,15 @@ func (a *array) swap(i, j int) {
 	}
 
 	size := int(a.t.Size())
-	tmp := make([]byte, size)
+	tmp := malloc(a.t, 1)
 	bs := a.byteSlice()
 	is := i * size
 	ie := is + size
 	js := j * size
 	je := js + size
-	copy(tmp, bs[is:ie])
-	copy(bs[is:ie], bs[js:je])
-	copy(bs[js:je], tmp)
+	storage.CopyBytes(a.t.Type, tmp, bs[is:ie])
+	storage.CopyBytes(a.t.Type, bs[is:ie], bs[js:je])
+	storage.CopyBytes(a.t.Type, bs[js:je], tmp)
 }
 
 /* *Array is a Memory */
@@ -161,16 +161,8 @@ func (a *array) MemSize() uintptr { return uintptr(len(a.Header.Raw)) }
 // Data returns the representation of a slice.
 func (a array) Data() interface{} {
 	// build a type of []T
-	shdr := reflect.SliceHeader{
-		Data: a.Uintptr(),
-		Len:  a.Len(),
-		Cap:  a.Cap(),
-	}
-	sliceT := reflect.SliceOf(a.t.Type)
-	ptr := unsafe.Pointer(&shdr)
-	val := reflect.Indirect(reflect.NewAt(sliceT, ptr))
-	return val.Interface()
-
+	ptr := unsafe.Pointer(unsafe.SliceData(a.Header.Raw))
+	return reflect.SliceAt(a.t.Type, ptr, a.Cap()).Slice(0, a.Len()).Interface()
 }
 
 // Zero zeroes out the underlying array of the *Dense tensor.
@@ -205,8 +197,7 @@ func (a *array) rtype() reflect.Type  { return a.t.Type }
 
 // malloc is standard Go allocation of a block of memory - the plus side is that Go manages the memory
 func malloc(t Dtype, length int) []byte {
-	size := int(calcMemSize(t, length))
-	return make([]byte, size)
+	return storage.Make(t.Type, length)
 }
 
 // calcMemSize calulates the memory size of an array (given its size)
@@ -391,6 +382,10 @@ func scalarPool(size uintptr) *sync.Pool {
 
 func allocScalar(a interface{}) []byte {
 	atype := reflect.TypeOf(a)
+	if storage.HasPointers(atype) {
+		// the memory in the pool is not for a specific type, so the garbage collector would not see the pointers
+		return storage.Make(atype, 1)
+	}
 	size := atype.Size()
 	pool := scalarPool(size)
 	return pool.Get().([]byte)
@@ -415,21 +410,38 @@ func freeScalar(bs []byte) {
 
 // scalarToHeader creates a Header from a scalar value
 func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
-	var raw []byte
+	hdr = borrowHeader()
 	switch at := a.(type) {
 	case Memory:
-		raw = storage.FromMemory(at.Uintptr(), at.MemSize())
+		hdr.Raw = storage.FromMemory(at.Uintptr(), at.MemSize())
+		if T, ok := a.(Tensor); ok {
+			if raw := copyScalarTensor(T, hdr.Raw); raw != nil {
+				hdr.Raw = raw
+				newAlloc = true
+			}
+		}
 	default:
-		raw = allocScalar(a)
+		hdr.Raw = allocScalar(a)
 		newAlloc = true
-	}
-	hdr = borrowHeader()
-	hdr.Raw = raw
-	if newAlloc {
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 
 	return hdr, newAlloc
+}
+
+// copyScalarTensor returns a copy of the value of a scalar tensor. It is needed because operations between two operands
+// with one element write to the first one, and because the tensor for the result can be in the same memory as the scalar.
+//
+// It returns nil if the value cannot be copied. raw is the memory of the tensor. The shape may not be a scalar any more,
+// because a tensor that is passed to WithReuse is reshaped.
+func copyScalarTensor(t Tensor, raw []byte) []byte {
+	size := int(t.Dtype().Size())
+	if t.Shape().TotalSize() != 1 || !t.IsNativelyAccessible() || len(raw) < size || typeclassCheck(t.Dtype(), numberTypes) != nil {
+		return nil
+	}
+	retVal := scalarPool(uintptr(size)).Get().([]byte)
+	copy(retVal, raw[:size])
+	return retVal
 }
 
 func copyScalarToPrealloc(a interface{}, bs []byte) {
