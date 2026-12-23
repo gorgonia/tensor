@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/pkg/errors"
@@ -73,6 +74,12 @@ func calcSigma(s, T *Dense, shape Shape) (sigma *Dense, err error) {
 	return
 }
 
+// closeReconstruction also accepts a tiny absolute error. The rounding error of a reconstructed element depends on the
+// size of the whole matrix, so it can be large relative to an element that happens to be almost zero.
+func closeReconstruction(a, b float64) bool {
+	return closeenoughf64(a, b) || math.Abs(a-b) < 1e-12
+}
+
 // test svd by doing the SVD, then calculating the corrects
 func testSVD(T, T2, s, u, v *Dense, t string, i int) (err error) {
 	var sigma, reconstructed *Dense
@@ -98,7 +105,7 @@ func testSVD(T, T2, s, u, v *Dense, t string, i int) (err error) {
 		return
 	}
 
-	if !allClose(T2.Data(), reconstructed.Data(), closeenoughf64) {
+	if !allClose(T2.Data(), reconstructed.Data(), closeReconstruction) {
 		return errors.Errorf("Expected reconstructed to be %v. Got %v instead", T2.Data(), reconstructed.Data())
 	}
 	return nil
