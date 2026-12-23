@@ -486,7 +486,10 @@ func (t *Dense) FBEncode() ([]byte, error) {
 	}
 
 	dt := builder.CreateString(t.Dtype().String())
-	data := t.byteSlice()
+	data, err := t.serializedData()
+	if err != nil {
+		return nil, err
+	}
 
 	fb.DenseStartDataVector(builder, len(data))
 	for i := len(data) - 1; i >= 0; i-- {
@@ -558,8 +561,9 @@ func (t *Dense) FBDecode(buf []byte) error {
 	t.makeArray(t.shape.TotalSize())
 
 	// allocated data. Now time to actually copy over the data
-	db := t.byteSlice()
-	copy(db, serialized.DataBytes())
+	if err := t.setSerializedData(serialized.DataBytes()); err != nil {
+		return err
+	}
 	t.fix()
 	return t.sanity()
 }
@@ -589,7 +593,10 @@ func (t *Dense) PBEncode() ([]byte, error) {
 	}
 	toSerialize.T = pb.Triangle(t.Δ)
 	toSerialize.Type = t.t.String()
-	data := t.byteSlice()
+	data, err := t.serializedData()
+	if err != nil {
+		return nil, err
+	}
 	toSerialize.Data = make([]byte, len(data))
 	copy(toSerialize.Data, data)
 	return toSerialize.Marshal()
@@ -634,8 +641,9 @@ func (t *Dense) PBDecode(buf []byte) error {
 	t.makeArray(t.shape.TotalSize())
 
 	// allocated data. Now time to actually copy over the data
-	db := t.byteSlice()
-	copy(db, toSerialize.Data)
+	if err := t.setSerializedData(toSerialize.Data); err != nil {
+		return err
+	}
 	return t.sanity()
 }
 `

@@ -4,6 +4,7 @@ package tensor
 
 import (
 	"github.com/pkg/errors"
+	"gorgonia.org/tensor/internal/storage"
 )
 
 func (e StdEng) Transpose(a Tensor, expStrides []int) error {
@@ -27,6 +28,11 @@ func (e StdEng) denseTranspose(a DenseTensor, expStrides []int) {
 
 	if a.rtype() == Complex128.Type {
 		e.denseTransposeComplex128(a, expStrides)
+		return
+	}
+
+	if storage.HasPointers(a.rtype()) {
+		e.denseTransposeArbitrary(a, expStrides)
 		return
 	}
 
@@ -133,8 +139,8 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 		dstStart := j * typeSize
 		dstEnd := dstStart + typeSize
 
-		copy(arbs[dstStart:dstEnd], orig[srcStart:srcEnd])
+		storage.CopyBytes(rtype, arbs[dstStart:dstEnd], orig[srcStart:srcEnd])
 		j++
 	}
-	copy(orig, arbs)
+	storage.CopyBytes(rtype, orig, arbs)
 }
