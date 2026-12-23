@@ -242,7 +242,7 @@ func (s Shape) S(slices ...Slice) (retVal Shape, err error) {
 		}
 
 		if step > 0 {
-			retVal[d] = (end - start) / step
+			retVal[d] = (end - start + step - 1) / step // rounded up, to include the last element
 
 			//fix
 			if retVal[d] <= 0 {
