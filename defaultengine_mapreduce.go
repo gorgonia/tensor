@@ -16,76 +16,57 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 		return
 	}
 
+	a = preserveOperand(a, opts...)
+
 	var reuse DenseTensor
-	var safe, _, incr bool
+	var safe, incr bool
 	if reuse, safe, _, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
-		return
+		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
-	switch {
-	case safe && reuse == nil:
-		// create reuse
-		if v, ok := a.(View); ok {
-			if v.IsMaterializable() {
-				reuse = v.Materialize().(DenseTensor)
-			} else {
-				reuse = v.Clone().(DenseTensor)
-			}
-		} else {
-			reuse = New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))
-		}
-	case reuse != nil:
-		if !reuse.IsNativelyAccessible() {
-			return nil, errors.Errorf(inaccessibleData, reuse)
-		}
-		if a.Size() != reuse.Size() {
-			return nil, errors.Errorf(shapeMismatch, a.Shape(), reuse.Shape())
-		}
-	}
-
-	// PREP DATA
 	typ := a.Dtype().Type
-	var dataA, dataReuse, used *storage.Header
-	var ait, rit, uit Iterator
-	var useIter bool
-	if dataA, dataReuse, ait, rit, useIter, err = prepDataUnary(a, reuse); err != nil {
-		return nil, errors.Wrapf(err, "StdEng.Map")
+
+	if incr {
+		var result Tensor
+		if result, err = e.Map(fn, a); err != nil {
+			return nil, err
+		}
+		return e.Add(reuse, result, UseUnsafe())
 	}
 
-	// HANDLE USE CASES
-	switch {
-	case !safe:
-		used = dataA
-		uit = ait
-	default:
-		used = dataReuse
-		uit = rit
-	}
-
-	// DO
-	if useIter {
-		err = e.E.MapIter(typ, fn, used, incr, uit)
-	} else {
-		err = e.E.Map(typ, fn, used, incr)
-	}
-	if err != nil {
-		err = errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
-		return
-	}
-
-	// SET RETVAL
+	// the function is applied to the elements of retVal, in place
 	switch {
 	case reuse != nil:
-		if err = reuseCheckShape(reuse, a.Shape()); err != nil {
-			err = errors.Wrapf(err, "Reuse shape check failed")
-			return
+		var dataA, dataReuse *storage.Header
+		var ait, rit Iterator
+		var useIter bool
+		if dataA, dataReuse, ait, rit, useIter, err = prepDataUnary(a, reuse); err != nil {
+			return nil, errors.Wrapf(err, "StdEng.Map")
+		}
+		if useIter {
+			storage.CopyIter(typ, dataReuse, dataA, rit, ait)
+		} else {
+			storage.Copy(typ, dataReuse, dataA)
 		}
 		retVal = reuse
 	case !safe:
 		retVal = a
 	default:
-		retVal = reuse
+		if v, ok := a.(View); ok && v.IsMaterializable() {
+			retVal = v.Materialize()
+		} else {
+			retVal = a.Clone().(Tensor)
+		}
 	}
-	return
+
+	if retVal.RequiresIterator() {
+		err = e.E.MapIter(typ, fn, retVal.hdr(), false, retVal.Iterator())
+	} else {
+		err = e.E.Map(typ, fn, retVal.hdr(), false)
+	}
+	if err != nil {
+		return nil, errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
+	}
+	return retVal, nil
 }
 
 // Reduce applies fn to the elements of a along an axis. Negative axes count from the end. The mask is ignored.

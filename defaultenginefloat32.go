@@ -223,7 +223,6 @@ func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 }
 
 func (e Float32Engine) Inner(a, b Tensor) (retVal float32, err error) {
-	var A, B []float32
 	var AD, BD *Dense
 	var ok bool
 
@@ -234,8 +233,13 @@ func (e Float32Engine) Inner(a, b Tensor) (retVal float32, err error) {
 		return 0, errors.Errorf("b is not a *Dense")
 	}
 
-	A = AD.Float32s()
-	B = BD.Float32s()
-	retVal = whichblas.Sdot(len(A), A, 1, B, 1)
-	return
+	ad, incA, err := blasVectorOperand(AD)
+	if err != nil {
+		return 0, errors.Wrapf(err, opFail, "Float32Engine.Inner")
+	}
+	bd, incB, err := blasVectorOperand(BD)
+	if err != nil {
+		return 0, errors.Wrapf(err, opFail, "Float32Engine.Inner")
+	}
+	return whichblas.Sdot(AD.Size(), ad.Float32s(), incA, bd.Float32s(), incB), nil
 }

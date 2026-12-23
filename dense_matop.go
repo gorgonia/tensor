@@ -21,13 +21,11 @@ func (t *Dense) T(axes ...int) (err error) {
 			return
 		}
 
-		// check if the current axes are just a reverse of the previous transpose's
-		isReversed := true
-		for i, s := range t.oshape() {
-			if transform.Shape()[i] != s {
-				isReversed = false
-				break
-			}
+		// check if the current axes are just a reverse of the previous transpose's. The shapes are not enough to know,
+		// because different transposes can have the same shape
+		isReversed := len(t.transposeWith) == len(axes)
+		for i := 0; isReversed && i < len(axes); i++ {
+			isReversed = t.transposeWith[axes[i]] == i
 		}
 
 		// if it is reversed, well, we just restore the backed up one
@@ -37,7 +35,13 @@ func (t *Dense) T(axes ...int) (err error) {
 		}
 
 		// cool beans. No funny reversals. We'd have to actually do transpose then
-		t.Transpose()
+		if err = t.Transpose(); err != nil {
+			return err
+		}
+		// the strides are different after moving the elements
+		if transform, axes, err = t.AP.T(axes...); err != nil {
+			return handleNoOp(err)
+		}
 	}
 
 	// swap out the old and the new
@@ -188,14 +192,8 @@ func (t *Dense) CopyTo(other *Dense) error {
 		return errors.Errorf(sizeMismatch, t.Size(), other.Size())
 	}
 
-	// easy peasy lemon squeezy
-	if t.viewOf == 0 && other.viewOf == 0 {
-		copyDense(other, t)
-		return nil
-	}
-
-	// TODO: use copyDenseIter
-	return errors.Errorf(methodNYI, "CopyTo", "views")
+	_, err := copyDenseIter(other, t, nil, nil)
+	return err
 }
 
 // Narrow narrows the tensor.

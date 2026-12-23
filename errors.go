@@ -60,6 +60,8 @@ const (
 	maskRequired      = "Masked array type required for %v"
 	inaccessibleData  = "Data in %p inaccessible"
 
+	serializedPointers = "Cannot serialize or deserialize tensors of %v, because their data contains pointers"
+
 	methodNYI = "%q not yet implemented for %v"
 	typeNYI   = "%q not yet implemented for interactions with %T"
 )
