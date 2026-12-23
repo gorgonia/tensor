@@ -295,12 +295,24 @@ func ElNe(a, b interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
 		eleqer, ok = at.Engine().(ElEqer)
 		switch bt := b.(type) {
 		case Tensor:
-			if !ok {
-				if eleqer, ok = bt.Engine().(ElEqer); !ok {
-					return nil, errors.Errorf("Neither operands have engines that support ElEq")
+			if !bt.Shape().IsScalar() && !at.Shape().IsScalar() { // non-scalar Tensor comparison
+				if !ok {
+					if eleqer, ok = bt.Engine().(ElEqer); !ok {
+						return nil, errors.Errorf("Neither operands have engines that support ElNe")
+					}
 				}
+				return eleqer.ElNe(at, bt, opts...)
 			}
-			return eleqer.ElNe(at, bt, opts...)
+
+			leftTensor := true // a Tensor != b Scalar-Tensor
+			if !bt.Shape().IsScalar() {
+				leftTensor = false // a Scalar-Tensor != b Tensor
+				at, bt = bt, at
+			}
+			if !ok {
+				return nil, errors.Errorf("Engine does not support ElNe")
+			}
+			return eleqer.NeScalar(at, bt, leftTensor, opts...)
 		default:
 			if !ok {
 				return nil, errors.Errorf("Engine does not support ElEq")
