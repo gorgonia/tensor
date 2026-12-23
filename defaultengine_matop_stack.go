@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"github.com/pkg/errors"
+	"gorgonia.org/tensor/internal/storage"
 )
 
 // This file contains code for the execution engine to stack tensors
@@ -105,6 +106,9 @@ func (e StdEng) denseViewStack(t, retVal DenseTensor, axis int, others []DenseTe
 }
 
 func (e StdEng) doViewStack(t, retVal DenseTensor, axisStride, batches int, it Iterator, others []DenseTensor, its []Iterator) error {
+	if storage.HasPointers(t.rtype()) {
+		return e.doViewStackArbitrary(t, retVal, axisStride, batches, it, others, its)
+	}
 	switch int(t.Dtype().Size()) {
 	case 1:
 		return e.doViewStack1(t, retVal, axisStride, batches, it, others, its)
@@ -365,7 +369,8 @@ func (e StdEng) doViewStack8(t, retVal DenseTensor, axisStride, batches int, it 
 
 func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches int, it Iterator, others []DenseTensor, its []Iterator) (err error) {
 	dt := t.Dtype()
-	data := retVal.hdr().Raw[:0] // truncate to 0
+	data := retVal.hdr().Raw
+	var written int
 	size := int(dt.Size())
 	var mask []bool
 	var retIsMasked bool
@@ -394,8 +399,7 @@ func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches 
 			if err != nil {
 				break
 			}
-			v := bs[id*size : id*size+size]
-			data = append(data, v...)
+			written += storage.CopyBytes(dt.Type, data[written:], bs[id*size:id*size+size])
 			if isMasked {
 				mask = append(mask, tmask[id])
 			}
