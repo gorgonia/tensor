@@ -50,12 +50,15 @@ func TestTranspose_dataOrders(t *testing.T) {
 						}
 						orig := New(opts...)
 						coords := make([][]int, s.shape.TotalSize())
+						// also keeps the strings alive, because the garbage collector does not see those in a tensor
+						vals := make([]interface{}, len(coords))
 						for i := range coords {
 							var err error
 							if coords[i], err = Itol(i, s.shape, s.shape.CalcStrides()); err != nil {
 								t.Fatal(err)
 							}
-							if err = orig.SetAt(typ.val(i), coords[i]...); err != nil {
+							vals[i] = typ.val(i)
+							if err = orig.SetAt(vals[i], coords[i]...); err != nil {
 								t.Fatal(err)
 							}
 						}
@@ -78,8 +81,8 @@ func TestTranspose_dataOrders(t *testing.T) {
 							if err != nil {
 								t.Fatal(err)
 							}
-							if v != typ.val(i) {
-								t.Fatalf("want %v at %v, got %v", typ.val(i), moved, v)
+							if v != vals[i] {
+								t.Fatalf("want %v at %v, got %v", vals[i], moved, v)
 							}
 						}
 					})
