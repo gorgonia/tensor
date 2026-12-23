@@ -422,7 +422,8 @@ func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
 		}
 	default:
 		hdr.Raw = allocScalar(a)
-		newAlloc = true
+		// memory with pointers must not get into the pool, where it would be reused for values of any type
+		newAlloc = !storage.HasPointers(reflect.TypeOf(a))
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 
