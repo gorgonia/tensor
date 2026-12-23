@@ -144,6 +144,21 @@ func eachRun(dap, sap *AP, fn func(d, s int)) {
 	}
 }
 
+// transposeOrder returns the access pattern that visits the elements of a transposed tensor in the order that they have
+// in memory once they are moved. It is ap for row major tensors, and ap with its axes reversed for col major tensors.
+func transposeOrder(ap *AP) *AP {
+	if !ap.o.IsColMajor() {
+		return ap
+	}
+	dims := len(ap.shape)
+	shape, strides := make(Shape, dims), make([]int, dims)
+	for i := range shape {
+		shape[i], strides[i] = ap.shape[dims-1-i], ap.strides[dims-1-i]
+	}
+	retVal := MakeAP(shape, strides, ap.o.toggleColMajor(), ap.Δ)
+	return &retVal
+}
+
 // eachPermutedRun splits the work of writing the elements of a tensor contiguously, in the order that a FlatIterator
 // over ap visits them, into short runs. For each run, n elements have to be copied from src, src+stride, src+2*stride...
 // to dst, dst+1, dst+2...
