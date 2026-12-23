@@ -476,7 +476,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedI(tmp, mask)
+				am := ArgmaxMaskedI(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -495,7 +495,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedI8(tmp, mask)
+				am := ArgmaxMaskedI8(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -514,7 +514,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedI16(tmp, mask)
+				am := ArgmaxMaskedI16(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -533,7 +533,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedI32(tmp, mask)
+				am := ArgmaxMaskedI32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -552,7 +552,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedI64(tmp, mask)
+				am := ArgmaxMaskedI64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -571,7 +571,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedU(tmp, mask)
+				am := ArgmaxMaskedU(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -590,7 +590,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedU8(tmp, mask)
+				am := ArgmaxMaskedU8(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -609,7 +609,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedU16(tmp, mask)
+				am := ArgmaxMaskedU16(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -628,7 +628,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedU32(tmp, mask)
+				am := ArgmaxMaskedU32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -647,7 +647,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedU64(tmp, mask)
+				am := ArgmaxMaskedU64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -666,7 +666,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedF32(tmp, mask)
+				am := ArgmaxMaskedF32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -685,7 +685,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedF64(tmp, mask)
+				am := ArgmaxMaskedF64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -704,7 +704,7 @@ func (e E) ArgmaxIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgmaxMaskedStr(tmp, mask)
+				am := ArgmaxMaskedStr(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -731,7 +731,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedI(tmp, mask)
+				am := ArgminMaskedI(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -750,7 +750,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedI8(tmp, mask)
+				am := ArgminMaskedI8(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -769,7 +769,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedI16(tmp, mask)
+				am := ArgminMaskedI16(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -788,7 +788,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedI32(tmp, mask)
+				am := ArgminMaskedI32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -807,7 +807,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedI64(tmp, mask)
+				am := ArgminMaskedI64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -826,7 +826,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedU(tmp, mask)
+				am := ArgminMaskedU(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -845,7 +845,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedU8(tmp, mask)
+				am := ArgminMaskedU8(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -864,7 +864,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedU16(tmp, mask)
+				am := ArgminMaskedU16(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -883,7 +883,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedU32(tmp, mask)
+				am := ArgminMaskedU32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -902,7 +902,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedU64(tmp, mask)
+				am := ArgminMaskedU64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -921,7 +921,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedF32(tmp, mask)
+				am := ArgminMaskedF32(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -940,7 +940,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedF64(tmp, mask)
+				am := ArgminMaskedF64(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
@@ -959,7 +959,7 @@ func (e E) ArgminIterMasked(t reflect.Type, a *storage.Header, mask []bool, it I
 			tmp = append(tmp, data[next])
 			newMask = append(newMask, mask[next])
 			if len(tmp) == lastSize {
-				am := ArgminMaskedStr(tmp, mask)
+				am := ArgminMaskedStr(tmp, newMask)
 				indices = append(indices, am)
 
 				// reset
