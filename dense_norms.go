@@ -88,6 +88,12 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 		return
 	}
 
+	if t.len() != t.Shape().TotalSize() && !t.IsScalar() {
+		// the elements between those of a non-contiguous view are not part of it
+		if t, err = cloneWithoutGaps(t); err != nil {
+			return
+		}
+	}
 	dims := t.Dims()
 
 	// simple case
