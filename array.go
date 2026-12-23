@@ -310,7 +310,7 @@ func copyDenseSliced(dst DenseTensor, dstart, dend int, src DenseTensor, sstart,
 // copyDenseIter copies a DenseTensor, with iterator
 func copyDenseIter(dst, src DenseTensor, diter, siter Iterator) (int, error) {
 	if dst.Dtype() != src.Dtype() {
-		panic("Cannot copy Dense arrays of different types")
+		return 0, errors.Errorf(dtypeMismatch, dst.Dtype(), src.Dtype())
 	}
 
 	// if they all don't need iterators, and have the same data order

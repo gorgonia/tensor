@@ -9,7 +9,10 @@ import (
 
 // Narrow narrows the tensor.
 func Narrow(t Tensor, dim, start, length int) (View, error) {
-	dim = resolveAxis(dim, t.Dims())
+	dim, err := resolveAxis(dim, t.Dims())
+	if err != nil {
+		return nil, err
+	}
 
 	slices := make([]Slice, MinInt(dim+1, t.Dims()))
 	slices[dim] = S(start, start+length, 1)
@@ -85,6 +88,9 @@ func Copy(dst, src Tensor) error {
 		dt, ok := dst.(DenseTensor)
 		if !ok {
 			return errors.Errorf("Cannot copy from DenseTensor to %T", dst)
+		}
+		if dt.Dtype() != st.Dtype() {
+			return errors.Errorf(dtypeMismatch, dt.Dtype(), st.Dtype())
 		}
 
 		if st.RequiresIterator() || dt.RequiresIterator() {

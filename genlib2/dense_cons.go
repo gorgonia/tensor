@@ -50,32 +50,16 @@ const Iraw = `// I creates the identity matrix (usually a square) matrix with 1s
 // 		⎣0  0  1  0⎦
 func I(dt Dtype, r, c, k int) *Dense{
 	ret := New(Of(dt), WithShape(r,c))
-	i := k
-	if k < 0 {
-		i = (-k) * c
-	}
-
-	var s *Dense
-	var err error
-	end := c - k
-	if end > r {
-		s, err = sliceDense(ret, nil)
-	} else {
-		s, err = sliceDense(ret, rs{0, end, 1})
-	}
-
-	if err != nil {
-		panic(err)
-	}
 	var nexts []int
-	iter := newFlatIterator(&s.AP)
-	nexts, err = iter.Slice(rs{i, s.Size(), c + 1})
+	for i := MaxInt(0, -k); i < r && i+k < c; i++ {
+		nexts = append(nexts, i*c+i+k)
+	}
 
-	switch s.t.Kind() {
+	switch ret.t.Kind() {
 		{{range .Kinds -}}
 		{{if isNumber . -}}
 		case reflect.{{reflectKind .}}:
-			data := s.{{sliceOf .}}
+			data := ret.{{sliceOf .}}
 			for _, v := range nexts {
 				data[v] = 1
 			}

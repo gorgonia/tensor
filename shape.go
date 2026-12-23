@@ -284,13 +284,16 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 		newShape = s.Clone()
 		newShape = append(newShape, 1)
 	default:
-		if axis >= len(s) {
-			// error
-			err = errors.Errorf(invalidAxis, axis, s.Dims())
+		if axis, err = resolveAxis(axis, s.Dims()); err != nil {
 			return
 		}
 		size = s[axis]
 		newShape = s.Clone()
+	}
+
+	if axis < 0 || axis >= len(newShape) {
+		err = errors.Errorf(invalidAxis, axis, s.Dims())
+		return
 	}
 
 	// special case to allow generic repeats
@@ -299,6 +302,12 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 		repeats = make([]int, size)
 		for i := range repeats {
 			repeats[i] = rep
+		}
+	}
+	for _, rep := range repeats {
+		if rep < 0 {
+			err = errors.Errorf("Cannot repeat elements %d times", rep)
+			return
 		}
 	}
 	reps := len(repeats)
@@ -325,19 +334,8 @@ func (s Shape) Concat(axis int, ss ...Shape) (newShape Shape, err error) {
 		}
 	}
 
-	// special case
-	if axis == AllAxes {
-		axis = 0
-	}
-
-	// nope... no negative indexing here.
-	if axis < 0 {
-		err = errors.Errorf(invalidAxis, axis, len(s))
-		return
-	}
-
-	if axis >= dims {
-		err = errors.Errorf(invalidAxis, axis, len(s))
+	// negative axes count from the end
+	if axis, err = resolveAxis(axis, dims); err != nil {
 		return
 	}
 

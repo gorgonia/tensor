@@ -17,8 +17,10 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		return nil, errors.Wrapf(err, opFail, "Argmax")
 	}
 
-	if axis >= len(t.Shape()) {
-		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
+	if axis != AllAxes {
+		if axis, err = resolveAxis(axis, t.Dims()); err != nil {
+			return nil, err
+		}
 	}
 
 	dataA := t.hdr()
@@ -108,8 +110,10 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		return nil, errors.Wrapf(err, opFail, "Argmin")
 	}
 
-	if axis >= len(t.Shape()) {
-		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
+	if axis != AllAxes {
+		if axis, err = resolveAxis(axis, t.Dims()); err != nil {
+			return nil, err
+		}
 	}
 
 	dataA := t.hdr()

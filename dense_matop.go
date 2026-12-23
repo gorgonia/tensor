@@ -204,7 +204,10 @@ func (t *Dense) CopyTo(other *Dense) error {
 
 // Narrow narrows the tensor.
 func (t *Dense) Narrow(dim, start, length int) (View, error) {
-	dim = resolveAxis(dim, t.Dims())
+	dim, err := resolveAxis(dim, t.Dims())
+	if err != nil {
+		return nil, err
+	}
 
 	slices := make([]Slice, MinInt(dim+1, t.Dims()))
 	slices[dim] = S(start, start+length, 1)
@@ -282,14 +285,15 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) {
 	dims := t.Dims()
 
-	if !(axis >= 0 && axis < dims) {
-		err = errors.Errorf(invalidAxis, axis, dims)
+	if axis, err = resolveAxis(axis, dims); err != nil {
 		return
 	}
 
-	if !(start >= 0 && start <= dims) {
-		err = errors.Wrap(errors.Errorf(invalidAxis, axis, dims), "Start axis is wrong")
-		return
+	// start can also be the position after the last axis
+	if start != dims {
+		if start, err = resolveAxis(start, dims); err != nil {
+			return nil, errors.Wrap(err, "Start axis is wrong")
+		}
 	}
 
 	if axis < start {
