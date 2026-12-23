@@ -101,7 +101,7 @@ func (a array) Eq(other interface{}) bool {
 		*/
 
 		// same exact thing
-		if uintptr(unsafe.Pointer(&oa.Header.Raw[0])) == uintptr(unsafe.Pointer(&a.Header.Raw[0])){
+		if oa.Uintptr() == a.Uintptr() {
 			return true
 		}
 

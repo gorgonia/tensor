@@ -6,7 +6,10 @@ import (
 	"math"
 	"math/cmplx"
 	"math/rand"
+	"os"
 	"reflect"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"testing/quick"
 	"time"
@@ -31,8 +34,24 @@ const (
 
 const quickchecks = 1000
 
+// testSeedEnv is the environment variable that makes the random inputs of the tests repeatable.
+// Tests that use the global source of math/rand also need GODEBUG=randautoseed=0.
+const testSeedEnv = "TENSOR_TEST_SEED"
+
+// randCount is the number of sources created by newRand. It makes every source of a repeatable run different.
+var randCount int64
+
+// newRand creates a source of random inputs. It is seeded with the current time, unless testSeedEnv is set.
 func newRand() *rand.Rand {
-	return rand.New(rand.NewSource(time.Now().UnixNano()))
+	env := os.Getenv(testSeedEnv)
+	if env == "" {
+		return rand.New(rand.NewSource(time.Now().UnixNano()))
+	}
+	seed, err := strconv.ParseInt(env, 10, 64)
+	if err != nil {
+		panic(testSeedEnv + " must be an integer: " + err.Error())
+	}
+	return rand.New(rand.NewSource(seed + atomic.AddInt64(&randCount, 1)))
 }
 
 func randomString() string {

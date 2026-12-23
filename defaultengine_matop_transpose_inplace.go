@@ -1,4 +1,4 @@
-// +build inplacetranspose
+//go:build inplacetranspose
 
 package tensor
 

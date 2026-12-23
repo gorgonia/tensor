@@ -1,5 +1,4 @@
-// +build ignore
-// +build !race
+//go:build ignore && !race
 
 package tensor
 
