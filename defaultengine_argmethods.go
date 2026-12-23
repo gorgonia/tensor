@@ -20,6 +20,9 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 	if axis >= len(t.Shape()) {
 		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
 	}
+	if t.Shape().TotalSize() == 0 && (axis == AllAxes || t.Shape()[axis] == 0) {
+		return nil, errors.Errorf("There is no largest or smallest element along axis %d of a tensor with shape %v", axis, t.Shape())
+	}
 
 	dataA := t.hdr()
 	typ := t.rtype()
@@ -110,6 +113,9 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 
 	if axis >= len(t.Shape()) {
 		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
+	}
+	if t.Shape().TotalSize() == 0 && (axis == AllAxes || t.Shape()[axis] == 0) {
+		return nil, errors.Errorf("There is no largest or smallest element along axis %d of a tensor with shape %v", axis, t.Shape())
 	}
 
 	dataA := t.hdr()

@@ -153,3 +153,16 @@ func zeroForOuter(reuse *Dense, a **Dense, b Tensor) (Tensor, error) {
 	}
 	return b, reuse.zeroIter(newFlatIterator(&reuse.AP))
 }
+
+// zeroProduct sets the result of multiplying tensors without elements. If the result has elements, then they are sums of
+// nothing.
+func zeroProduct(prealloc DenseTensor) error {
+	d, err := assertDense(prealloc)
+	if err != nil {
+		return err
+	}
+	if d.Shape().TotalSize() == 0 {
+		return nil
+	}
+	return d.zeroIter(newFlatIterator(&d.AP))
+}
