@@ -208,8 +208,8 @@ func (t *Dense) Clone() interface{} {
 		retVal.makeArray(t.Len())
 
 		if !t.old.IsZero() {
-			retVal.old = t.old.Clone()
 			t.old.CloneTo(&retVal.old)
+			retVal.transposeWith = append([]int(nil), t.transposeWith...)
 		}
 		copyDense(retVal, t)
 		retVal.lock()
@@ -365,8 +365,11 @@ func (t *Dense) ShallowClone() *Dense {
 	retVal.flag = t.flag
 	retVal.array = t.array
 
-	retVal.old = t.old
-	retVal.transposeWith = t.transposeWith
+	if !t.old.IsZero() {
+		// both tensors return these to a pool, so they cannot share them
+		t.old.CloneTo(&retVal.old)
+		retVal.transposeWith = append([]int(nil), t.transposeWith...)
+	}
 	retVal.viewOf = t.viewOf
 	retVal.mask = t.mask
 	retVal.maskIsSoft = t.maskIsSoft
