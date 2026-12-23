@@ -25,81 +25,13 @@ func resolveAxis(axis int, dims int) int {
 // The softmax function is defined as :
 //	σ(x) = e^x_i / Σ(e^x_i)
 func (e StdEng) SoftMax(x Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
-	axis = resolveAxis(axis, x.Dims())
-	expectedShape := x.Shape()
-
-	var reuse DenseTensor
-	var safe, toReuse, _ bool
-	if reuse, safe, toReuse, _, _, err = handleFuncOpts(expectedShape, x.Dtype(), x.DataOrder(), true, opts...); err != nil {
-		return nil, errors.Wrap(err, "Unable to handle funcOpts")
-	}
-	if safe || !toReuse && reuse == nil && safe {
-		// create reuse
-		reuse = New(WithShape(expectedShape...), Of(x.Dtype()))
-	}
-
-	switch x.Dtype() {
-	case Float32:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxLastDimF32(reuse, x, axis, false)
-		} else {
-			e.softMaxInnerDimF32(reuse, x, axis, false)
-		}
-	case Float64:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxLastDimF64(reuse, x, axis, false)
-		} else {
-			e.softMaxInnerDimF64(reuse, x, axis, false)
-		}
-	default:
-		return nil, fmt.Errorf("type %v not supported", x.Dtype())
-	}
-
-	return reuse, nil
+	return e.softMax(x, axis, false, opts...)
 }
 
 // SoftMaxB computes gradient of the input `x`, given the `output = SoftMax(x)` and its associated gradient. Currently it expects the tensor to be a Dense tensor.
 // Please make a pull request to support sparse tensors.
 func (e StdEng) SoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
-	if !output.Shape().Eq(grad.Shape()) {
-		return nil, fmt.Errorf("output and grad shapes don't match")
-	}
-
-	if !output.Dtype().Eq(grad.Dtype()) {
-		return nil, fmt.Errorf("output and grad types don't match")
-	}
-
-	axis = resolveAxis(axis, output.Dims())
-	expectedShape := output.Shape()
-
-	var reuse DenseTensor
-	var safe, toReuse, _ bool
-	if reuse, safe, toReuse, _, _, err = handleFuncOpts(expectedShape, output.Dtype(), output.DataOrder(), true, opts...); err != nil {
-		return nil, errors.Wrap(err, "Unable to handle funcOpts")
-	}
-	if safe || !toReuse && reuse == nil && safe {
-		// create reuse
-		reuse = New(WithShape(expectedShape...), Of(output.Dtype()))
-	}
-
-	switch output.Dtype() {
-	case Float32:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxBLastDimF32(reuse, output, grad, axis, false)
-		} else {
-			e.softMaxBInnerDimF32(reuse, output, grad, axis, false)
-		}
-	case Float64:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxBLastDimF64(reuse, output, grad, axis, false)
-		} else {
-			e.softMaxBInnerDimF64(reuse, output, grad, axis, false)
-		}
-	default:
-		return nil, fmt.Errorf("type %v not supported", output.Dtype())
-	}
-
-	return reuse, nil
+	return e.softMaxB(output, grad, axis, false, opts...)
 }
 
 // LogSoftMax performs softmax but in log space. This provides some amount of numerical stabilization.
@@ -107,43 +39,43 @@ func (e StdEng) SoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (retVal
 // Currently it expects the tensor to be a Dense tensor.
 // Please make a pull request to support sparse tensors.
 func (e StdEng) LogSoftMax(x Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
-	axis = resolveAxis(axis, x.Dims())
-	expectedShape := x.Shape()
-
-	var reuse DenseTensor
-	var safe, toReuse, _ bool
-	if reuse, safe, toReuse, _, _, err = handleFuncOpts(expectedShape, x.Dtype(), x.DataOrder(), true, opts...); err != nil {
-		return nil, errors.Wrap(err, "Unable to handle funcOpts")
-	}
-	if safe || !toReuse && reuse == nil && safe {
-		// create reuse
-		reuse = New(WithShape(expectedShape...), Of(x.Dtype()))
-	}
-
-	switch x.Dtype() {
-	case Float32:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxLastDimF32(reuse, x, axis, true)
-		} else {
-			e.softMaxInnerDimF32(reuse, x, axis, true)
-		}
-	case Float64:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxLastDimF64(reuse, x, axis, true)
-		} else {
-			e.softMaxInnerDimF64(reuse, x, axis, true)
-		}
-	default:
-		return nil, fmt.Errorf("type %v not supported", x.Dtype())
-	}
-
-	return reuse, nil
+	return e.softMax(x, axis, true, opts...)
 }
 
 // LogSoftMaxB computes the gradient of the input `x`, given the `output = LogSoftmax(x)` and its associated gradient.
 // Currently it expects the tensor to be a Dense tensor.
 // Please make a pull request to support sparse tensors.
 func (e StdEng) LogSoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
+	return e.softMaxB(output, grad, axis, true, opts...)
+}
+
+func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
+	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
+		x := operands[0]
+		axis := resolveAxis(axis, x.Dims())
+		last := axis == x.Dims()-1
+
+		switch x.Dtype() {
+		case Float32:
+			if last {
+				e.softMaxLastDimF32(result, x, axis, logSoftMax)
+			} else {
+				e.softMaxInnerDimF32(result, x, axis, logSoftMax)
+			}
+		case Float64:
+			if last {
+				e.softMaxLastDimF64(result, x, axis, logSoftMax)
+			} else {
+				e.softMaxInnerDimF64(result, x, axis, logSoftMax)
+			}
+		default:
+			return fmt.Errorf("type %v not supported", x.Dtype())
+		}
+		return nil
+	}, []Tensor{x}, opts...)
+}
+
+func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !output.Shape().Eq(grad.Shape()) {
 		return nil, fmt.Errorf("output and grad shapes don't match")
 	}
@@ -152,36 +84,79 @@ func (e StdEng) LogSoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (ret
 		return nil, fmt.Errorf("output and grad types don't match")
 	}
 
-	axis = resolveAxis(axis, output.Dims())
-	expectedShape := output.Shape()
+	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
+		output, grad := operands[0], operands[1]
+		axis := resolveAxis(axis, output.Dims())
+		last := axis == output.Dims()-1
 
-	var reuse DenseTensor
-	var safe, toReuse, _ bool
-	if reuse, safe, toReuse, _, _, err = handleFuncOpts(expectedShape, output.Dtype(), output.DataOrder(), true, opts...); err != nil {
+		switch output.Dtype() {
+		case Float32:
+			if last {
+				e.softMaxBLastDimF32(result, output, grad, axis, logSoftMax)
+			} else {
+				e.softMaxBInnerDimF32(result, output, grad, axis, logSoftMax)
+			}
+		case Float64:
+			if last {
+				e.softMaxBLastDimF64(result, output, grad, axis, logSoftMax)
+			} else {
+				e.softMaxBInnerDimF64(result, output, grad, axis, logSoftMax)
+			}
+		default:
+			return fmt.Errorf("type %v not supported", output.Dtype())
+		}
+		return nil
+	}, []Tensor{output, grad}, opts...)
+}
+
+// viaRowMajor calls fn, which only supports tensors in row major order, with operands of any layout. The result has the
+// shape and type of the first operand. It is written to the reuse tensor, to the first operand if the operation is
+// unsafe, or to a new tensor.
+func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) error, operands []Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
+	first := operands[0]
+	if first.Dims() == 0 {
+		return nil, errors.Errorf(atleastDims, 1)
+	}
+
+	// the operands have to be read before the options are handled, because that can change the layout of the reuse tensor
+	dest, _ := resultMemory(first, opts...)
+	order := first.DataOrder()
+	if dest != nil {
+		order = dest.DataOrder()
+	}
+	rowMajor := make([]DenseTensor, len(operands))
+	for i, t := range operands {
+		if rowMajor[i], err = rowMajorOperand(t, dest); err != nil {
+			return nil, err
+		}
+	}
+
+	reuse, safe, toReuse, _, _, err := handleFuncOpts(first.Shape(), first.Dtype(), order, true, opts...)
+	if err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
-	if safe || !toReuse && reuse == nil && safe {
-		// create reuse
-		reuse = New(WithShape(expectedShape...), Of(output.Dtype()))
-	}
-
-	switch output.Dtype() {
-	case Float32:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxBLastDimF32(reuse, output, grad, axis, true)
-		} else {
-			e.softMaxBInnerDimF32(reuse, output, grad, axis, true)
-		}
-	case Float64:
-		if expectedShape.Dims()-1 == axis {
-			e.softMaxBLastDimF64(reuse, output, grad, axis, true)
-		} else {
-			e.softMaxBInnerDimF64(reuse, output, grad, axis, true)
-		}
+	switch {
+	case toReuse:
+	case safe:
+		reuse = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
 	default:
-		return nil, fmt.Errorf("type %v not supported", output.Dtype())
+		if reuse, err = getDenseTensor(first); err != nil {
+			return nil, err
+		}
 	}
 
+	result := reuse
+	if !isRowMajor(reuse) {
+		result = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
+	}
+	if err = fn(result, rowMajor); err != nil {
+		return nil, err
+	}
+	if result != reuse {
+		if _, err = copyDenseIter(reuse, result, nil, nil); err != nil {
+			return nil, err
+		}
+	}
 	return reuse, nil
 }
 
