@@ -28,7 +28,7 @@ const minmaxPrepRaw = `var safe bool
 const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types); err != nil {
 		return nil, errors.Wrapf(err, "{{.Name}} failed")
 	}
-	b = preserveOperand(a, b, {{eq .TypeClassCheck "Number"}}, opts...)
+	a, b = preserveOperands(a, b, {{eq .TypeClassCheck "Number"}}, opts...)
 
 	var reuse DenseTensor
 	{{template "prep" . -}}
@@ -50,6 +50,7 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "{{.Name}} failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	{{template "prep" . -}}
@@ -78,6 +79,8 @@ const prepUnaryRaw = `if err = unaryCheck(a, {{.TypeClassCheck | lower}}Types); 
 		err = errors.Wrapf(err, "{{.Name}} failed")
 		return
 	}
+	a = preserveOperand(a, opts...)
+
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
@@ -218,13 +221,19 @@ const agg2CmpBodyRaw = `// check to see if anything needs to be created
 		{{end -}}
 		dataReuse = reuse.hdr()
 		if useIter{
-		iit = IteratorFromDense(reuse)
+			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse =  reuse.hdr()
 		if useIter{
-		iit = IteratorFromDense(reuse)
+			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -245,7 +254,7 @@ const agg2CmpBodyRaw = `// check to see if anything needs to be created
 			storage.CopyIter(typ,dataReuse,dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.{{.Name}}SameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.{{.Name}}SameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ,dataReuse,dataA, iit, ait)
@@ -331,7 +340,10 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 		{{end -}}
 		dataReuse = reuse.hdr()
 		if useIter{
-		iit = IteratorFromDense(reuse)
+			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -353,7 +365,7 @@ const agg2MinMaxBodyRaw = `// check to see if anything needs to be created
 			storage.CopyIter(typ,dataReuse,dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.{{.Name}}Iter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.{{.Name}}Iter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ,dataReuse,dataA, iit, ait)

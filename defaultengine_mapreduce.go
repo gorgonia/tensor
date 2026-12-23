@@ -293,11 +293,11 @@ func (StdEng) prepReduce(a Tensor, axis int, opts ...FuncOpt) (at, reuse DenseTe
 	}
 
 	// DATA PREP
-	var useIter bool
-	if dataA, dataReuse, _, _, useIter, err = prepDataUnary(a, reuse); err != nil {
+	if dataA, dataReuse, _, _, _, err = prepDataUnary(a, reuse); err != nil {
 		err = errors.Wrapf(err, "StdEng.Reduce data prep")
 		return
 	}
+	useIter := a.RequiresIterator() || reuse.RequiresIterator()
 
 	var ok bool
 	if at, ok = a.(DenseTensor); !ok || useIter {

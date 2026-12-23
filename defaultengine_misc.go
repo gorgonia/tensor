@@ -9,6 +9,7 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 	if err = unaryCheck(a, nonComplexNumberTypes); err != nil {
 		return nil, errors.Wrap(err, "Clamp failed")
 	}
+	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool

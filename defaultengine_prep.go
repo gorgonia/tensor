@@ -85,37 +85,77 @@ func resultDataOrder(a, b Tensor) DataOrder {
 	return a.DataOrder()
 }
 
-// preserveOperand returns the tensor to read the second operand of a binary operation from. It is b, unless the result
-// will be written to the memory of b before all of b is read. In that case, it is a copy of b.
-//
-// elementwise indicates that when no iterators are needed, the operation reads both operands and writes the result
-// one element at a time. The memory of b can then be reused without a copy.
-func preserveOperand(a, b Tensor, elementwise bool, opts ...FuncOpt) Tensor {
+// resultMemory returns the existing tensor that the result of an operation on a will be written to, which is nil if there
+// is none. copied indicates that a is copied to it before the operation.
+func resultMemory(a Tensor, opts ...FuncOpt) (dest DenseTensor, copied bool) {
 	if len(opts) == 0 {
-		return b
+		return nil, false
 	}
 	fo := ParseFuncOpts(opts...)
 	reuseT, incr := fo.IncrReuse()
+	safe := fo.Safe()
 	returnOpOpt(fo)
-	if incr || reuseT == nil {
-		return b
+
+	switch {
+	case reuseT != nil:
+		dest, _ = reuseT.(DenseTensor)
+		return dest, !incr
+	case !safe:
+		dest, _ = a.(DenseTensor)
+	}
+	return dest, false
+}
+
+// preserveOperand returns the tensor to read the only tensor operand of an operation from. It is a, unless writing the
+// result would destroy elements of a before they are read. In that case, it is a copy of a.
+func preserveOperand(a Tensor, opts ...FuncOpt) Tensor {
+	dest, _ := resultMemory(a, opts...)
+	return preserveFrom(dest, a)
+}
+
+// preserveOperands is the equivalent of preserveOperand for the operands of a binary operation.
+//
+// elementwise indicates that when no iterators are needed, the operation reads both operands and writes the result
+// one element at a time, instead of copying a to the reuse tensor first.
+func preserveOperands(a, b Tensor, elementwise bool, opts ...FuncOpt) (Tensor, Tensor) {
+	dest, copied := resultMemory(a, opts...)
+	if dest == nil {
+		return a, b
 	}
 
-	reuse, ok := reuseT.(DenseTensor)
-	if !ok {
-		return b
-	}
 	bd, ok := b.(DenseTensor)
-	if !ok || !sharesMemory(reuse, bd) {
-		return b
+	if ok && copied && sharesMemory(dest, bd) {
+		inOnePass := elementwise && sameElements(dest, bd) &&
+			!a.RequiresIterator() && !bd.RequiresIterator() && !dest.RequiresIterator() &&
+			a.DataOrder().HasSameOrder(bd.DataOrder())
+		if !inOnePass {
+			b = bd.Clone().(Tensor)
+		}
+	} else {
+		b = preserveFrom(dest, b)
 	}
+	return preserveFrom(dest, a), b
+}
 
-	if elementwise && reuse.Uintptr() == bd.Uintptr() &&
-		!a.RequiresIterator() && !bd.RequiresIterator() && !reuse.RequiresIterator() &&
-		a.DataOrder().HasSameOrder(bd.DataOrder()) && a.DataOrder().HasSameOrder(reuse.DataOrder()) {
-		return b
+// preserveFrom returns a copy of t if some of its elements are in the memory of dest, but at other coordinates.
+// Otherwise it returns t, because every element of t is read before the same element of dest is written.
+func preserveFrom(dest DenseTensor, t Tensor) Tensor {
+	if dest == nil {
+		return t
 	}
-	return bd.Clone().(Tensor)
+	td, ok := t.(DenseTensor)
+	if !ok || sameElements(dest, td) || !sharesMemory(dest, td) {
+		return t
+	}
+	return td.Clone().(Tensor)
+}
+
+// sameElements returns true if every coordinate of a and b refers to the same memory.
+func sameElements(a, b DenseTensor) bool {
+	if a.len() == 0 || b.len() == 0 {
+		return false
+	}
+	return a.Uintptr() == b.Uintptr() && a.Shape().Eq(b.Shape()) && Shape(a.Strides()).Eq(Shape(b.Strides()))
 }
 
 // sharesMemory returns true if any of the elements of a and b are in the same memory.
@@ -282,7 +322,8 @@ func prepDataUnary(a Tensor, reuse Tensor) (dataA, dataReuse *storage.Header, ai
 	}
 
 	// get iterator
-	if a.RequiresIterator() || (reuse != nil && reuse.RequiresIterator()) {
+	if a.RequiresIterator() ||
+		(reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder()))) {
 		ait = a.Iterator()
 		if reuse != nil {
 			rit = reuse.Iterator()

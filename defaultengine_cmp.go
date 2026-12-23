@@ -15,7 +15,7 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gt failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -43,12 +43,18 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -94,7 +100,7 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gte failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -122,12 +128,18 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -173,7 +185,7 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lt failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -201,12 +213,18 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -252,7 +270,7 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lte failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -280,12 +298,18 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -331,7 +355,7 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Eq failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -359,12 +383,18 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -410,7 +440,7 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Ne failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -438,12 +468,18 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -493,6 +529,7 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Gt failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -527,12 +564,18 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -545,7 +588,7 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.GtSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.GtSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -615,6 +658,7 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Gte failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -649,12 +693,18 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -667,7 +717,7 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.GteSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.GteSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -737,6 +787,7 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Lt failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -771,12 +822,18 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -789,7 +846,7 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.LtSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.LtSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -859,6 +916,7 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Lte failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -893,12 +951,18 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -911,7 +975,7 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.LteSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.LteSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -977,6 +1041,7 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Eq failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -1011,12 +1076,18 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -1029,7 +1100,7 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.EqSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.EqSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -1095,6 +1166,7 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Ne failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, same bool
@@ -1129,12 +1201,18 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	case !same && safe && reuse == nil:
 		reuse = NewDense(Bool, a.Shape().Clone(), WithEngine(e))
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -1147,7 +1225,7 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.NeSameIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.NeSameIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case same && safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)

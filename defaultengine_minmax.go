@@ -16,7 +16,7 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MinBetween failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe bool
@@ -40,6 +40,9 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -79,7 +82,7 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MaxBetween failed")
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe bool
@@ -103,6 +106,9 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -146,6 +152,7 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "MinBetween failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe bool
@@ -176,6 +183,9 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -188,7 +198,7 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.MinBetweenIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.MinBetweenIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
@@ -252,6 +262,7 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "MaxBetween failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe bool
@@ -282,6 +293,9 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		dataReuse = reuse.hdr()
 		if useIter {
 			iit = IteratorFromDense(reuse)
+		} else {
+			// the elements are written in the order of a
+			matchDataOrder(reuse, a.DataOrder())
 		}
 	}
 
@@ -294,7 +308,7 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 			storage.CopyIter(typ, dataReuse, dataB, iit, bit)
 			bit.Reset()
 			iit.Reset()
-			err = e.E.MaxBetweenIter(typ, dataA, dataReuse, ait, bit)
+			err = e.E.MaxBetweenIter(typ, dataA, dataReuse, ait, iit)
 			retVal = reuse
 		case safe && reuse != nil && leftTensor:
 			storage.CopyIter(typ, dataReuse, dataA, iit, ait)
