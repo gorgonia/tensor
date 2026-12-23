@@ -55,7 +55,8 @@ func prepDataVSF32(a Tensor, b interface{}, reuse Tensor) (dataA *storage.Header
 		dataReuse = reuse.hdr()
 	}
 
-	if a.RequiresIterator() || (reuse != nil && reuse.RequiresIterator()) {
+	if a.RequiresIterator() ||
+		(reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder()))) {
 		ait = a.Iterator()
 		if reuse != nil {
 			iit = reuse.Iterator()
@@ -162,6 +163,7 @@ func (e Float32Engine) FMAScalar(a Tensor, x interface{}, y Tensor) (retVal Tens
 	if useIter {
 		err = execution.MulIterIncrVSF32(dataTensor.Float32s(), scalar, dataReuse.Float32s(), ait, iit)
 		retVal = reuse
+		return
 	}
 
 	execution.MulIncrVSF32(dataTensor.Float32s(), scalar, dataReuse.Float32s())
@@ -175,7 +177,7 @@ func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if a.RequiresIterator() || b.RequiresIterator() || !a.DataOrder().HasSameOrder(b.DataOrder()) {
 		return e.StdEng.Add(a, b, opts...)
 	}
-	b = preserveOperand(a, b, false, opts...)
+	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -185,7 +187,7 @@ func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = e.checkThree(a, b, reuse); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-	if reuse != nil && reuse.RequiresIterator() {
+	if reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder())) {
 		return e.StdEng.Add(a, b, opts...)
 	}
 

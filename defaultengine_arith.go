@@ -13,7 +13,7 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Add failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -78,7 +78,7 @@ func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Sub failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -143,7 +143,7 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mul failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -208,7 +208,7 @@ func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Div failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -273,7 +273,7 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Pow failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -338,7 +338,7 @@ func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mod failed")
 	}
-	b = preserveOperand(a, b, true, opts...)
+	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -407,6 +407,7 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Add failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -510,6 +511,7 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Sub failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -613,6 +615,7 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mul failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -716,6 +719,7 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Div failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -819,6 +823,7 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Pow failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
@@ -922,6 +927,7 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mod failed")
 	}
+	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
