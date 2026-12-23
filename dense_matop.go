@@ -139,8 +139,7 @@ func (t *Dense) SetAt(v interface{}, coords ...int) error {
 	if err != nil {
 		return errors.Wrap(err, "SetAt()")
 	}
-	t.Set(at, v)
-	return nil
+	return errors.Wrap(t.setValue(at, v), "SetAt()")
 }
 
 // SetMaskAtDataIndex set the value of the mask at a given index

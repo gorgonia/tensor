@@ -194,11 +194,24 @@ func (t *CS) Slice(...Slice) (View, error) {
 	return nil, errors.Errorf("Slice for sparse tensors not implemented yet")
 }
 
+// At returns the value at the given coordinate. Negative coordinates count from the end, so -1 is the last element of
+// an axis.
 func (t *CS) At(coord ...int) (interface{}, error) {
 	if len(coord) != t.Dims() {
 		return nil, errors.Errorf("Expected coordinates to be of %d-dimensions. Got %v instead", t.Dims(), coord)
 	}
-	if i, ok := t.at(coord...); ok {
+	var positive [2]int
+	for axis, c := range coord {
+		size := t.s[axis]
+		if c < -size || c >= size {
+			return nil, errors.Errorf(indexOOBAxis, c, axis, size)
+		}
+		if c < 0 {
+			c += size
+		}
+		positive[axis] = c
+	}
+	if i, ok := t.at(positive[:]...); ok {
 		return t.Get(i), nil
 	}
 	if t.z == nil {
@@ -219,21 +232,17 @@ func (t *CS) Reshape(...int) error { return errors.New("compressed sparse matrix
 
 // T transposes the matrix. Concretely, it just changes a bit - the state goes from CSC to CSR, and vice versa.
 func (t *CS) T(axes ...int) error {
-	dims := t.Dims()
-	if len(axes) != dims && len(axes) != 0 {
+	switch {
+	case len(axes) == 0, len(axes) == 2 && axes[0] == 1 && axes[1] == 0:
+	case len(axes) == 2 && axes[0] == 0 && axes[1] == 1:
+		return nil // the axes stay where they are
+	default:
 		return errors.Errorf("Cannot transpose along axes %v", axes)
 	}
-	if len(axes) == 0 || axes == nil {
-
-		axes = make([]int, dims)
-		for i := 0; i < dims; i++ {
-			axes[i] = dims - 1 - i
-		}
-	}
-	UnsafePermute(axes, []int(t.s))
+	t.s[0], t.s[1] = t.s[1], t.s[0]
 	t.o = t.o.toggleColMajor()
 	t.o = MakeDataOrder(t.o, Transposed)
-	return errors.Errorf(methodNYI, "T", t)
+	return nil
 }
 
 // UT untransposes the CS
