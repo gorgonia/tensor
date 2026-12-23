@@ -129,6 +129,8 @@ func Materialize(t Tensor) Tensor {
 	}
 }
 
+// Diag returns a vector with the diagonal of a matrix, or a square matrix with the elements of a vector in its diagonal and
+// zeros everywhere else.
 func Diag(t Tensor) (retVal Tensor, err error) {
 	if d, ok := t.Engine().(Diager); ok {
 		return d.Diag(t)

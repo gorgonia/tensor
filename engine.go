@@ -89,7 +89,7 @@ type Repeater interface {
 	RepeatReuse(t Tensor, reuse Tensor, axis int, repeeats ...int) (Tensor, error)
 }
 
-// Diager is any engine that can return a tensor that only contains the diagonal values of the input
+// Diager is any engine that can return a vector with the diagonal of a matrix, or a matrix with a vector in its diagonal
 type Diager interface {
 	Diag(a Tensor) (Tensor, error)
 }

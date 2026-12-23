@@ -358,61 +358,51 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	return retVal, nil
 }
 
-// Diag ...
+// Diag returns a vector with the diagonal of a matrix, or a square matrix with the elements of a vector in its diagonal and
+// zeros everywhere else. This is what PyTorch and NumPy do.
 func (e StdEng) Diag(t Tensor) (retVal Tensor, err error) {
 	a, ok := t.(DenseTensor)
 	if !ok {
-		return nil, errors.Errorf("StdEng only works with DenseTensor for Diagonal()")
+		return nil, errors.Errorf("StdEng only works with DenseTensor for Diag()")
 	}
-
-	if a.Dims() != 2 {
-		err = errors.Errorf(dimMismatch, 2, a.Dims())
-		return
+	if !a.IsNativelyAccessible() {
+		return nil, errors.Errorf(inaccessibleData, a)
 	}
 
 	if err = typeclassCheck(a.Dtype(), numberTypes); err != nil {
-		return nil, errors.Wrap(err, "Diagonal")
+		return nil, errors.Wrap(err, "Diag")
 	}
 
-	rstride := a.Strides()[0]
-	cstride := a.Strides()[1]
-
-	r := a.Shape()[0]
-	c := a.Shape()[1]
-
-	m := MinInt(r, c)
-	stride := rstride + cstride
-
-	b := a.Clone().(DenseTensor)
-	b.Zero()
-
-	switch a.rtype().Size() {
+	// the elements that are copied, and the distances between them
+	var n, stride, resultStride int
+	var retShape Shape
+	switch a.Dims() {
 	case 1:
-		bdata := b.hdr().Uint8s()
-		adata := a.hdr().Uint8s()
-		for i := 0; i < m; i++ {
-			bdata[i] = adata[i*stride]
-		}
+		n = a.Shape()[0]
+		stride, resultStride = a.Strides()[0], n+1
+		retShape = Shape{n, n}
 	case 2:
-		bdata := b.hdr().Uint16s()
-		adata := a.hdr().Uint16s()
-		for i := 0; i < m; i++ {
-			bdata[i] = adata[i*stride]
-		}
-	case 4:
-		bdata := b.hdr().Uint32s()
-		adata := a.hdr().Uint32s()
-		for i := 0; i < m; i++ {
-			bdata[i] = adata[i*stride]
-		}
-	case 8:
-		bdata := b.hdr().Uint64s()
-		adata := a.hdr().Uint64s()
-		for i := 0; i < m; i++ {
-			bdata[i] = adata[i*stride]
-		}
+		n = MinInt(a.Shape()[0], a.Shape()[1])
+		stride, resultStride = a.Strides()[0]+a.Strides()[1], 1
+		retShape = Shape{n}
 	default:
-		return nil, errors.Errorf(typeNYI, "Arbitrary sized diag", t)
+		return nil, errors.Errorf("Diag needs a vector or a matrix. Got a tensor with %d dimensions", a.Dims())
 	}
-	return b, nil
+
+	result := New(Of(a.Dtype()), WithShape(retShape...), WithEngine(a.Engine()))
+	size := int(a.Dtype().Size())
+	dst, src := result.hdr().Raw, a.hdr().Raw
+	for i := 0; i < n; i++ {
+		to, from := i*resultStride*size, i*stride*size
+		copy(dst[to:to+size], src[from:from+size])
+	}
+
+	if ma, ok := t.(MaskedTensor); ok && ma.IsMasked() {
+		mask := make([]bool, result.len())
+		for i := 0; i < n; i++ {
+			mask[i*resultStride] = ma.Mask()[i*stride]
+		}
+		result.SetMask(mask)
+	}
+	return result, nil
 }
