@@ -52,7 +52,7 @@ func (e StdEng) transposeMask(a DenseTensor) {
 	orig := a.(*Dense).Mask()
 	tmp := make([]bool, len(orig))
 
-	permuteBools(tmp, orig, a.Info())
+	permuteBools(tmp, orig, transposeOrder(a.Info()))
 	copy(orig, tmp)
 }
 
@@ -62,7 +62,7 @@ func (e StdEng) denseTranspose1(a DenseTensor, expStrides []int) {
 	u8s := tmpArr.Uint8s()
 
 	orig := a.hdr().Uint8s()
-	permuteUint8s(u8s, orig, a.Info())
+	permuteUint8s(u8s, orig, transposeOrder(a.Info()))
 	copy(orig, u8s)
 }
 
@@ -72,7 +72,7 @@ func (e StdEng) denseTranspose2(a DenseTensor, expStrides []int) {
 	u16s := tmpArr.Uint16s()
 
 	orig := a.hdr().Uint16s()
-	permuteUint16s(u16s, orig, a.Info())
+	permuteUint16s(u16s, orig, transposeOrder(a.Info()))
 	copy(orig, u16s)
 }
 
@@ -82,7 +82,7 @@ func (e StdEng) denseTranspose4(a DenseTensor, expStrides []int) {
 	u32s := tmpArr.Uint32s()
 
 	orig := a.hdr().Uint32s()
-	permuteUint32s(u32s, orig, a.Info())
+	permuteUint32s(u32s, orig, transposeOrder(a.Info()))
 	copy(orig, u32s)
 }
 
@@ -92,7 +92,7 @@ func (e StdEng) denseTranspose8(a DenseTensor, expStrides []int) {
 	u64s := tmpArr.Uint64s()
 
 	orig := a.hdr().Uint64s()
-	permuteUint64s(u64s, orig, a.Info())
+	permuteUint64s(u64s, orig, transposeOrder(a.Info()))
 	copy(orig, u64s)
 }
 
@@ -102,7 +102,7 @@ func (e StdEng) denseTransposeComplex128(a DenseTensor, expStrides []int) {
 	c128s := tmpArr.Complex128s()
 
 	orig := a.hdr().Complex128s()
-	permuteComplex128s(c128s, orig, a.Info())
+	permuteComplex128s(c128s, orig, transposeOrder(a.Info()))
 	copy(orig, c128s)
 }
 
@@ -112,7 +112,7 @@ func (e StdEng) denseTransposeString(a DenseTensor, expStrides []int) {
 	strs := tmpArr.Strings()
 
 	orig := a.hdr().Strings()
-	permuteStrings(strs, orig, a.Info())
+	permuteStrings(strs, orig, transposeOrder(a.Info()))
 	copy(orig, strs)
 }
 
@@ -125,7 +125,7 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 	arbs := tmpArr.byteSlice()
 
 	orig := a.hdr().Raw
-	it := newFlatIterator(a.Info())
+	it := newFlatIterator(transposeOrder(a.Info()))
 	var j int
 	for i, err := it.Next(); err == nil; i, err = it.Next() {
 		srcStart := i * typeSize

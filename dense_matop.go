@@ -319,7 +319,23 @@ func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) 
 
 // returns the new index given the old index
 func (t *Dense) transposeIndex(i int, transposePat, strides []int) int {
-	oldCoord, err := Itol(i, t.oshape(), t.ostrides())
+	oldShape, oldStrides := t.oshape(), t.ostrides()
+	if t.old.o.IsColMajor() {
+		// Itol needs the largest strides first, so the axes are visited in reverse
+		var index int
+		for d := len(oldStrides) - 1; d >= 0; d-- {
+			var coord int
+			coord, i = divmod(i, oldStrides[d])
+			for j, axis := range transposePat {
+				if axis == d {
+					index += coord * strides[j]
+				}
+			}
+		}
+		return index
+	}
+
+	oldCoord, err := Itol(i, oldShape, oldStrides)
 	if err != nil {
 		err = errors.Wrapf(err, "transposeIndex ItoL failure. i %d original shape %v. original strides %v", i, t.oshape(), t.ostrides())
 		panic(err)

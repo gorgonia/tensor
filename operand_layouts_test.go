@@ -243,7 +243,7 @@ func TestOperandLayouts(t *testing.T) {
 							run(kind+"_reorderOfB", incr, keep(func(a, b *Dense) *Dense { return sharedReorder(b) }))
 						}
 					}
-					if op.kind == "arith" || op.kind == "unary" || op.kind == "same" {
+					if op.kind != "cmp" { // the results of comparisons are bool, so they cannot be written to a
 						run("unsafe", false, keep(func(a, b *Dense) *Dense { return nil }), UseUnsafe())
 						if op.vv && lb.name == "rowMajor" {
 							run("unsafe_bIsTransposeOfA", false, func(a, b *Dense) (*Dense, *Dense) { return sharedTranspose(a), nil }, UseUnsafe())
