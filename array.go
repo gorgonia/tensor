@@ -405,21 +405,38 @@ func freeScalar(bs []byte) {
 
 // scalarToHeader creates a Header from a scalar value
 func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
-	var raw []byte
+	hdr = borrowHeader()
 	switch at := a.(type) {
 	case Memory:
-		raw = storage.FromMemory(at.Uintptr(), at.MemSize())
+		hdr.Raw = storage.FromMemory(at.Uintptr(), at.MemSize())
+		if T, ok := a.(Tensor); ok {
+			if raw := copyScalarTensor(T, hdr.Raw); raw != nil {
+				hdr.Raw = raw
+				newAlloc = true
+			}
+		}
 	default:
-		raw = allocScalar(a)
+		hdr.Raw = allocScalar(a)
 		newAlloc = true
-	}
-	hdr = borrowHeader()
-	hdr.Raw = raw
-	if newAlloc {
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 
 	return hdr, newAlloc
+}
+
+// copyScalarTensor returns a copy of the value of a scalar tensor. It is needed because operations between two operands
+// with one element write to the first one, and because the tensor for the result can be in the same memory as the scalar.
+//
+// It returns nil if the value cannot be copied. raw is the memory of the tensor. The shape may not be a scalar any more,
+// because a tensor that is passed to WithReuse is reshaped.
+func copyScalarTensor(t Tensor, raw []byte) []byte {
+	size := int(t.Dtype().Size())
+	if t.Shape().TotalSize() != 1 || !t.IsNativelyAccessible() || len(raw) < size || typeclassCheck(t.Dtype(), numberTypes) != nil {
+		return nil
+	}
+	retVal := scalarPool(uintptr(size)).Get().([]byte)
+	copy(retVal, raw[:size])
+	return retVal
 }
 
 func copyScalarToPrealloc(a interface{}, bs []byte) {
