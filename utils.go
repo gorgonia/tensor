@@ -280,6 +280,9 @@ func reuseCheckShape(reuse DenseTensor, s Shape) (err error) {
 
 	if axes := reuse.transposeAxes(); axes != nil {
 		ReturnInts(axes)
+		if d, ok := reuse.(*Dense); ok {
+			d.transposeWith = nil // otherwise they would be returned again the next time
+		}
 	}
 
 	if viewOf := reuse.parentTensor(); viewOf != nil {

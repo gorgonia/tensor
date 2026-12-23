@@ -4,9 +4,19 @@ import "text/template"
 
 // level 2 aggregation (tensor.StdEng) templates
 
-const cmpPrepRaw = `var safe, same bool
-	if reuse, safe, _, _, same, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(),  {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}},false, opts...); err != nil{
+const cmpPrepRaw = `var safe, incr, same bool
+	if reuse, safe, _, incr, same, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(),  {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}},false, opts...); err != nil{
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if same, err = cmpResultType(reuse, {{.VecVar}}.Dtype(), incr, same); err != nil {
+		return nil, errors.Wrap(err, "{{.Name}} failed")
+	}
+	if incr {
+		retVal, err = e.{{if .VV}}{{if or (eq .Name "Eq") (eq .Name "Ne")}}El{{end}}{{.Name}}(a, b{{else}}{{.Name}}Scalar(t, s, leftTensor{{end}}, AsSameType())
+		return e.addToIncr(reuse, retVal, err)
+	}
+	if reuse != nil {
+		safe = true // the result is written to the reuse tensor
 	}
 	if !safe {
 		same = true
@@ -19,9 +29,13 @@ const arithPrepRaw = `var safe, toReuse, incr bool
 	}
 `
 
-const minmaxPrepRaw = `var safe bool
-	if reuse, safe, _, _, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}}, true, opts...); err != nil{
+const minmaxPrepRaw = `var safe, incr bool
+	if reuse, safe, _, incr, _, err = handleFuncOpts({{.VecVar}}.Shape(), {{.VecVar}}.Dtype(), {{if .VV}}resultDataOrder(a, b){{else}}{{.VecVar}}.DataOrder(){{end}}, true, opts...); err != nil{
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if incr {
+		retVal, err = e.{{if .VV}}{{.Name}}(a, b{{else}}{{.Name}}Scalar(t, s, leftTensor{{end}})
+		return e.addToIncr(reuse, retVal, err)
 	}
 `
 
