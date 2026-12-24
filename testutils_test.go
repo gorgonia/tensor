@@ -409,8 +409,9 @@ func (t *Dense) Generate(r *rand.Rand, size int) reflect.Value {
 	// generate flags
 	flag := MemoryFlag(r.Intn(4))
 
-	// generate order
-	order := DataOrder(r.Intn(4))
+	// generate order. The elements have no gaps between them, so the tensor is always contiguous. Tensors that are marked
+	// as non-contiguous keep their strides when they are reused, and the tests compare the memory of the results.
+	order := DataOrder(r.Intn(4)) &^ NonContiguous
 
 	var v *Dense
 	if scalar {

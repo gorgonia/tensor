@@ -217,7 +217,8 @@ func CheckSlice(s Slice, size int) error {
 		return errors.Errorf("Slice has 0 steps. Start is %d and end is %d", start, end)
 	}
 
-	if start >= size {
+	// a slice without elements can also start after the last one
+	if start > size || (start == size && end > start) {
 		return errors.Errorf("Start %d is greater than size %d", start, size)
 	}
 
@@ -225,10 +226,10 @@ func CheckSlice(s Slice, size int) error {
 }
 
 // sliceLen returns the length of an axis after slicing it. It is rounded up, to include the last element that the step
-// reaches. An empty slice has a length of 1.
+// reaches. An empty slice has a length of 0.
 func sliceLen(start, end, step int) int {
 	if end <= start {
-		return 1
+		return 0
 	}
 	return (end-start-1)/step + 1
 }

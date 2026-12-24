@@ -16,6 +16,9 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	if maskFn := maskResult(reuse, incr, a); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 
 	typ := a.Dtype().Type
 	var ait, rit Iterator

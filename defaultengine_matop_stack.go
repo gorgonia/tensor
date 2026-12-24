@@ -57,6 +57,9 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 	// and will work for all Tensors, regardless of whether it's a view
 	// But the simpleStack is faster, and is an optimization
 
+	if newShape.TotalSize() == 0 {
+		return retVal, nil // there is nothing to copy
+	}
 	if allNoMat {
 		retVal = e.denseSimpleStack(t, retVal, axis, others)
 	} else {

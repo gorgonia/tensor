@@ -346,6 +346,7 @@ func TestDense_Add_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Add(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Adder)
 		we = we || !ok
@@ -357,6 +358,10 @@ func TestDense_Add_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Add(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Add", a, b, we, err); retEarly {
@@ -430,6 +435,7 @@ func TestDense_Sub_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Sub(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Suber)
 		we = we || !ok
@@ -441,6 +447,10 @@ func TestDense_Sub_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Sub(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Sub", a, b, we, err); retEarly {
@@ -515,6 +525,7 @@ func TestDense_Mul_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Mul(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Muler)
 		we = we || !ok
@@ -526,6 +537,10 @@ func TestDense_Mul_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Mul(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Mul", a, b, we, err); retEarly {
@@ -600,6 +615,7 @@ func TestDense_Div_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Div(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Diver)
 		we = we || !ok
@@ -611,6 +627,10 @@ func TestDense_Div_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Div(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Div", a, b, we, err); retEarly {
@@ -1514,6 +1534,7 @@ func TestDense_AddScalar_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Add(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Adder)
 		we = we || !ok
@@ -1525,6 +1546,10 @@ func TestDense_AddScalar_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Add(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Add", a, b, we, err); retEarly {
@@ -1632,6 +1657,7 @@ func TestDense_SubScalar_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Sub(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, unsignedTypes)
 		_, ok := a.Engine().(Suber)
 		we = we || !ok
@@ -1643,6 +1669,10 @@ func TestDense_SubScalar_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Sub(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Sub", a, b, we, err); retEarly {
@@ -1750,6 +1780,7 @@ func TestDense_MulScalar_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Mul(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Muler)
 		we = we || !ok
@@ -1761,6 +1792,10 @@ func TestDense_MulScalar_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Mul(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Mul", a, b, we, err); retEarly {
@@ -1837,6 +1872,7 @@ func TestDense_DivScalar_reuse(t *testing.T) {
 		}
 
 		correct, err := a.Div(b)
+		correctErr := err
 		we, willFailEq := willerr(a, numberTypes, nil)
 		_, ok := a.Engine().(Diver)
 		we = we || !ok
@@ -1848,6 +1884,10 @@ func TestDense_DivScalar_reuse(t *testing.T) {
 		} else {
 			ret, err = a.Div(b, WithReuse(b))
 			reuse = b
+		}
+
+		if correctErr != nil && !we { // such as a division of integers by zero
+			return err != nil
 		}
 
 		if err, retEarly := qcErrCheck(t, "Div", a, b, we, err); retEarly {
