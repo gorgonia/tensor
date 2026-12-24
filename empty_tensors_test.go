@@ -91,6 +91,7 @@ func TestEmptyTensors(t *testing.T) {
 				}
 			}
 			assert.Equal(t, "[]", fmt.Sprint(a), "%v %v", layout, shape)
+			assert.Equal(t, layout == "masked", a.IsMasked(), "%v %v", layout, shape)
 
 			for _, reverse := range []bool{false, true} {
 				it := a.Iterator()

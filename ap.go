@@ -271,12 +271,9 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		}
 	}
 
-	isEmpty := false
-	for _, dim := range newShape {
-		if dim == 0 {
-			isEmpty = true
-			ndStart, ndEnd = 0, 0
-		}
+	isEmpty := newShape.TotalSize() == 0
+	if isEmpty {
+		ndStart, ndEnd = 0, 0
 	}
 
 	if ndEnd-ndStart == 1 {
