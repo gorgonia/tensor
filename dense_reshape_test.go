@@ -141,13 +141,184 @@ func TestDense_Reshape_transposeError(t *testing.T) {
 	assert.Error(t, T.Reshape(6))
 }
 
-// The elements of a view are in the memory of another tensor, so they cannot be moved.
+// Reshaping a slice gives the same elements as reshaping a tensor that is not a slice. The elements stay in the memory of
+// the original tensor if that is possible.
 func TestDense_Reshape_view(t *testing.T) {
-	orig := New(WithShape(3, 4), WithBacking(Range(Float64, 0, 12)))
+	coordAt := func(shape Shape, i int) []int {
+		coord, err := Itol(i, shape, shape.CalcStrides())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return coord
+	}
+	transpose := func(T *Dense) {
+		if err := T.T(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		slices []Slice // of a tensor with shape (4, 6, 5)
+		shape  Shape
+		to     []int
+		shares bool
+	}{
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{4, 2, 5}, true},
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{4, 10}, true},
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{2, 2, 1, 5, 2}, true},
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{2, 2, 10, 1}, true},
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{40}, false},
+		{[]Slice{nil, S(1, 3)}, Shape{4, 2, 5}, []int{5, 8}, false},
+		{[]Slice{nil, nil, S(1, 3)}, Shape{4, 6, 2}, []int{24, 2}, true},
+		{[]Slice{nil, nil, S(1, 3)}, Shape{4, 6, 2}, []int{2, 4, 3, 2}, true},
+		{[]Slice{nil, nil, S(1, 3)}, Shape{4, 6, 2}, []int{4, 12}, false},
+		{[]Slice{nil, nil, S(2)}, Shape{4, 6}, []int{24}, true},
+		{[]Slice{nil, nil, S(2)}, Shape{4, 6}, []int{1, 3, 1, 8}, true},
+		{[]Slice{nil, nil, S(0, 5, 2)}, Shape{4, 6, 3}, []int{24, 3}, true},
+		{[]Slice{nil, nil, S(0, 5, 2)}, Shape{4, 6, 3}, []int{72}, false},
+		{[]Slice{S(1, 3), S(1, 3), S(1, 3)}, Shape{2, 2, 2}, []int{2, 1, 2, 2}, true},
+		{[]Slice{S(1, 3), S(1, 3), S(1, 3)}, Shape{2, 2, 2}, []int{8}, false},
+		{[]Slice{S(1), S(1, 3), S(1, 3)}, Shape{2, 2}, []int{4, 1}, false},
+		{[]Slice{S(1), nil, S(2)}, Shape{6}, []int{6, 1}, true},
+		{[]Slice{S(1), nil, S(2)}, Shape{6}, []int{2, 3}, true},
+	} {
+		for _, colMajor := range []bool{false, true} {
+			for _, transposed := range []string{"no", "before", "after"} {
+				for _, masked := range []bool{false, true} {
+					id := fmt.Sprintf("%v of (4, 6, 5) to %v, col major=%v, transposed=%v, masked=%v", tc.slices, tc.to, colMajor, transposed, masked)
+					origShape, slices := Shape{4, 6, 5}, append([]Slice{}, tc.slices...)
+					if transposed == "before" { // the slice is the same, but the original tensor is transposed
+						origShape = Shape{5, 6, 4}
+						for len(slices) < 3 {
+							slices = append(slices, nil)
+						}
+					}
+					opts := []ConsOpt{WithShape(origShape...), Of(Float64)}
+					if colMajor {
+						opts = append(opts, AsFortran(nil))
+					}
+					orig := New(opts...)
+					for i := range orig.Float64s() {
+						orig.Float64s()[i] = float64(i)
+					}
+					if masked {
+						orig.mask = make([]bool, orig.len())
+						for i := range orig.mask {
+							orig.mask[i] = i%3 == 0
+						}
+					}
+					if transposed == "before" {
+						transpose(orig)
+					}
+					sliced, err := orig.Slice(slices...)
+					if err != nil {
+						t.Fatalf("%v: %v", id, err)
+					}
+					view := sliced.(*Dense)
+					if !view.Shape().Eq(tc.shape) {
+						t.Fatalf("%v: unexpected shape %v", id, view.Shape())
+					}
+
+					// the same elements, but not in a slice
+					packedOpts := []ConsOpt{WithShape(tc.shape...), Of(Float64)}
+					if view.DataOrder().IsColMajor() {
+						packedOpts = append(packedOpts, AsFortran(nil))
+					}
+					want := New(packedOpts...)
+					if masked {
+						want.mask = make([]bool, want.len())
+					}
+					for i := 0; i < tc.shape.TotalSize(); i++ {
+						coord := coordAt(tc.shape, i)
+						x, err := view.At(coord...)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if err = want.SetAt(x, coord...); err != nil {
+							t.Fatal(err)
+						}
+						if masked {
+							isMasked, err := view.MaskAt(coord...)
+							if err != nil {
+								t.Fatal(err)
+							}
+							if err = want.SetMaskAt(isMasked, coord...); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					if transposed == "after" {
+						transpose(view)
+						transpose(want)
+					}
+
+					if err = want.Reshape(tc.to...); err != nil {
+						t.Fatalf("%v: %v", id, err)
+					}
+					if err = view.Reshape(tc.to...); err != nil {
+						t.Errorf("%v: %v", id, err)
+						continue
+					}
+					to := Shape(tc.to)
+					if !view.Shape().Eq(to) {
+						t.Errorf("%v: got shape %v", id, view.Shape())
+						continue
+					}
+					for i := 0; i < to.TotalSize(); i++ {
+						coord := coordAt(to, i)
+						x, err := view.At(coord...)
+						wantX, _ := want.At(coord...)
+						isMasked, _ := view.MaskAt(coord...)
+						wantMasked, _ := want.MaskAt(coord...)
+						if err != nil || x != wantX || isMasked != wantMasked {
+							t.Errorf("%v: want %v (masked=%v) at %v, got %v (masked=%v), %v", id, wantX, wantMasked, coord, x, isMasked, err)
+							break
+						}
+					}
+
+					// writing to the slice only changes the original tensor if they share their memory
+					before := append([]float64(nil), orig.Float64s()...)
+					if err = view.Memset(-1.0); err != nil {
+						t.Fatalf("%v: %v", id, err)
+					}
+					changed := 0
+					for i, x := range orig.Float64s() {
+						if x != before[i] {
+							changed++
+						}
+					}
+					if changed != 0 && changed != to.TotalSize() {
+						t.Errorf("%v: %d elements of the original tensor changed, want 0 or %d", id, changed, to.TotalSize())
+					}
+					if transposed == "no" && !colMajor && (changed != 0) != tc.shares {
+						t.Errorf("%v: shares memory=%v, want %v", id, changed != 0, tc.shares)
+					}
+				}
+			}
+		}
+	}
+
+	view, err := New(WithShape(3, 4), Of(Float64)).Slice(nil, makeRS(1, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Error(t, view.Reshape(5))
+	assert.True(t, view.Shape().Eq(Shape{3, 2}))
+}
+
+// The result has to be written to the tensor that a reuse slice belongs to, so the slice cannot be reshaped.
+func TestReuse_reshapedView(t *testing.T) {
+	orig := New(WithShape(3, 4), Of(Float64))
 	view, err := orig.Slice(nil, makeRS(1, 3))
 	if err != nil {
 		t.Fatal(err)
 	}
-	assert.Error(t, view.Reshape(6))
-	assert.True(t, view.Shape().Eq(Shape{3, 2}))
+	for _, size := range []int{6, view.(*Dense).len()} {
+		a := New(WithShape(size), WithBacking(Range(Float64, 1, size+1)))
+		for _, opt := range []FuncOpt{WithReuse(view), WithIncr(view)} {
+			_, err = Add(a, 1.0, opt)
+			assert.Error(t, err)
+			assert.True(t, view.Shape().Eq(Shape{3, 2}))
+			assert.Equal(t, make([]float64, 12), orig.Data())
+		}
+	}
 }
