@@ -34,6 +34,8 @@ var (
 	ufTensor = []byte("Tensor-")
 
 	hInvalid = []byte("--")
+
+	inaccessible = []byte("Inaccessible data")
 )
 
 type fmtState struct {
@@ -59,7 +61,7 @@ type fmtState struct {
 func newFmtState(f fmt.State, c rune) *fmtState {
 	retVal := &fmtState{
 		State: f,
-		buf:   bytes.NewBuffer(make([]byte, 10)),
+		buf:   new(bytes.Buffer),
 		c:     c,
 
 		meta:     f.Flag('+'),
@@ -135,7 +137,7 @@ func (f *fmtState) populate(t *Dense) {
 
 	switch {
 	case f.flat && f.ext:
-		f.pc = t.len()
+		f.pc = t.Shape().TotalSize()
 	case f.flat && f.comp:
 		f.pc = 5
 		f.hElision = hElisionCompact
@@ -212,24 +214,24 @@ func (f *fmtState) acceptableRune(d *Dense) {
 func (f *fmtState) calcWidth(d *Dense) {
 	format := f.cleanFmt()
 	f.w = 0
-	masked := false
-	if d.IsMasked() {
-		if d.MaskedAny().(bool) {
-			masked = true
-		}
-	}
-	for i := 0; i < d.len(); i++ {
-		w, _ := fmt.Fprintf(f.buf, format, d.Get(i))
-		if masked {
-			if d.mask[i] {
-				w, _ = fmt.Fprintf(f.buf, "%s", hInvalid)
-			}
-		}
-		if w > f.w {
+	it := newFlatIterator(&d.AP)
+	for i, err := it.Next(); err == nil; i, err = it.Next() {
+		if w := f.bufferValue(d, i, format); w > f.w {
 			f.w = w
 		}
 		f.buf.Reset()
 	}
+}
+
+// bufferValue writes the element at an index of the data to the buffer, and returns its width.
+func (f *fmtState) bufferValue(d *Dense, i int, format string) int {
+	var w int
+	if d.IsMasked() && d.mask[i] {
+		w, _ = fmt.Fprintf(f.buf, "%s", hInvalid)
+	} else {
+		w, _ = fmt.Fprintf(f.buf, format, d.Get(i))
+	}
+	return w
 }
 
 func (f *fmtState) makePad() {
@@ -263,14 +265,18 @@ func (t *Dense) Format(s fmt.State, c rune) {
 
 	f := newFmtState(s, c)
 	if t.IsScalar() {
-		o := f.originalFmt()
-		fmt.Fprintf(f, o, t.Get(0))
+		switch {
+		case !t.IsNativelyAccessible():
+			f.Write(inaccessible)
+		case t.IsMasked() && t.mask[0]:
+			f.Write(hInvalid)
+		default:
+			fmt.Fprintf(f, f.originalFmt(), t.Get(0))
+		}
 		return
 	}
 
 	f.acceptableRune(t)
-	f.calcWidth(t)
-	f.makePad()
 	f.populate(t)
 
 	if f.meta {
@@ -291,7 +297,7 @@ func (t *Dense) Format(s fmt.State, c rune) {
 	}
 
 	if !t.IsNativelyAccessible() {
-		fmt.Fprintf(f, "Inaccesible data")
+		f.Write(inaccessible)
 		return
 	}
 
@@ -300,92 +306,44 @@ func (t *Dense) Format(s fmt.State, c rune) {
 		return
 	}
 
+	f.calcWidth(t)
+	f.makePad()
 	format := f.cleanFmt()
 
+	// the elements are in row major order for all layouts
+	it := newFlatIterator(&t.AP)
+
 	if f.flat {
+		size := t.Shape().TotalSize()
 		f.Write(vecStart)
-		switch {
-		case f.ext:
-			for i := 0; i < t.len(); i++ {
-				if !t.IsMasked() {
-					fmt.Fprintf(f, format, t.Get(i))
-				} else {
-					if t.mask[i] {
-						fmt.Fprintf(f, "%s", hInvalid)
-					} else {
-						fmt.Fprintf(f, format, t.Get(i))
-					}
-				}
-				if i < t.len()-1 {
-					f.Write(f.pad[:1])
-				}
-			}
-		case t.viewOf != 0:
-			it := IteratorFromDense(t)
-			var c, i int
-			var err error
-			for i, err = it.Next(); err == nil; i, err = it.Next() {
-				if !t.IsMasked() {
-					fmt.Fprintf(f, format, t.Get(i))
-				} else {
-					if t.mask[i] {
-						fmt.Fprintf(f, "%s", hInvalid)
-					} else {
-						fmt.Fprintf(f, format, t.Get(i))
-					}
-				}
-				f.Write(f.pad[:1])
-
-				c++
-				if c >= f.pc {
-					f.writeHElision()
-					break
-				}
-			}
+		for i := 0; i < f.pc && i < size; i++ {
+			next, err := it.Next()
 			if err != nil {
-				if _, noop := err.(NoOpError); !noop {
-					fmt.Fprintf(f, "ERROR ITERATING: %v", err)
-
-				}
+				break
 			}
-		default:
-			for i := 0; i < f.pc; i++ {
-				if !t.IsMasked() {
-					fmt.Fprintf(f, format, t.Get(i))
-				} else {
-					if t.mask[i] {
-						fmt.Fprintf(f, "%s", hInvalid)
-					} else {
-						fmt.Fprintf(f, format, t.Get(i))
-					}
-				}
+			f.bufferValue(t, next, format)
+			f.Write(f.buf.Bytes())
+			f.buf.Reset()
+			if !f.ext || i < size-1 {
 				f.Write(f.pad[:1])
 			}
-			if f.pc < t.len() {
-				f.writeHElision()
-			}
+		}
+		if f.pc < size {
+			f.writeHElision()
 		}
 		f.Write(vecEnd)
 		return
 	}
 
 	// standard stuff
-	it := NewIterator(&t.AP)
-	coord := it.Coord()
-
 	firstRow := true
 	firstVal := true
-	var lastRow, lastCol int
-	var expected int
+	i := -1
 	for next, err := it.Next(); err == nil; next, err = it.Next() {
-		if next < expected {
-			continue
-		}
-
-		var col, row int
-		row = lastRow
-		col = lastCol
-		if f.rows > f.pr && row > f.pr/2 && row < f.rows-f.pr/2 {
+		i++
+		col := i % f.cols
+		row := i / f.cols % f.rows
+		if f.rows > f.pr && row >= f.pr/2 && row < f.rows-f.pr/2 {
 			continue
 		}
 
@@ -407,11 +365,7 @@ func (t *Dense) Format(s fmt.State, c rune) {
 				}
 
 			} else {
-				var matLastRow bool
-				if !t.IsVector() {
-					matLastRow = coord[len(coord)-2] == f.rows-1
-				}
-				if matLastRow {
+				if row == f.rows-1 {
 					f.Write(matLastStart)
 				} else {
 					f.Write(rowStart)
@@ -422,17 +376,7 @@ func (t *Dense) Format(s fmt.State, c rune) {
 
 		// actual printing of the value
 		if f.cols <= f.pc || (col < f.pc/2 || (col >= f.cols-f.pc/2)) {
-			var w int
-
-			if t.IsMasked() {
-				if t.mask[next] {
-					w, _ = fmt.Fprintf(f.buf, "%s", hInvalid)
-				} else {
-					w, _ = fmt.Fprintf(f.buf, format, t.Get(next))
-				}
-			} else {
-				w, _ = fmt.Fprintf(f.buf, format, t.Get(next))
-			}
+			w := f.bufferValue(t, next, format)
 			f.Write(f.pad[:f.w-w]) // prepad
 			f.Write(f.buf.Bytes()) // write
 
@@ -486,29 +430,8 @@ func (t *Dense) Format(s fmt.State, c rune) {
 
 			// figure out elision
 			if f.rows > f.pr && row+1 == f.pr/2 {
-				expectedCoord := BorrowInts(len(coord))
-				copy(expectedCoord, coord)
-				expectedCoord[len(expectedCoord)-2] = f.rows - (f.pr / 2)
-				expected, _ = Ltoi(t.Shape(), t.Strides(), expectedCoord...)
-				ReturnInts(expectedCoord)
-
 				f.writeVElision()
 			}
-		}
-
-		// cleanup
-		switch {
-		case t.IsRowVec():
-			lastRow = coord[len(coord)-2]
-			lastCol = coord[len(coord)-1]
-		case t.IsColVec():
-			lastRow = coord[len(coord)-1]
-			lastCol = coord[len(coord)-2]
-		case t.IsVector():
-			lastCol = coord[len(coord)-1]
-		default:
-			lastRow = coord[len(coord)-2]
-			lastCol = coord[len(coord)-1]
 		}
 	}
 }
