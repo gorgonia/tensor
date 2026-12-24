@@ -93,9 +93,6 @@ func checkProducts(t testing.TB, data []byte) {
 		return // matrices with a single row or column are vectors for Dot
 	}
 	A, B := c.place(t, a), c.place(t, b)
-	if op == "TensorMul" && (A.DataOrder().IsColMajor() || B.DataOrder().IsColMajor()) && isKnown("TensorMul with different data orders") {
-		return
-	}
 	var opts []FuncOpt
 	var dest *placed
 	var want model

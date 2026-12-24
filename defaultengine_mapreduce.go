@@ -215,6 +215,18 @@ func replaceMasked(t *Dense, mask []bool, axis int, isSum bool) []bool {
 	return retVal
 }
 
+func equalInts(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i, x := range a {
+		if x != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func containsInt(a []int, x int) bool {
 	for _, v := range a {
 		if v == x {
@@ -262,7 +274,8 @@ func reductionOperand(a Tensor) (DenseTensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() {
+	// the loops use the strides of all axes, even of those with one element, which can have any stride
+	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() && equalInts(at.Strides(), at.Shape().CalcStrides()) {
 		return at, nil
 	}
 	retVal := New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))

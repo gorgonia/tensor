@@ -136,7 +136,10 @@ func (t *Dense) Reshape(dims ...int) error {
 			return err
 		}
 	}
-	if t.viewOf != 0 && t.o.IsNotContiguous() {
+	// The elements can be in another order than the shape says, even if there are no gaps between them. The copy of a slice of
+	// a transposed tensor is an example
+	inOrder := t.isInOrder()
+	if t.viewOf != 0 && (t.o.IsNotContiguous() || !inOrder) {
 		if strides, ok := reshapedStrides(t.Shape(), t.Strides(), dims, t.o.IsColMajor()); ok {
 			t.AP = MakeAP(Shape(dims).Clone(), strides, t.o, t.Δ)
 			return nil
@@ -146,6 +149,11 @@ func (t *Dense) Reshape(dims ...int) error {
 			return err
 		}
 		t.viewOf = 0
+	}
+	if !inOrder && t.viewOf == 0 {
+		if err := t.pack(); err != nil {
+			return err
+		}
 	}
 	if err := t.compact(); err != nil {
 		return err
@@ -774,7 +782,16 @@ func (t *Dense) RequiresIterator() bool {
 	if !t.o.IsContiguous() || !t.old.IsZero() || t.IsMasked() {
 		return true
 	}
-	return false
+	return !t.isInOrder()
+}
+
+// isInOrder returns true if the elements are in memory in the data order of the tensor, without gaps between them. The data
+// order is not enough to know: undoing the transpose of a copy of a transposed tensor restores strides that are permuted.
+func (t *Dense) isInOrder() bool {
+	if t.len() <= 1 || len(t.strides) != len(t.shape) {
+		return true
+	}
+	return isContiguous(t.shape, t.strides, t.o)
 }
 
 func (t *Dense) Iterator() Iterator { return IteratorFromDense(t) }

@@ -85,23 +85,7 @@ func init() {
 			r, err := Div(New(WithBacking([]float64{1, -1, 0})), New(WithBacking([]float64{0, 0, 0})))
 			return wantElements(r, err, Shape{3}, math.Inf(1), math.Inf(-1), math.NaN())
 		},
-		// The mask stays where it was.
-		"masks of transposed strings": func() error {
-			T := New(WithShape(2, 2), WithBacking([]string{"a", "b", "c", "d"}, []bool{false, true, false, false}))
-			r, err := Transpose(T, 1, 0)
-			if err != nil {
-				return err
-			}
-			return compare(r, model{String, Shape{2, 2}, []interface{}{"a", "c", "b", "d"}, []bool{false, false, true, false}}, 0)
-		},
-		// T undoes the transpose that did nothing, instead of transposing.
-		"T after a SafeT that does nothing": func() error {
-			T, err := matrixOf(2, 1).SafeT(0, 1)
-			if err != nil {
-				return err
-			}
-			return wantElements(T, T.T(1, 0), Shape{1, 2}, 1.0, 2.0)
-		},
+
 		// The new axis is missing.
 		"Stack of a single tensor": func() error {
 			r, err := Stack(0, New(WithBacking([]float64{1, 2})))
@@ -111,12 +95,7 @@ func init() {
 			r, err := Concat(0, New(WithShape(1, 0), Of(Float64)), New(WithShape(3, 0), Of(Float64)))
 			return wantElements(r, err, Shape{4, 0})
 		},
-		// The elements of the result are in the wrong places.
-		"TensorMul with different data orders": func() error {
-			b := New(WithShape(1, 2, 2), AsFortran([]float64{1, 2, 3, 4}))
-			r, err := New(WithShape(1, 1), WithBacking([]float64{1})).TensorMul(b, []int{1}, []int{0})
-			return wantElements(r, err, Shape{1, 2, 2}, 1.0, 2.0, 3.0, 4.0)
-		},
+
 		// The result is a scalar if the slice ends right after its only element, and a vector if it ends later.
 		"slices with a single element and a step": func() error {
 			T := matrixOf(1, 3)
@@ -161,20 +140,7 @@ func init() {
 			T := new(Dense)
 			return wantElements(T, T.GobDecode(buf), Shape{}, 3.5)
 		},
-		// The elements stay where they are, in the order from before the transpose.
-		"Reshape of transposed copies": func() error {
-			T, err := matrixOf(2, 3).SafeT()
-			if err != nil {
-				return err
-			}
-			if T, err = T.SafeT(); err != nil {
-				return err
-			}
-			if err := T.T(); err != nil {
-				return err
-			}
-			return wantElements(T, T.Reshape(6), Shape{6}, 1.0, 4.0, 2.0, 5.0, 3.0, 6.0)
-		},
+
 		// It never returns.
 		"SVD of infinities and NaN": nil,
 

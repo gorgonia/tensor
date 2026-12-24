@@ -90,3 +90,23 @@ func rowMajorOperand(t Tensor, dest DenseTensor) (DenseTensor, error) {
 	}
 	return rowMajorCopy(d)
 }
+
+// permutedCopy returns a copy of t with its axes in another order, and then with another shape. Its elements are in row major
+// order.
+func permutedCopy(t *Dense, axes []int, shape Shape) (*Dense, error) {
+	ap, _, err := t.AP.T(axes...)
+	if err = handleNoOp(err); err != nil {
+		return nil, err
+	}
+	permuted := t.ShallowClone()
+	permuted.AP = ap
+	permuted.old.zeroOnly()
+	retVal, err := rowMajorCopy(permuted)
+	if err != nil {
+		return nil, err
+	}
+	if err = retVal.Reshape(shape...); err != nil {
+		return nil, err
+	}
+	return assertDense(retVal)
+}

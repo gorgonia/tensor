@@ -73,10 +73,12 @@ func (t *Dense) UT() {
 // SafeT is exactly like T(), except it returns a new *Dense. The data is also copied over, unmoved.
 func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	var transform AP
+	var isNoOp bool
 	if transform, axes, err = t.AP.T(axes...); err != nil {
 		if err = handleNoOp(err); err != nil {
 			return
 		}
+		isNoOp = true
 	}
 
 	retVal = recycledDense(t.t, Shape{t.len()}, WithEngine(t.e))
@@ -85,6 +87,9 @@ func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	retVal.e = t.e
 	retVal.oe = t.oe
 	retVal.AP = transform
+	if isNoOp {
+		return // there is no transpose for the next T to undo
+	}
 	t.AP.CloneTo(&retVal.old)
 	retVal.transposeWith = axes
 

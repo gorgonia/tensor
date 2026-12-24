@@ -161,9 +161,6 @@ func checkViews(t testing.TB, data []byte) {
 	if len(m.vals) > 300 {
 		return
 	}
-	if dt == String && m.mask != nil && isKnown("masks of transposed strings") {
-		return
-	}
 	p := c.place(t, m)
 	T := p.Dense
 	steps := fmt.Sprintf("%v (%v)", m, p.layout)
@@ -185,8 +182,8 @@ func checkViews(t testing.TB, data []byte) {
 				}
 				start := c.intn(n)
 				s := &modelSlice{start, start + 1 + c.intn(n-start), 1 + c.intn(3)}
-				if s.end-s.start <= s.step && isKnown("slices with a single element and a step") {
-					s.end = s.start + 1
+				if isKnown("slices with a single element and a step") {
+					s.end -= (s.end - s.start - 1) % s.step // the end is right after the last element
 				}
 				modelSlices[d], slices[d] = s, makeRS(s.start, s.end, s.step)
 			}
@@ -203,9 +200,6 @@ func checkViews(t testing.TB, data []byte) {
 			m = m.transpose(axes)
 		case 2:
 			axes := c.perm(dims)
-			if m.shape.IsVector() && axes[0] == 0 && isKnown("T after a SafeT that does nothing") {
-				continue
-			}
 			step = fmt.Sprintf("SafeT%v", axes)
 			got, err, panicked = catchPanic(func() (Tensor, error) { return T.SafeT(axes...) })
 			if _, ok := err.(NoOpError); ok {
@@ -224,8 +218,7 @@ func checkViews(t testing.TB, data []byte) {
 		case 6:
 			// column-major tensors are reshaped in the order of their memory
 			_, err, panicked = catchPanic(func() (Tensor, error) { return T, T.Transpose() })
-			isMoved := !isContiguous(T.Shape(), T.Strides(), T.DataOrder()) && isKnown("Reshape of transposed copies")
-			if panicked == nil && err == nil && !isMoved && !T.DataOrder().IsColMajor() {
+			if panicked == nil && err == nil && !T.DataOrder().IsColMajor() {
 				shape := c.shapeOf(len(m.vals))
 				if len(m.vals) == 0 {
 					shape = append(m.shape.Clone(), 1)

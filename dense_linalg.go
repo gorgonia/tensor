@@ -260,33 +260,16 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 	newShapeO[0] = n2
 	newShapeO[1] = n3
 
-	// we borrowClone because we don't want to touch the original Tensors
+	// both have to be in row major order, because reshaping keeps the order of the elements in memory
 	var doT, doOther *Dense
-	if doT, err = cloneWithoutGaps(t); err != nil {
-		return
-	}
-	if doOther, err = cloneWithoutGaps(other.(*Dense)); err != nil {
+	if doT, err = permutedCopy(t, newAxesA, newShapeT); err != nil {
 		return
 	}
 	defer ReturnTensor(doT)
+	if doOther, err = permutedCopy(other.(*Dense), newAxesB, newShapeO); err != nil {
+		return
+	}
 	defer ReturnTensor(doOther)
-
-	if err = doT.T(newAxesA...); err != nil {
-		return
-	}
-	doT.Transpose() // we have to materialize the transpose first or the underlying data won't be changed and the reshape that follows would be meaningless
-
-	if err = doT.Reshape(newShapeT...); err != nil {
-		return
-	}
-
-	if err = doOther.T(newAxesB...); err != nil {
-		return
-	}
-	doOther.Transpose()
-	if err = doOther.Reshape(newShapeO...); err != nil {
-		return
-	}
 
 	// the magic happens here. Dot is not used, because it treats matrices with one row or column as vectors
 	if retVal, err = doT.MatMul(doOther); err != nil {

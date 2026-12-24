@@ -306,6 +306,19 @@ func (c *choices) place(t testing.TB, m model) *placed {
 		}
 	}
 	p.layout = fmt.Sprintf("parent %v, column-major %v, slices %v, axes %v", parentShape, colMajor, slices, perm)
+	if isTransposed && !isSlice && c.oneIn(3) {
+		// The transpose of a copy is undone, which leaves the strides of the transposed parent. The copy is not a slice, so
+		// all of its elements belong to it.
+		restored, err := p.Dense.SafeT()
+		if err == nil {
+			err = restored.T()
+		}
+		if err != nil {
+			t.Fatalf("cannot transpose %v twice: %v", p.Shape(), err)
+		}
+		p.Dense, p.parent = restored, restored
+		p.layout += ", copied and transposed twice"
+	}
 	if !p.Shape().Eq(m.shape) {
 		t.Fatalf("expected a tensor of shape %v, got %v (%v)", m.shape, p.Shape(), p.layout)
 	}
