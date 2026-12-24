@@ -110,5 +110,32 @@ func TestConcurrentReads(t *testing.T) {
 				wg.Wait()
 			})
 		}
+
+		// different operations at the same time, which share the pools of tensors, shapes and memory
+		t.Run("everything of "+layout, func(t *testing.T) {
+			T := mk()
+			want := make(map[string]string)
+			for name, op := range ops {
+				got, err := op(mk())
+				want[name] = fmt.Sprint(got, err != nil)
+			}
+			var wg sync.WaitGroup
+			for i := 0; i < 8; i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					for j := 0; j < 5; j++ {
+						for name, op := range ops { // in another order each time
+							got, err := op(T)
+							if s := fmt.Sprint(got, err != nil); s != want[name] {
+								t.Errorf("%s: got %s (%v) instead of %s", name, s, err, want[name])
+								return
+							}
+						}
+					}
+				}()
+			}
+			wg.Wait()
+		})
 	}
 }
