@@ -72,8 +72,9 @@ func serial[T float32 | float64](m, n, k int, a, b operand[T], c []T, stride int
 	// the elements are copied to the order in which addBlock reads them
 	depth := min(k, maxDepth)
 	cols := (min(n, maxCols) + unit - 1) / unit * unit
-	buf := borrow[T](depth * (cols + unit))
-	defer buffers.Put(buf)
+	pool := poolOf[T]()
+	buf := borrow[T](pool, depth*(cols+unit))
+	defer pool.Put(buf)
 	rowsA, colsB := (*buf)[:depth*unit], (*buf)[depth*unit:]
 
 	for l := 0; l < k; l += maxDepth {
@@ -106,12 +107,19 @@ func serial[T float32 | float64](m, n, k int, a, b operand[T], c []T, stride int
 	}
 }
 
-// buffers holds slices of float32 and float64.
-var buffers sync.Pool
+var float32s, float64s sync.Pool // pointers to slices
+
+func poolOf[T float32 | float64]() *sync.Pool {
+	var x T
+	if _, ok := any(x).(float32); ok {
+		return &float32s
+	}
+	return &float64s
+}
 
 // borrow returns a slice with n elements, which can have any value.
-func borrow[T float32 | float64](n int) *[]T {
-	if buf, ok := buffers.Get().(*[]T); ok && cap(*buf) >= n {
+func borrow[T float32 | float64](pool *sync.Pool, n int) *[]T {
+	if buf, ok := pool.Get().(*[]T); ok && cap(*buf) >= n {
 		*buf = (*buf)[:n]
 		return buf
 	}

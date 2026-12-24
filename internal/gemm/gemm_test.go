@@ -144,6 +144,7 @@ func TestImplementation(t *testing.T) {
 
 // Products in different goroutines, and of different types, do not share a buffer at the same time.
 func TestMultiply_concurrent(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
 	var wg sync.WaitGroup
 	for w := 0; w < 8; w++ {
 		r := rand.New(rand.NewSource(int64(w)))
