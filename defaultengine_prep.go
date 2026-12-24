@@ -394,7 +394,11 @@ func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, e
 	if restore && mt.IsMasked() {
 		mask = append(mask, mt.Mask()...)
 	}
+	undo := maskResult(incr, true, result)
 	retVal, err := e.Add(incr, result, UseUnsafe())
+	if undo != nil {
+		undo(retVal, err)
+	}
 	if restore {
 		mt.SetMask(mask)
 	}

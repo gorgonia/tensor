@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"encoding/binary"
+	"reflect"
 
 	"github.com/pkg/errors"
 	"gorgonia.org/tensor/internal/storage"
@@ -49,4 +50,21 @@ func (t *Dense) setSerializedData(data []byte) error {
 	}
 	copy(t.byteSlice(), data)
 	return nil
+}
+
+// setSerializedMask sets the mask that was read with the data of t.
+func (t *Dense) setSerializedMask(mask []bool) error {
+	if len(mask) != t.len() {
+		return errors.Errorf("Expected a mask of %d elements. Got %d", t.len(), len(mask))
+	}
+	t.mask = append([]bool(nil), mask...)
+	return nil
+}
+
+// sliceOfScalar returns a slice with x as its only element.
+func sliceOfScalar(x interface{}) interface{} {
+	v := reflect.ValueOf(x)
+	retVal := reflect.MakeSlice(reflect.SliceOf(v.Type()), 1, 1)
+	retVal.Index(0).Set(v)
+	return retVal.Interface()
 }

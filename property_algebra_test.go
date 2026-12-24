@@ -222,9 +222,9 @@ func (m model) reduce(op string, along []int) model {
 		case op == "Sum":
 			sums[j] += v
 		case op == "Max":
-			sums[j] = math.Max(sums[j], v)
+			sums[j] = max(sums[j], v) // unlike math.Max, NaN is always the result if there is one
 		case op == "Min":
-			sums[j] = math.Min(sums[j], v)
+			sums[j] = min(sums[j], v)
 		}
 		isSet[j] = true
 	}

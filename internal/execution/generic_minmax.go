@@ -537,7 +537,7 @@ func VecMinF32(a, b []float32) {
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv < v {
+		if bv < v || bv != bv {
 			a[i] = bv
 		}
 	}
@@ -545,7 +545,7 @@ func VecMinF32(a, b []float32) {
 
 func MinSVF32(a float32, b []float32) {
 	for i := range b {
-		if a < b[i] {
+		if a < b[i] || a != a {
 			b[i] = a
 		}
 	}
@@ -553,7 +553,7 @@ func MinSVF32(a float32, b []float32) {
 
 func MinVSF32(a []float32, b float32) {
 	for i := range a {
-		if b < a[i] {
+		if b < a[i] || b != b {
 			a[i] = b
 		}
 	}
@@ -564,7 +564,7 @@ func VecMaxF32(a, b []float32) {
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv > v {
+		if bv > v || bv != bv {
 			a[i] = bv
 		}
 	}
@@ -572,7 +572,7 @@ func VecMaxF32(a, b []float32) {
 
 func MaxSVF32(a float32, b []float32) {
 	for i := range b {
-		if a > b[i] {
+		if a > b[i] || a != a {
 			b[i] = a
 		}
 	}
@@ -580,7 +580,7 @@ func MaxSVF32(a float32, b []float32) {
 
 func MaxVSF32(a []float32, b float32) {
 	for i := range a {
-		if b > a[i] {
+		if b > a[i] || b != b {
 			a[i] = b
 		}
 	}
@@ -590,7 +590,7 @@ func VecMinF64(a, b []float64) {
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv < v {
+		if bv < v || bv != bv {
 			a[i] = bv
 		}
 	}
@@ -598,7 +598,7 @@ func VecMinF64(a, b []float64) {
 
 func MinSVF64(a float64, b []float64) {
 	for i := range b {
-		if a < b[i] {
+		if a < b[i] || a != a {
 			b[i] = a
 		}
 	}
@@ -606,7 +606,7 @@ func MinSVF64(a float64, b []float64) {
 
 func MinVSF64(a []float64, b float64) {
 	for i := range a {
-		if b < a[i] {
+		if b < a[i] || b != b {
 			a[i] = b
 		}
 	}
@@ -617,7 +617,7 @@ func VecMaxF64(a, b []float64) {
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv > v {
+		if bv > v || bv != bv {
 			a[i] = bv
 		}
 	}
@@ -625,7 +625,7 @@ func VecMaxF64(a, b []float64) {
 
 func MaxSVF64(a float64, b []float64) {
 	for i := range b {
-		if a > b[i] {
+		if a > b[i] || a != a {
 			b[i] = a
 		}
 	}
@@ -633,7 +633,7 @@ func MaxSVF64(a float64, b []float64) {
 
 func MaxVSF64(a []float64, b float64) {
 	for i := range a {
-		if b > a[i] {
+		if b > a[i] || b != b {
 			a[i] = b
 		}
 	}
@@ -822,27 +822,27 @@ func MaxU64(a, b uint64) (c uint64) {
 	return b
 }
 func MinF32(a, b float32) (c float32) {
-	if a < b {
+	if a < b || a != a {
 		return a
 	}
 	return b
 }
 
 func MaxF32(a, b float32) (c float32) {
-	if a > b {
+	if a > b || a != a {
 		return a
 	}
 	return b
 }
 func MinF64(a, b float64) (c float64) {
-	if a < b {
+	if a < b || a != a {
 		return a
 	}
 	return b
 }
 
 func MaxF64(a, b float64) (c float64) {
-	if a > b {
+	if a > b || a != a {
 		return a
 	}
 	return b
@@ -1969,7 +1969,7 @@ func MinIterSVF32(a float32, b []float32, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a < b[i] {
+			if a < b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -1986,7 +1986,7 @@ func MinIterVSF32(a []float32, b float32, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b < a[i] {
+			if b < a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2007,7 +2007,7 @@ func VecMinIterF32(a, b []float32, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] < a[i] {
+			if b[j] < a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2024,7 +2024,7 @@ func MaxIterSVF32(a float32, b []float32, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a > b[i] {
+			if a > b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2041,7 +2041,7 @@ func MaxIterVSF32(a []float32, b float32, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b > a[i] {
+			if b > a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2062,7 +2062,7 @@ func VecMaxIterF32(a, b []float32, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] > a[i] {
+			if b[j] > a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2079,7 +2079,7 @@ func MinIterSVF64(a float64, b []float64, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a < b[i] {
+			if a < b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2096,7 +2096,7 @@ func MinIterVSF64(a []float64, b float64, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b < a[i] {
+			if b < a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2117,7 +2117,7 @@ func VecMinIterF64(a, b []float64, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] < a[i] {
+			if b[j] < a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2134,7 +2134,7 @@ func MaxIterSVF64(a float64, b []float64, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a > b[i] {
+			if a > b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2151,7 +2151,7 @@ func MaxIterVSF64(a []float64, b float64, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b > a[i] {
+			if b > a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2172,7 +2172,7 @@ func VecMaxIterF64(a, b []float64, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] > a[i] {
+			if b[j] > a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}

@@ -384,12 +384,13 @@ func generateGenericMixedCmp(f io.Writer, ak Kinds) {
 /* OTHER */
 
 // element wise Min/Max
+// If any of the numbers is NaN, the result is NaN too, like in PyTorch. NaN is the only number that is not equal to itself.
 const genericElMinMaxRaw = `func VecMin{{short . | title}}(a, b []{{asType .}}) {
 	a = a[:len(a)]
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv < v {
+		if bv < v{{if isFloat .}} || bv != bv{{end}} {
 			a[i] = bv
 		}
 	}
@@ -397,7 +398,7 @@ const genericElMinMaxRaw = `func VecMin{{short . | title}}(a, b []{{asType .}}) 
 
 func MinSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
 	for i := range b {
-		if a < b[i]{
+		if a < b[i]{{if isFloat .}} || a != a{{end}} {
 			b[i] = a
 		}
 	}
@@ -405,7 +406,7 @@ func MinSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
 
 func MinVS{{short . | title}}(a []{{asType .}}, b {{asType .}}){
 	for i := range a {
-		if b < a[i]{
+		if b < a[i]{{if isFloat .}} || b != b{{end}} {
 			a[i] = b
 		}
 	}
@@ -416,7 +417,7 @@ func VecMax{{short . | title}}(a, b []{{asType .}}) {
 	b = b[:len(a)]
 	for i, v := range a {
 		bv := b[i]
-		if bv > v {
+		if bv > v{{if isFloat .}} || bv != bv{{end}} {
 			a[i] = bv
 		}
 	}
@@ -426,7 +427,7 @@ func VecMax{{short . | title}}(a, b []{{asType .}}) {
 
 func MaxSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
 	for i := range b {
-		if a > b[i]{
+		if a > b[i]{{if isFloat .}} || a != a{{end}} {
 			b[i] = a
 		}
 	}
@@ -434,7 +435,7 @@ func MaxSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
 
 func MaxVS{{short . | title}}(a []{{asType .}}, b {{asType .}}){
 	for i := range a {
-		if b > a[i]{
+		if b > a[i]{{if isFloat .}} || b != b{{end}} {
 			a[i] = b
 		}
 	}
@@ -451,7 +452,7 @@ const genericIterMinMaxRaw = `func MinIterSV{{short . | title}}(a {{asType .}}, 
 			break
 		}
 		if validi {
-			if a < b[i] {
+			if a < b[i]{{if isFloat .}} || a != a{{end}} {
 				b[i] = a
 			}
 		}
@@ -468,7 +469,7 @@ func MinIterVS{{short . | title}}(a []{{asType .}}, b {{asType .}}, ait Iterator
 			break
 		}
 		if validi {
-			if b < a[i] {
+			if b < a[i]{{if isFloat .}} || b != b{{end}} {
 				a[i] = b
 			}
 		}
@@ -489,7 +490,7 @@ func VecMinIter{{short . | title}}(a , b []{{asType .}}, ait, bit Iterator) (err
 			break
 		}
 		if validi && validj {
-			if b[j] < a[i] {
+			if b[j] < a[i]{{if isFloat .}} || b[j] != b[j]{{end}} {
 				a[i] = b[j]
 			}
 		}
@@ -507,7 +508,7 @@ func MaxIterSV{{short . | title}}(a {{asType .}}, b []{{asType .}}, bit Iterator
 			break
 		}
 		if validi {
-			if a > b[i] {
+			if a > b[i]{{if isFloat .}} || a != a{{end}} {
 				b[i] = a
 			}
 		}
@@ -524,7 +525,7 @@ func MaxIterVS{{short . | title}}(a []{{asType .}}, b {{asType .}}, ait Iterator
 			break
 		}
 		if validi {
-			if b > a[i] {
+			if b > a[i]{{if isFloat .}} || b != b{{end}} {
 				a[i] = b
 			}
 		}
@@ -545,7 +546,7 @@ func VecMaxIter{{short . | title}}(a , b []{{asType .}}, ait, bit Iterator) (err
 			break
 		}
 		if validi && validj {
-			if b[j] > a[i] {
+			if b[j] > a[i]{{if isFloat .}} || b[j] != b[j]{{end}} {
 				a[i] = b[j]
 			}
 		}
@@ -556,14 +557,14 @@ func VecMaxIter{{short . | title}}(a , b []{{asType .}}, ait, bit Iterator) (err
 `
 
 // scalar Min/Max
-const genericScalarMinMaxRaw = `func Min{{short .}}(a, b {{asType .}}) (c {{asType .}}) {if a < b {
+const genericScalarMinMaxRaw = `func Min{{short .}}(a, b {{asType .}}) (c {{asType .}}) {if a < b{{if isFloat .}} || a != a{{end}} {
 	return a
 	}
 	return b
 }
 
 
-func Max{{short .}}(a, b {{asType .}}) (c {{asType .}}) {if a > b {
+func Max{{short .}}(a, b {{asType .}}) (c {{asType .}}) {if a > b{{if isFloat .}} || a != a{{end}} {
 	return a
 	}
 	return b

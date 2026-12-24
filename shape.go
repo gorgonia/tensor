@@ -255,7 +255,8 @@ func (s Shape) S(slices ...Slice) (retVal Shape, err error) {
 		}
 	}
 
-	if retVal.IsScalar() {
+	// like AP.S, slices with one element are scalars
+	if retVal.TotalSize() == 1 {
 		ReturnInts(retVal)
 		return ScalarShape(), nil
 	}

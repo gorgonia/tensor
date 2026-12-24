@@ -99,6 +99,9 @@ func (t *Dense) gobDecode(p []byte) (err error) {
 	if err = decoder.Decode(&data); err != nil {
 		return
 	}
+	if shape.IsScalar() {
+		data = sliceOfScalar(data) // the Data() of a scalar is not a slice
+	}
 
 	t.fromSlice(data)
 	t.addMask(mask)
@@ -728,7 +731,7 @@ func (t *Dense) readCSV(r io.Reader, opts ...FuncOpt) (err error) {
 
 // FBEncode encodes to a byte slice using flatbuffers.
 //
-// Only natively accessible data can be encoded. The mask is not encoded.
+// Only natively accessible data can be encoded.
 func (t *Dense) FBEncode() ([]byte, error) {
 	t, err := t.withoutGaps()
 	if err != nil {
@@ -785,14 +788,27 @@ func (t *Dense) FBEncode() ([]byte, error) {
 	}
 	databyte := builder.EndVector(len(data))
 
-	fb.DenseStart(builder)
-	fb.DenseAddShape(builder, shape)
-	fb.DenseAddStrides(builder, strides)
-	fb.DenseAddO(builder, o)
-	fb.DenseAddT(builder, triangle)
-	fb.DenseAddType(builder, dt)
-	fb.DenseAddData(builder, databyte)
-	serialized := fb.DenseEnd(builder)
+	var mask flatbuffers.UOffsetT
+	if t.IsMasked() {
+		fb.MaskedDenseStartMaskVector(builder, len(t.mask))
+		for i := len(t.mask) - 1; i >= 0; i-- {
+			builder.PrependBool(t.mask[i])
+		}
+		mask = builder.EndVector(len(t.mask))
+	}
+
+	// without a mask, this is the same as a Dense table
+	fb.MaskedDenseStart(builder)
+	fb.MaskedDenseAddShape(builder, shape)
+	fb.MaskedDenseAddStrides(builder, strides)
+	fb.MaskedDenseAddO(builder, o)
+	fb.MaskedDenseAddT(builder, triangle)
+	fb.MaskedDenseAddType(builder, dt)
+	fb.MaskedDenseAddData(builder, databyte)
+	if t.IsMasked() {
+		fb.MaskedDenseAddMask(builder, mask)
+	}
+	serialized := fb.MaskedDenseEnd(builder)
 	builder.Finish(serialized)
 
 	return builder.FinishedBytes(), nil
@@ -804,7 +820,7 @@ func (t *Dense) FBDecode(buf []byte) error {
 }
 
 func (t *Dense) fbDecode(buf []byte) error {
-	serialized := fb.GetRootAsDense(buf, 0)
+	serialized := fb.GetRootAsMaskedDense(buf, 0) // it can also read a Dense table, which has the same fields except for the mask
 
 	o := serialized.O()
 	switch o {
@@ -856,20 +872,29 @@ func (t *Dense) fbDecode(buf []byte) error {
 	if err := t.setSerializedData(serialized.DataBytes()); err != nil {
 		return err
 	}
+	if n := serialized.MaskLength(); n > 0 {
+		mask := make([]bool, n)
+		for i := range mask {
+			mask[i] = serialized.Mask(i) != 0
+		}
+		if err := t.setSerializedMask(mask); err != nil {
+			return err
+		}
+	}
 	t.fix()
 	return t.sanity()
 }
 
 /* PB SERIALIZATION */
 
-// PBEncode encodes the Dense into a protobuf byte slice. The mask is not encoded.
+// PBEncode encodes the Dense into a protobuf byte slice.
 func (t *Dense) PBEncode() ([]byte, error) {
 	t, err := t.withoutGaps()
 	if err != nil {
 		return nil, err
 	}
 
-	var toSerialize pb.Dense
+	var toSerialize pb.MaskedDense // without a mask, this is encoded in the same way as a pb.Dense
 	toSerialize.Shape = make([]int32, len(t.shape))
 	for i, v := range t.shape {
 		toSerialize.Shape[i] = int32(v)
@@ -897,6 +922,9 @@ func (t *Dense) PBEncode() ([]byte, error) {
 	}
 	toSerialize.Data = make([]byte, len(data))
 	copy(toSerialize.Data, data)
+	if t.IsMasked() {
+		toSerialize.Mask = t.mask
+	}
 	return toSerialize.Marshal()
 }
 
@@ -906,7 +934,7 @@ func (t *Dense) PBDecode(buf []byte) error {
 }
 
 func (t *Dense) pbDecode(buf []byte) error {
-	var toSerialize pb.Dense
+	var toSerialize pb.MaskedDense // it can also read a pb.Dense, which has the same fields except for the mask
 	if err := toSerialize.Unmarshal(buf); err != nil {
 		return err
 	}
@@ -945,6 +973,11 @@ func (t *Dense) pbDecode(buf []byte) error {
 	// allocated data. Now time to actually copy over the data
 	if err := t.setSerializedData(toSerialize.Data); err != nil {
 		return err
+	}
+	if len(toSerialize.Mask) > 0 {
+		if err := t.setSerializedMask(toSerialize.Mask); err != nil {
+			return err
+		}
 	}
 	return t.sanity()
 }

@@ -75,14 +75,14 @@ func TestSaveLoad_layouts(t *testing.T) {
 			}
 			return b.ReadCSV(&buf, As(a.Dtype()))
 		}},
-		{"flatbuffers", "ignored", func(a, b *Dense) error {
+		{"flatbuffers", "kept", func(a, b *Dense) error {
 			buf, err := a.FBEncode()
 			if err != nil {
 				return err
 			}
 			return b.FBDecode(buf)
 		}},
-		{"protobuf", "ignored", func(a, b *Dense) error {
+		{"protobuf", "kept", func(a, b *Dense) error {
 			buf, err := a.PBEncode()
 			if err != nil {
 				return err

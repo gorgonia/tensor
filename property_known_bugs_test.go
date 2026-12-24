@@ -1,8 +1,6 @@
 package tensor
 
 import (
-	"errors"
-	"fmt"
 	"math"
 	"testing"
 )
@@ -43,80 +41,7 @@ func wantElements(got Tensor, err error, shape Shape, vals ...interface{}) error
 }
 
 func init() {
-	knownBugs = map[string]func() error{
-		// The elements are operated on, although they are masked.
-		"masked tensors with a single element": func() error {
-			sum := New(WithBacking([]float64{1}))
-			_, err := Neg(New(WithBacking([]float64{5}, []bool{true})), WithIncr(sum))
-			return wantElements(sum, err, Shape{1}, 1.0)
-		},
-		// The result is the other operand, but only if the NaN is the second one.
-		"NaN in MinBetween and MaxBetween": func() error {
-			for _, f := range []func(a, b interface{}, opts ...FuncOpt) (Tensor, error){MinBetween, MaxBetween} {
-				r, err := f(New(WithBacking([]float64{1, math.NaN()})), New(WithBacking([]float64{math.NaN(), 1})))
-				if err := wantElements(r, err, Shape{2}, math.NaN(), math.NaN()); err != nil {
-					return err
-				}
-			}
-			return nil
-		},
-		"NaN in Max and Min": func() error {
-			for _, vals := range [][]float64{{1, math.NaN(), 2}, {math.NaN(), 1, 2}} {
-				T := New(WithBacking(vals))
-				for _, f := range []func(...int) (*Dense, error){T.Max, T.Min} {
-					r, err := f()
-					if err := wantElements(r, err, Shape{}, math.NaN()); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		},
-		// The result is a scalar if the slice ends right after its only element, and a vector if it ends later.
-		"slices with a single element and a step": func() error {
-			T := matrixOf(1, 3)
-			a, err := T.Slice(nil, makeRS(1, 2))
-			if err != nil {
-				return err
-			}
-			b, err := T.Slice(nil, makeRS(1, 3, 2))
-			if err != nil {
-				return err
-			}
-			if !a.Shape().Eq(b.Shape()) || a.Shape().Dims() != b.Shape().Dims() {
-				return fmt.Errorf("the shapes are %v and %v", a.Shape(), b.Shape())
-			}
-			return nil
-		},
-		// The masks are lost.
-		"masks in FlatBuffers and protobuf": func() error {
-			T := New(WithBacking([]float64{1, 2}, []bool{false, true}))
-			fb, err := T.FBEncode()
-			if err != nil {
-				return err
-			}
-			pb, err := T.PBEncode()
-			if err != nil {
-				return err
-			}
-			a, b := new(Dense), new(Dense)
-			if err := errors.Join(a.FBDecode(fb), b.PBDecode(pb)); err != nil {
-				return err
-			}
-			if !a.IsMasked() || !b.IsMasked() {
-				return errors.New("the masks are lost")
-			}
-			return nil
-		},
-		"scalars in gob": func() error {
-			buf, err := New(FromScalar(3.5)).GobEncode()
-			if err != nil {
-				return err
-			}
-			T := new(Dense)
-			return wantElements(T, T.GobDecode(buf), Shape{}, 3.5)
-		},
-	}
+	knownBugs = map[string]func() error{}
 
 	switch vectorTag {
 	case "":

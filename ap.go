@@ -276,8 +276,9 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		ndStart, ndEnd = 0, 0
 	}
 
-	if ndEnd-ndStart == 1 {
-		// scalars are a special case
+	if newShape.TotalSize() == 1 {
+		// slices with one element are scalars. With a step, the slice can end after the element
+		ndEnd = ndStart + 1
 		newAP = AP{}
 		newAP.SetShape() // make it a Scalar
 		newAP.lock()
