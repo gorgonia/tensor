@@ -72,11 +72,8 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		t.Info().CloneTo(&newAP)
 	}
 
-	it := IteratorFromDense(t)
-	iteratorLoadAP(it, &newAP)
-
-	lastSize := it.Shape()[len(it.Shape())-1]
-	newShape := it.Shape().Clone()
+	newShape := newAP.Shape().Clone()
+	lastSize := newShape[len(newShape)-1]
 	newShape = newShape[:len(newShape)-1]
 
 	// cleanup
@@ -87,6 +84,8 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 
 	if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
 		mask := mt.Mask()
+		it := IteratorFromDense(t)
+		iteratorLoadAP(it, &newAP)
 		if indices, err = e.E.ArgmaxIterMasked(typ, dataA, mask, it, lastSize); err != nil {
 			return
 		}
@@ -166,11 +165,8 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		newAP = t.Info().Clone()
 	}
 
-	it := IteratorFromDense(t)
-	iteratorLoadAP(it, &newAP)
-
-	lastSize := it.Shape()[len(it.Shape())-1]
-	newShape := it.Shape().Clone()
+	newShape := newAP.Shape().Clone()
+	lastSize := newShape[len(newShape)-1]
 	newShape = newShape[:len(newShape)-1]
 
 	// cleanup
@@ -181,6 +177,8 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 
 	if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
 		mask := mt.Mask()
+		it := IteratorFromDense(t)
+		iteratorLoadAP(it, &newAP)
 		if indices, err = e.E.ArgminIterMasked(typ, dataA, mask, it, lastSize); err != nil {
 			return
 		}

@@ -9,7 +9,7 @@ import (
 
 // layoutsOf returns tensors with the same shape and values, in different layouts. They are large enough for operations to
 // copy them to contiguous memory.
-func layoutsOf(t *testing.T, rows, cols int, value func(i, j int) float64) map[string]*Dense {
+func layoutsOf(t *testing.T, e Engine, rows, cols int, value func(i, j int) float64) map[string]*Dense {
 	fill := func(d *Dense) *Dense {
 		for i := 0; i < rows; i++ {
 			for j := 0; j < cols; j++ {
@@ -31,16 +31,16 @@ func layoutsOf(t *testing.T, rows, cols int, value func(i, j int) float64) map[s
 		}
 		return view.(*Dense)
 	}
-	transposed := New(Of(Float64), WithShape(cols, rows))
+	transposed := New(Of(Float64), WithShape(cols, rows), WithEngine(e))
 	if err := transposed.T(); err != nil {
 		t.Fatal(err)
 	}
 	return map[string]*Dense{
-		"row major":      fill(New(Of(Float64), WithShape(rows, cols))),
-		"col major":      fill(New(Of(Float64), WithShape(rows, cols), AsFortran(nil))),
+		"row major":      fill(New(Of(Float64), WithShape(rows, cols), WithEngine(e))),
+		"col major":      fill(New(Of(Float64), WithShape(rows, cols), AsFortran(nil), WithEngine(e))),
 		"transposed":     fill(transposed),
-		"view":           fill(slice(New(Of(Float64), WithShape(rows+2, cols+3)))),
-		"col major view": fill(slice(New(Of(Float64), WithShape(rows+2, cols+3), AsFortran(nil)))),
+		"view":           fill(slice(New(Of(Float64), WithShape(rows+2, cols+3), WithEngine(e)))),
+		"col major view": fill(slice(New(Of(Float64), WithShape(rows+2, cols+3), AsFortran(nil), WithEngine(e)))),
 	}
 }
 
@@ -56,6 +56,13 @@ func TestPackedOperands(t *testing.T) {
 		do   func(a, b *Dense, opts ...FuncOpt) (Tensor, error)
 		want func(a, b float64) float64
 	}{
+		"Add": {func(a, b *Dense, opts ...FuncOpt) (Tensor, error) { return Add(a, b, opts...) }, func(a, b float64) float64 { return a + b }},
+		"Gt": {func(a, b *Dense, opts ...FuncOpt) (Tensor, error) { return Gt(a, b, append(opts, AsSameType())...) }, func(a, b float64) float64 {
+			if a > b {
+				return 1
+			}
+			return 0
+		}},
 		"Sub": {func(a, b *Dense, opts ...FuncOpt) (Tensor, error) { return Sub(a, b, opts...) }, func(a, b float64) float64 { return a - b }},
 		"Neg": {func(a, _ *Dense, opts ...FuncOpt) (Tensor, error) { return Neg(a, opts...) }, func(a, _ float64) float64 { return -a }},
 		"MaxBetween": {func(a, b *Dense, opts ...FuncOpt) (Tensor, error) { return MaxBetween(a, b, opts...) }, func(a, b float64) float64 {
@@ -82,50 +89,68 @@ func TestPackedOperands(t *testing.T) {
 	}
 
 	for opName, op := range ops {
-		for aName := range layoutsOf(t, rows, cols, valueA) {
-			for bName := range layoutsOf(t, rows, cols, valueB) {
-				for _, dest := range []string{"new", "unsafe", "reuse row major", "reuse col major", "reuse view", "reuse b", "incr row major", "incr view"} {
-					t.Run(fmt.Sprintf("%s/%s/%s/%s", opName, aName, bName, dest), func(t *testing.T) {
-						a, b := layoutsOf(t, rows, cols, valueA)[aName], layoutsOf(t, rows, cols, valueB)[bName]
-						dests := layoutsOf(t, rows, cols, func(i, j int) float64 { return 1000 })
-						want := func(i, j int) float64 { return op.want(valueA(i, j), valueB(i, j)) }
+		for engineName, e := range map[string]Engine{"StdEng": StdEng{}, "Float64Engine": Float64Engine{}} {
+			for aName := range layoutsOf(t, e, rows, cols, valueA) {
+				for bName := range layoutsOf(t, e, rows, cols, valueB) {
+					for _, dest := range []string{"new", "unsafe", "reuse row major", "reuse col major", "reuse view", "reuse b", "incr row major", "incr view"} {
+						t.Run(fmt.Sprintf("%s/%s/%s/%s/%s", opName, engineName, aName, bName, dest), func(t *testing.T) {
+							a, b := layoutsOf(t, e, rows, cols, valueA)[aName], layoutsOf(t, e, rows, cols, valueB)[bName]
+							dests := layoutsOf(t, e, rows, cols, func(i, j int) float64 { return 1000 })
+							want := func(i, j int) float64 { return op.want(valueA(i, j), valueB(i, j)) }
 
-						var opts []FuncOpt
-						var into *Dense
-						switch dest {
-						case "unsafe":
-							into, opts = a, []FuncOpt{UseUnsafe()}
-						case "reuse b":
-							into, opts = b, []FuncOpt{WithReuse(b)}
-						case "reuse row major", "reuse col major", "reuse view":
-							into = dests[dest[len("reuse "):]]
-							opts = []FuncOpt{WithReuse(into)}
-						case "incr row major", "incr view":
-							if opName == "MaxBetween" {
-								t.Skip("it is tested with the other comparisons")
+							var opts []FuncOpt
+							var into *Dense
+							switch dest {
+							case "unsafe":
+								into, opts = a, []FuncOpt{UseUnsafe()}
+							case "reuse b":
+								into, opts = b, []FuncOpt{WithReuse(b)}
+							case "reuse row major", "reuse col major", "reuse view":
+								into = dests[dest[len("reuse "):]]
+								opts = []FuncOpt{WithReuse(into)}
+							case "incr row major", "incr view":
+								if opName == "MaxBetween" {
+									t.Skip("it is tested with the other comparisons")
+								}
+								into = dests[dest[len("incr "):]]
+								opts = []FuncOpt{WithIncr(into)}
+								result := want
+								want = func(i, j int) float64 { return 1000 + result(i, j) }
 							}
-							into = dests[dest[len("incr "):]]
-							opts = []FuncOpt{WithIncr(into)}
-							result := want
-							want = func(i, j int) float64 { return 1000 + result(i, j) }
-						}
 
-						got, err := op.do(a, b, opts...)
-						if err != nil {
-							t.Fatal(err)
-						}
-						check(t, got, want)
-						if into != nil && got != Tensor(into) {
-							t.Error("the result is not the tensor that it has to be written to")
-						}
-						if into != a {
-							check(t, a, valueA)
-						}
-						if into != b {
-							check(t, b, valueB)
-						}
-					})
+							got, err := op.do(a, b, opts...)
+							if err != nil {
+								t.Fatal(err)
+							}
+							check(t, got, want)
+							if into != nil && got != Tensor(into) {
+								t.Error("the result is not the tensor that it has to be written to")
+							}
+							if into != a {
+								check(t, a, valueA)
+							}
+							if into != b {
+								check(t, b, valueB)
+							}
+						})
+					}
 				}
+			}
+		}
+	}
+}
+
+// Both ways of doing an operation have the same result, so only this notices if the operands are not copied anymore.
+func TestPackOperands_size(t *testing.T) {
+	for cols, packed := range map[int]bool{minPacked/2 - 1: false, minPacked / 2: true} {
+		for name, x := range layoutsOf(t, StdEng{}, 2, cols, func(i, j int) float64 { return float64(i*cols + j) }) {
+			a, b := Tensor(New(Of(Float64), WithShape(2, cols))), Tensor(x)
+			packOperands(nil, false, &a, &b)
+			if want := packed && name != "row major"; (b != Tensor(x)) != want {
+				t.Errorf("%s with %d elements: copied: %v, want %v", name, 2*cols, !want, want)
+			}
+			if packed && (b.RequiresIterator() || !b.DataOrder().HasSameOrder(a.DataOrder())) {
+				t.Errorf("%s with %d elements still needs an iterator", name, 2*cols)
 			}
 		}
 	}
@@ -134,7 +159,7 @@ func TestPackedOperands(t *testing.T) {
 func TestArgmax_layouts(t *testing.T) {
 	const rows, cols = 13, 17
 	value := func(i, j int) float64 { return float64((i*31 + j*17) % 101) }
-	for name, x := range layoutsOf(t, rows, cols, value) {
+	for name, x := range layoutsOf(t, StdEng{}, rows, cols, value) {
 		for axis, size := range []int{cols, rows} {
 			largest, smallest := make([]int, size), make([]int, size)
 			for k := range largest {
