@@ -11,6 +11,7 @@ import (
 	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // The elements are written and read in chunks, and these tensors need more than one.
@@ -192,4 +193,28 @@ func TestSum_runTypes(t *testing.T) {
 		}
 		assert.Equal(t, want.Data(), got.Data(), "%v", dt)
 	}
+}
+
+// The runs of a middle axis are long enough to be reduced together, except where elements are masked.
+func TestReduce_maskedRuns(t *testing.T) {
+	const layers, rows, cols = 3, 4, 20
+	x := New(WithShape(layers, rows, cols), WithBacking(Range(Float64, 1, layers*rows*cols+1)))
+	x.ResetMask(false)
+	masked := func(i, j, k int) bool { return (i+2*j+3*k)%5 == 0 }
+	want := make([]float64, layers*cols)
+	for i := 0; i < layers; i++ {
+		for j := 0; j < rows; j++ {
+			for k := 0; k < cols; k++ {
+				if masked(i, j, k) {
+					require.NoError(t, x.SetMaskAt(true, i, j, k))
+					continue
+				}
+				want[i*cols+k] += float64((i*rows+j)*cols + k + 1)
+			}
+		}
+	}
+	got, err := x.Sum(1)
+	require.NoError(t, err)
+	assert.Equal(t, Shape{layers, cols}, got.Shape())
+	assert.Equal(t, want, got.Data())
 }
