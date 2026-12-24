@@ -8,43 +8,6 @@ import (
 	"gorgonia.org/vecf64"
 )
 
-func handleFuncOptsF64(expShape Shape, o DataOrder, opts ...FuncOpt) (reuse DenseTensor, safe, toReuse, incr bool, err error) {
-	fo := ParseFuncOpts(opts...)
-
-	reuseT, incr := fo.IncrReuse()
-	safe = fo.Safe()
-	toReuse = reuseT != nil
-
-	if toReuse {
-		var ok bool
-		if reuse, ok = reuseT.(DenseTensor); !ok {
-			returnOpOpt(fo)
-			err = errors.Errorf("Cannot reuse a different type of Tensor in a *Dense-Scalar operation. Reuse is of %T", reuseT)
-			return
-		}
-		if hasGaps(reuse) {
-			returnOpOpt(fo)
-			err = checkReuseWithGaps(reuse, expShape)
-			return
-		}
-
-		if reuse.len() != expShape.TotalSize() && !expShape.IsScalar() {
-			returnOpOpt(fo)
-			err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)
-			err = errors.Wrapf(err, "Cannot use reuse: shape mismatch")
-			return
-		}
-
-		if !incr && reuse != nil {
-			matchDataOrder(reuse, o)
-			// err = reuse.reshape(expShape...)
-		}
-
-	}
-	returnOpOpt(fo)
-	return
-}
-
 func (e Float64Engine) checkThree(a, b Tensor, reuse Tensor) error {
 	if !a.IsNativelyAccessible() {
 		return errors.Errorf(inaccessibleData, a)
@@ -60,7 +23,10 @@ func (e Float64Engine) checkThree(a, b Tensor, reuse Tensor) error {
 	if a.Dtype() != Float64 {
 		return errors.Errorf("Expected a to be of Float64. Got %v instead", a.Dtype())
 	}
-	if a.Dtype() != b.Dtype() || (reuse != nil && b.Dtype() != reuse.Dtype()) {
+	if a.Dtype() != b.Dtype() {
+		return errors.Errorf(typeMismatch, a.Dtype(), b.Dtype())
+	}
+	if reuse != nil && b.Dtype() != reuse.Dtype() {
 		return errors.Errorf("Expected a, b and reuse to have the same Dtype. Got %v, %v and %v instead", a.Dtype(), b.Dtype(), reuse.Dtype())
 	}
 	return nil
@@ -136,11 +102,14 @@ func (e Float64Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if a.RequiresIterator() || b.RequiresIterator() || !a.DataOrder().HasSameOrder(b.DataOrder()) {
 		return e.StdEng.Add(a, b, opts...)
 	}
+	if err = binaryCheck(a, b, floatTypes); err != nil {
+		return nil, errors.Wrap(err, "Add failed")
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, err = handleFuncOptsF64(a.Shape(), a.DataOrder(), opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if err = e.checkThree(a, b, reuse); err != nil {
