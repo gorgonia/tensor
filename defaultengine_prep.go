@@ -36,6 +36,12 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 			return
 		}
 
+		if hasGaps(reuse) {
+			returnOpOpt(fo)
+			err = checkReuseWithGaps(reuse, expShape)
+			return
+		}
+
 		if reuse.len() != expShape.TotalSize() && !expShape.IsScalar() {
 			returnOpOpt(fo)
 			err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)
@@ -43,6 +49,13 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 			return
 		}
 		if !reuse.Shape().Eq(expShape) {
+			// Reshape can copy the elements of a slice, and then the result would not be written to the original tensor
+			if reuse.DataOrder().IsNotContiguous() && reuse.parentTensor() != nil {
+				returnOpOpt(fo)
+				err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)
+				err = errors.Wrap(err, "Cannot use reuse: slices cannot be reshaped")
+				return
+			}
 			cloned := expShape.Clone()
 			if err = reuse.Reshape(cloned...); err != nil {
 				return
@@ -59,6 +72,18 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 	}
 	returnOpOpt(fo)
 	return
+}
+
+// hasGaps returns true if there are elements between those of t that do not belong to it, like in many slices.
+func hasGaps(t DenseTensor) bool { return t.len() != t.Shape().TotalSize() }
+
+// checkReuseWithGaps checks that a result can be written to a tensor with gaps between its elements. Unlike other tensors,
+// it cannot be reshaped. Its data order does not matter, because it is always walked with an iterator.
+func checkReuseWithGaps(reuse DenseTensor, expShape Shape) error {
+	if reuse.Shape().Eq(expShape) {
+		return nil
+	}
+	return errors.Wrap(errors.Errorf(shapeMismatch, expShape, reuse.Shape()), "Cannot use reuse")
 }
 
 // matchDataOrder changes the data order of a reuse tensor. Its elements are about to be overwritten, so they are not moved.
