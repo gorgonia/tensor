@@ -26,7 +26,7 @@ jobs:
             allowfail: false
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.allowfail }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
     - name: Install Go ${{ matrix.go }} on ${{ matrix.os }}
       if: matrix.go != 'tip'
@@ -54,7 +54,7 @@ jobs:
   # the runtime grows slices differently on 32-bit systems, which has hidden bugs before
   test-32bit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
     - name: Install Go
       uses: actions/setup-go@v2
