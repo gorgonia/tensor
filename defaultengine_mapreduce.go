@@ -73,6 +73,10 @@ func (e StdEng) Reduce(fn interface{}, a Tensor, axis int, defaultValue interfac
 	return e.OptimizedReduce(a, axis, fn, fn, fn, defaultValue, opts...)
 }
 
+// minReducedRun is the number of contiguous elements from which they are reduced together along the axes that are not the first
+// or last one.
+const minReducedRun = 8
+
 // OptimizedReduce is like Reduce, but with a function each for the first axis, the last axis, and the axes between them.
 func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, defaultValue interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !a.IsNativelyAccessible() {
@@ -122,6 +126,19 @@ func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, 
 	case at.Dims() - 1:
 		err = e.E.ReduceLast(typ, dataA, dataResult, at.Shape()[axis], defaultValue, lastFn)
 	default:
+		// without long runs of elements, calling the function for each of them is faster
+		inner := ProdInts(at.Shape()[axis+1:])
+		if inner >= minReducedRun {
+			size := at.Shape()[axis]
+			run := inner * int(typ.Size())
+			var from, to storage.Header
+			for i := 0; i < ProdInts(at.Shape()[:axis]) && err == nil; i++ {
+				from.Raw = dataA.Raw[i*size*run : (i+1)*size*run]
+				to.Raw = dataResult.Raw[i*run : (i+1)*run]
+				err = e.E.ReduceFirst(typ, &from, &to, inner, size, firstFn)
+			}
+			break
+		}
 		err = e.E.ReduceDefault(typ, dataA, dataResult, at.Shape()[0], at.Shape()[axis], at.Strides()[0], at.Strides()[axis], result.Strides()[0], defaultFn)
 	}
 	if err != nil {
