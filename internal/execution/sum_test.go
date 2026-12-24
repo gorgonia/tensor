@@ -2,6 +2,7 @@ package execution
 
 import (
 	"math"
+	"math/rand"
 	"testing"
 )
 
@@ -38,8 +39,47 @@ func TestSum(t *testing.T) {
 	testSum(t, SumF64, nan)
 	testSum(t, SumC64, complex(float32(nan), 0))
 	testSum(t, SumC128, complex(0, nan))
+}
 
-	if got := SumF64([]float64{math.Inf(1), 1, 2, 3, 4, 5, 6, 7, 8}); !math.IsInf(got, 1) {
-		t.Errorf("The sum with infinity is %v", got)
+func TestSum_infinity(t *testing.T) {
+	inf := math.Inf(1)
+	for _, n := range []int{9, 16, 21, 32} {
+		for i := 0; i < n; i++ {
+			a := make([]float64, n)
+			a[i] = inf
+			if got := SumF64(a); got != inf {
+				t.Errorf("The sum of %d elements with infinity at %d is %v", n, i, got)
+			}
+			for j := 0; j < n; j++ {
+				if j == i {
+					continue
+				}
+				a[j] = -inf
+				if got := SumF64(a); !math.IsNaN(got) {
+					t.Errorf("The sum of %d elements with infinity at %d and -infinity at %d is %v", n, i, j, got)
+				}
+				a[j] = 0
+			}
+		}
+	}
+}
+
+// The order of the additions changes how a sum is rounded, but not how large the error can be.
+func TestSum_rounding(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for _, n := range []int{15, 16, 100, 10000} {
+		for i := 0; i < 20; i++ {
+			a := make([]float32, n)
+			var want, size float64 // float64 has enough digits for the exact sum
+			for j := range a {
+				a[j] = float32(r.NormFloat64() * math.Pow(10, float64(r.Intn(7)-3)))
+				want += float64(a[j])
+				size += math.Abs(float64(a[j]))
+			}
+			limit := float64(n) * size * 0x1p-24
+			if got := float64(SumF32(a)); math.Abs(got-want) > limit {
+				t.Errorf("The sum of %d elements is %v, want %v with an error of up to %v", n, got, want, limit)
+			}
+		}
 	}
 }
