@@ -120,6 +120,16 @@ func TestNewCS_shapes(t *testing.T) {
 	assert.Equal(t, Shape{0, 0}, empty.Shape())
 	assert.Equal(t, []int{0}, empty.Indptr())
 	assert.Equal(t, 0, empty.Dense().Size())
+	for _, shape := range []Shape{{0, 0}, {0, 3}, {3, 0}, {2, 3}} {
+		for _, empty := range []*CS{
+			NewCSR(nil, nil, []float64{}, WithShape(shape...)),
+			NewCSC(nil, nil, []float64{}, WithShape(shape...)),
+		} {
+			assert.Equal(t, shape, empty.Shape())
+			assert.True(t, New(Of(Float64), WithShape(shape...)).Eq(empty.Dense()), "%v", shape)
+		}
+	}
+	assert.Panics(t, func() { NewCSR(nil, nil, []float64{}, WithShape(-1, 3)) })
 
 	assert.Equal(t, Shape{3, 6}, NewCSR(indices, indptr, data, WithShape(3, 6)).Shape())
 	assert.Equal(t, Shape{6, 3}, NewCSC(indices, indptr, data, WithShape(6, 3)).Shape())

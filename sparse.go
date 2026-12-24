@@ -71,10 +71,18 @@ func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 
 // checkNew sets the shape if it is missing, and panics if the matrix is not valid.
 func (t *CS) checkNew() {
-	if t.s == nil {
-		if len(t.indptr) == 0 && t.array.Len() == 0 {
-			t.indptr = []int{0} // there are no rows or columns
+	if len(t.indptr) == 0 && t.array.Len() == 0 {
+		// all rows or columns are empty
+		var major int
+		if t.s.Dims() == 2 {
+			major = t.s[0]
+			if t.o.IsColMajor() {
+				major = t.s[1]
+			}
 		}
+		t.indptr = make([]int, MaxInt(major, 0)+1)
+	}
+	if t.s == nil {
 		major, minor := MaxInt(len(t.indptr)-1, 0), 0
 		for _, i := range t.indices {
 			minor = MaxInt(minor, i+1)
