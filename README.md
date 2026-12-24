@@ -65,7 +65,7 @@ To create a matrix with package `tensor` is easy:
 
 ```go
 // Creating a (2,2) matrix of int:
-a := New(WithShape(2, 2), WithBacking([]int{1, 2, 3, 4}))
+a := tensor.New(tensor.WithShape(2, 2), tensor.WithBacking([]int{1, 2, 3, 4}))
 fmt.Printf("a:\n%v\n", a)
 
 // Output:
@@ -79,7 +79,7 @@ To create a 3-Tensor is just as easy - just put the correct shape and you're goo
 
 ```go 
 // Creating a (2,3,4) 3-Tensor of float32
-b := New(WithBacking(Range(Float32, 0, 24)), WithShape(2, 3, 4))
+b := tensor.New(tensor.WithBacking(tensor.Range(tensor.Float32, 0, 24)), tensor.WithShape(2, 3, 4))
 fmt.Printf("b:\n%1.1f\n", b)
 
 // Output:
@@ -97,7 +97,7 @@ Accessing and Setting data is fairly easy. Dimensions are 0-indexed, so if you c
 
 ```go
 // Accessing data:
-b := New(WithBacking(Range(Float32, 0, 24)), WithShape(2, 3, 4))
+b := tensor.New(tensor.WithBacking(tensor.Range(tensor.Float32, 0, 24)), tensor.WithShape(2, 3, 4))
 x, _ := b.At(0, 1, 2)
 fmt.Printf("x: %v\n", x)
 
@@ -117,18 +117,35 @@ fmt.Printf("b:\n%v", b)
 // ⎣  20    21    22    23⎦
 ```
 
-Bear in mind to pass in data of the correct type. This example will cause a panic:
+Bear in mind to pass in data of the correct type. This example will return an error:
 
 ```go
 // Accessing data:
-b := New(WithBacking(Range(Float32, 0, 24)), WithShape(2, 3, 4))
+b := tensor.New(tensor.WithBacking(tensor.Range(tensor.Float32, 0, 24)), tensor.WithShape(2, 3, 4))
 x, _ := b.At(0, 1, 2)
 fmt.Printf("x: %v\n", x)
 
 // Setting data
-b.SetAt(1000, 0, 1, 2)
-fmt.Printf("b:\n%v", b)
+err := b.SetAt(1000, 0, 1, 2) // 1000 is an int, but b is a tensor of float32
+fmt.Printf("err: %v\n", err)
 ```
+
+To save a tensor or to send it to another program, encode it. FlatBuffers and Protocol Buffers are supported:
+
+```go
+a := tensor.New(tensor.WithShape(2, 2), tensor.WithBacking([]float64{1, 2, 3, 4}))
+buf, err := a.PBEncode() // or FBEncode
+if err != nil {
+	log.Fatal(err)
+}
+
+b := new(tensor.Dense)
+if err = b.PBDecode(buf); err != nil { // or FBDecode
+	log.Fatal(err)
+}
+```
+
+`*Dense` also has methods for `encoding/gob`, and for the npy files of NumPy and CSV files.
 
 There is a whole laundry list of methods and functions available at the [godoc](https://godoc.org/gorgonia.org/tensor) page
 
@@ -178,9 +195,9 @@ By default, `*Dense` operations try to use the language builtin slice operations
 `New()` functions as expected - it returns a pointer of `*Dense` to a array of zeroed memory. The underlying array is allocated, depending on what `ConsOpt` is passed in. With `New()`, `ConsOpt`s are used to determine the exact nature of the `*Dense`. It's a bit icky (I'd have preferred everything to have been known statically at compile time), but it works. Let's look at some examples:
 
 ``` go
-x := New(Of(Float64), WithShape(2,2)) // works
-y := New(WithShape(2,2)) // panics
-z := New(WithBacking([]int{1,2,3,4})) // works
+x := tensor.New(tensor.Of(tensor.Float64), tensor.WithShape(2,2)) // works
+y := tensor.New(tensor.WithShape(2,2)) // panics
+z := tensor.New(tensor.WithBacking([]int{1,2,3,4})) // works
 ```
 
 The following will happen:
@@ -191,7 +208,7 @@ The following will happen:
 Alternatively you may also pass in an `Engine`. If that's the case then the allocation will use the `Alloc` method of the `Engine` instead:
 
 ```go
-x := New(Of(Float64), WithEngine(myEngine), WithShape(2,2))
+x := tensor.New(tensor.Of(tensor.Float64), tensor.WithEngine(myEngine), tensor.WithShape(2,2))
 ```
 
 The above call will use `myEngine` to allocate memory instead. This is useful in cases where you may want to manually manage your memory.
@@ -207,8 +224,8 @@ Example:
 
 ```go 
 
-x := New(WithBacking([]string{"hello", "world", "hello", "world"}), WithShape(2,2))
-x = New(WithBacking([]int{1,2,3,4}), WithShape(2,2))
+x := tensor.New(tensor.WithBacking([]string{"hello", "world", "hello", "world"}), tensor.WithShape(2,2))
+x = tensor.New(tensor.WithBacking([]int{1,2,3,4}), tensor.WithShape(2,2))
 ```
 
 The above code will not cause a compile error, because the structure holding the underlying array (of `string`s and then of `int`s) is a `*Dense`. 

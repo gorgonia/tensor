@@ -150,7 +150,6 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 		i = idx * size
 		j = jdx * size
 		copier.Copy(dstBA[i:i+size], srcBA[j:j+size])
-		// dstBA[i : i+size] = srcBA[j : j+size]
 		count++
 	}
 	return count

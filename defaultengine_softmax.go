@@ -3,6 +3,7 @@ package tensor
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
 
 	"github.com/chewxy/math32"
@@ -176,6 +177,33 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 	return reuse, nil
 }
 
+// minRowsChunk is the number of elements that make it worth to start another goroutine.
+const minRowsChunk = 1024
+
+// forEachRow calls fn with the index of each row. The rows are split in chunks that are processed concurrently, unless
+// there are too few elements for that.
+func forEachRow(rows, rowSize int, fn func(row int)) {
+	chunks := MinInt(runtime.GOMAXPROCS(0), MinInt(rows, rows*rowSize/minRowsChunk))
+	if chunks <= 1 {
+		for row := 0; row < rows; row++ {
+			fn(row)
+		}
+		return
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(chunks)
+	for c := 0; c < chunks; c++ {
+		go func(start, end int) {
+			defer wg.Done()
+			for row := start; row < end; row++ {
+				fn(row)
+			}
+		}(c*rows/chunks, (c+1)*rows/chunks)
+	}
+	wg.Wait()
+}
+
 func (e StdEng) softMaxLastDimF64(output Tensor, x Tensor, axis int, logSoftMax bool) {
 	outputArr := getFloat64s(output)
 	xArr := getFloat64s(x)
@@ -188,52 +216,47 @@ func (e StdEng) softMaxLastDimF64(output Tensor, x Tensor, axis int, logSoftMax 
 		outerSize *= xShape[i]
 	}
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < outerSize; ii++ {
-		wg.Add(1)
-		go func(ii int, wg *sync.WaitGroup) {
-			maxInput := xArr[ii*dimSize]
-			for j := 1; j < dimSize; j++ {
-				i := ii*dimSize + j
+	forEachRow(outerSize, dimSize, func(ii int) {
+		maxInput := xArr[ii*dimSize]
+		for j := 1; j < dimSize; j++ {
+			i := ii*dimSize + j
 
-				if xArr[i] > maxInput {
-					maxInput = xArr[i]
-				}
+			if xArr[i] > maxInput {
+				maxInput = xArr[i]
+			}
+		}
+
+		sumExp := float64(0.0)
+		for j := 0; j < dimSize; j++ {
+			i := ii*dimSize + j
+			z := xArr[i] - maxInput
+			exp := math.Exp(z)
+
+			if logSoftMax {
+				outputArr[i] = z
+			} else {
+				outputArr[i] = exp
 			}
 
-			sumExp := float64(0.0)
-			for j := 0; j < dimSize; j++ {
-				i := ii*dimSize + j
-				z := xArr[i] - maxInput
-				exp := math.Exp(z)
+			sumExp += exp
+		}
 
-				if logSoftMax {
-					outputArr[i] = z
-				} else {
-					outputArr[i] = exp
-				}
+		if logSoftMax {
+			sumExp = math.Log(sumExp)
+		} else {
+			sumExp = 1 / sumExp
+		}
 
-				sumExp += exp
+		for j := 0; j < dimSize; j++ {
+			i := ii*dimSize + j
+
+			if logSoftMax {
+				outputArr[i] -= sumExp
+			} else {
+				outputArr[i] *= sumExp
 			}
-
-			if !logSoftMax {
-				sumExp = 1 / sumExp
-			}
-
-			for j := 0; j < dimSize; j++ {
-				i := ii*dimSize + j
-
-				if logSoftMax {
-					outputArr[i] -= math.Log(sumExp)
-				} else {
-					outputArr[i] *= sumExp
-				}
-			}
-			wg.Done()
-		}(ii, &wg)
-
-	}
-	wg.Wait()
+		}
+	})
 }
 
 func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, logSoftMax bool) {
@@ -249,51 +272,37 @@ func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, log
 		outerSize *= outputShape[i]
 	}
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < outerSize; ii++ {
-		wg.Add(1)
-		if logSoftMax {
-			go func(gradArr, dx []float64, ii int, wg *sync.WaitGroup) {
-				sum := gradArr[ii*dimSize]
-				for j := 1; j < dimSize; j++ {
-					i := ii*dimSize + j
+	if logSoftMax {
+		forEachRow(outerSize, dimSize, func(ii int) {
+			sum := gradArr[ii*dimSize]
+			for j := 1; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-					sum += gradArr[i]
-				}
+				sum += gradArr[i]
+			}
 
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-					dx[i] = gradArr[i] - (math.Exp(outputArr[i]) * sum)
-				}
-				wg.Done()
-			}(gradArr, dx, ii, &wg)
+				dx[i] = gradArr[i] - (math.Exp(outputArr[i]) * sum)
+			}
+		})
 
-		} else {
-			go func(outputArr, gradArr, dx []float64, ii int, wg *sync.WaitGroup) {
-				//mul := make([]float64, dimSize)
-				var sum float64
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
+	} else {
+		forEachRow(outerSize, dimSize, func(ii int) {
+			var sum float64
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-					//mul[j] = outputArr[i] * gradArr[i]
-					sum += outputArr[i] * gradArr[i]
-				}
+				sum += outputArr[i] * gradArr[i]
+			}
 
-				// sum := mul[0]
-				// for j := 1; j < dimSize; j++ {
-				// 	sum += mul[j]
-				// }
-
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
-					dx[i] = (gradArr[i] - sum) * outputArr[i]
-				}
-				wg.Done()
-			}(outputArr, gradArr, dx, ii, &wg)
-		}
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
+				dx[i] = (gradArr[i] - sum) * outputArr[i]
+			}
+		})
 	}
-	wg.Wait()
 }
 
 func (e StdEng) softMaxInnerDimF64(output Tensor, x Tensor, axis int, logSoftmax bool) {
@@ -315,56 +324,50 @@ func (e StdEng) softMaxInnerDimF64(output Tensor, x Tensor, axis int, logSoftmax
 	outputArr := getFloat64s(output)
 	xArr := getFloat64s(x)
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < innerSize*outerSize; ii++ {
-		wg.Add(1)
-		go func(ii int, wg *sync.WaitGroup) {
-			outerIndex, innerIndex := divmod(ii, innerSize)
+	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+		outerIndex, innerIndex := divmod(ii, innerSize)
 
-			inputPart := xArr[outerIndex*outerStride+innerIndex:]
-			outputPart := outputArr[outerIndex*outerStride+innerIndex:]
+		inputPart := xArr[outerIndex*outerStride+innerIndex:]
+		outputPart := outputArr[outerIndex*outerStride+innerIndex:]
 
-			maxInput := inputPart[0]
-			for j := 1; j < dimSize; j++ {
-				i := j * dimStride
+		maxInput := inputPart[0]
+		for j := 1; j < dimSize; j++ {
+			i := j * dimStride
 
-				if inputPart[i] > maxInput {
-					maxInput = inputPart[i]
-				}
+			if inputPart[i] > maxInput {
+				maxInput = inputPart[i]
+			}
+		}
+
+		sumExp := 0.0
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
+
+			exp := math.Exp(inputPart[i] - maxInput)
+
+			if !logSoftmax {
+				outputPart[i] = exp
 			}
 
-			sumExp := 0.0
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
+			sumExp += exp
+		}
 
-				exp := math.Exp(inputPart[i] - maxInput)
+		if logSoftmax {
+			sumExp = math.Log(sumExp)
+		} else {
+			sumExp = 1 / sumExp
+		}
 
-				if !logSoftmax {
-					outputPart[i] = exp
-				}
-
-				sumExp += exp
-			}
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
 			if logSoftmax {
-				sumExp = math.Log(sumExp)
+				outputPart[i] = inputPart[i] - maxInput - sumExp
 			} else {
-				sumExp = 1 / sumExp
+				outputPart[i] *= sumExp
 			}
-
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
-
-				if logSoftmax {
-					outputPart[i] = inputPart[i] - maxInput - sumExp
-				} else {
-					outputPart[i] *= sumExp
-				}
-			}
-			wg.Done()
-		}(ii, &wg)
-	}
-	wg.Wait()
+		}
+	})
 }
 
 func (e StdEng) softMaxBInnerDimF64(inputGrad, output, grad Tensor, axis int, logSoftmax bool) {
@@ -387,41 +390,34 @@ func (e StdEng) softMaxBInnerDimF64(inputGrad, output, grad Tensor, axis int, lo
 	outputArr := getFloat64s(output)
 	gradArr := getFloat64s(grad)
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < innerSize*outerSize; ii++ {
-		wg.Add(1)
-		go func(ii int, wg *sync.WaitGroup) {
-			outerIndex, innerIndex := divmod(ii, innerSize)
+	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+		outerIndex, innerIndex := divmod(ii, innerSize)
 
-			gradPart := gradArr[outerIndex*outerStride+innerIndex:]
-			dxPart := dxArr[outerIndex*outerStride+innerIndex:]
-			outputPart := outputArr[outerIndex*outerStride+innerIndex:]
+		gradPart := gradArr[outerIndex*outerStride+innerIndex:]
+		dxPart := dxArr[outerIndex*outerStride+innerIndex:]
+		outputPart := outputArr[outerIndex*outerStride+innerIndex:]
 
-			sum := 0.0
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
+		sum := 0.0
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
-				if logSoftmax {
-					sum += gradPart[i]
-				} else {
-					sum += gradPart[i] * outputPart[i]
-				}
+			if logSoftmax {
+				sum += gradPart[i]
+			} else {
+				sum += gradPart[i] * outputPart[i]
 			}
+		}
 
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
-				if logSoftmax {
-					dxPart[i] = gradPart[i] - math.Exp(outputPart[i])*sum
-				} else {
-					dxPart[i] = outputPart[i] * (gradPart[i] - sum)
-				}
+			if logSoftmax {
+				dxPart[i] = gradPart[i] - math.Exp(outputPart[i])*sum
+			} else {
+				dxPart[i] = outputPart[i] * (gradPart[i] - sum)
 			}
-			wg.Done()
-		}(ii, &wg)
-
-	}
-	wg.Wait()
+		}
+	})
 }
 
 func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax bool) {
@@ -435,51 +431,47 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 		outerSize *= xShape[i]
 	}
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < outerSize; ii++ {
-		wg.Add(1)
-		go func(ii int, wg *sync.WaitGroup) {
-			maxInput := xArr[ii*dimSize]
-			for j := 1; j < dimSize; j++ {
-				i := ii*dimSize + j
+	forEachRow(outerSize, dimSize, func(ii int) {
+		maxInput := xArr[ii*dimSize]
+		for j := 1; j < dimSize; j++ {
+			i := ii*dimSize + j
 
-				if xArr[i] > maxInput {
-					maxInput = xArr[i]
-				}
+			if xArr[i] > maxInput {
+				maxInput = xArr[i]
+			}
+		}
+
+		sumExp := float32(0.0)
+		for j := 0; j < dimSize; j++ {
+			i := ii*dimSize + j
+			z := xArr[i] - maxInput
+			exp := math32.Exp(z)
+
+			if logSoftMax {
+				outputArr[i] = z
+			} else {
+				outputArr[i] = exp
 			}
 
-			sumExp := float32(0.0)
-			for j := 0; j < dimSize; j++ {
-				i := ii*dimSize + j
-				z := xArr[i] - maxInput
-				exp := math32.Exp(z)
+			sumExp += exp
+		}
 
-				if logSoftMax {
-					outputArr[i] = z
-				} else {
-					outputArr[i] = exp
-				}
+		if logSoftMax {
+			sumExp = math32.Log(sumExp)
+		} else {
+			sumExp = 1 / sumExp
+		}
 
-				sumExp += exp
+		for j := 0; j < dimSize; j++ {
+			i := ii*dimSize + j
+
+			if logSoftMax {
+				outputArr[i] -= sumExp
+			} else {
+				outputArr[i] *= sumExp
 			}
-
-			if !logSoftMax {
-				sumExp = 1 / sumExp
-			}
-
-			for j := 0; j < dimSize; j++ {
-				i := ii*dimSize + j
-
-				if logSoftMax {
-					outputArr[i] -= math32.Log(sumExp)
-				} else {
-					outputArr[i] *= sumExp
-				}
-			}
-			wg.Done()
-		}(ii, &wg)
-	}
-	wg.Wait()
+		}
+	})
 }
 
 func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, logSoftMax bool) {
@@ -495,52 +487,37 @@ func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, log
 		outerSize *= outputShape[i]
 	}
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < outerSize; ii++ {
-		wg.Add(1)
+	if logSoftMax {
+		forEachRow(outerSize, dimSize, func(ii int) {
+			sum := gradArr[ii*dimSize]
+			for j := 1; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-		if logSoftMax {
-			go func(ii int, wg *sync.WaitGroup) {
-				sum := gradArr[ii*dimSize]
-				for j := 1; j < dimSize; j++ {
-					i := ii*dimSize + j
+				sum += gradArr[i]
+			}
 
-					sum += gradArr[i]
-				}
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
+				dx[i] = gradArr[i] - (math32.Exp(outputArr[i]) * sum)
+			}
+		})
+	} else {
+		forEachRow(outerSize, dimSize, func(ii int) {
+			var sum float32
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-					dx[i] = gradArr[i] - (math32.Exp(outputArr[i]) * sum)
-				}
-				wg.Done()
-			}(ii, &wg)
-		} else {
-			go func(ii int, wg *sync.WaitGroup) {
-				//mul := make([]float32, dimSize)
-				var sum float32
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
+				sum += outputArr[i] * gradArr[i]
+			}
 
-					//mul[j] = outputArr[i] * gradArr[i]
-					sum += outputArr[i] * gradArr[i]
-				}
+			for j := 0; j < dimSize; j++ {
+				i := ii*dimSize + j
 
-				// sum := mul[0]
-				// for j := 1; j < dimSize; j++ {
-				// 	sum += mul[j]
-				// }
-
-				for j := 0; j < dimSize; j++ {
-					i := ii*dimSize + j
-
-					dx[i] = (gradArr[i] - sum) * outputArr[i]
-				}
-				wg.Done()
-			}(ii, &wg)
-		}
+				dx[i] = (gradArr[i] - sum) * outputArr[i]
+			}
+		})
 	}
-	wg.Wait()
 }
 
 func (e StdEng) softMaxInnerDimF32(output Tensor, x Tensor, axis int, logSoftmax bool) {
@@ -562,57 +539,50 @@ func (e StdEng) softMaxInnerDimF32(output Tensor, x Tensor, axis int, logSoftmax
 	outputArr := getFloat32s(output)
 	xArr := getFloat32s(x)
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < innerSize*outerSize; ii++ {
-		wg.Add(1)
+	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+		outerIndex, innerIndex := divmod(ii, innerSize)
 
-		go func(ii int, wg *sync.WaitGroup) {
-			outerIndex, innerIndex := divmod(ii, innerSize)
+		inputPart := xArr[outerIndex*outerStride+innerIndex:]
+		outputPart := outputArr[outerIndex*outerStride+innerIndex:]
 
-			inputPart := xArr[outerIndex*outerStride+innerIndex:]
-			outputPart := outputArr[outerIndex*outerStride+innerIndex:]
+		maxInput := inputPart[0]
+		for j := 1; j < dimSize; j++ {
+			i := j * dimStride
 
-			maxInput := inputPart[0]
-			for j := 1; j < dimSize; j++ {
-				i := j * dimStride
+			if inputPart[i] > maxInput {
+				maxInput = inputPart[i]
+			}
+		}
 
-				if inputPart[i] > maxInput {
-					maxInput = inputPart[i]
-				}
+		sumExp := float32(0.0)
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
+
+			exp := math32.Exp(inputPart[i] - maxInput)
+
+			if !logSoftmax {
+				outputPart[i] = exp
 			}
 
-			sumExp := float32(0.0)
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
+			sumExp += exp
+		}
 
-				exp := math32.Exp(inputPart[i] - maxInput)
+		if logSoftmax {
+			sumExp = math32.Log(sumExp)
+		} else {
+			sumExp = 1 / sumExp
+		}
 
-				if !logSoftmax {
-					outputPart[i] = exp
-				}
-
-				sumExp += exp
-			}
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
 			if logSoftmax {
-				sumExp = math32.Log(sumExp)
+				outputPart[i] = inputPart[i] - maxInput - sumExp
 			} else {
-				sumExp = 1 / sumExp
+				outputPart[i] *= sumExp
 			}
-
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
-
-				if logSoftmax {
-					outputPart[i] = inputPart[i] - maxInput - sumExp
-				} else {
-					outputPart[i] *= sumExp
-				}
-			}
-			wg.Done()
-		}(ii, &wg)
-	}
-	wg.Wait()
+		}
+	})
 }
 
 func (e StdEng) softMaxBInnerDimF32(inputGrad, output, grad Tensor, axis int, logSoftmax bool) {
@@ -635,39 +605,32 @@ func (e StdEng) softMaxBInnerDimF32(inputGrad, output, grad Tensor, axis int, lo
 	outputArr := getFloat32s(output)
 	gradArr := getFloat32s(grad)
 
-	var wg sync.WaitGroup
-	for ii := 0; ii < innerSize*outerSize; ii++ {
-		wg.Add(1)
+	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+		outerIndex, innerIndex := divmod(ii, innerSize)
 
-		go func(ii int, wg *sync.WaitGroup) {
-			outerIndex, innerIndex := divmod(ii, innerSize)
+		gradPart := gradArr[outerIndex*outerStride+innerIndex:]
+		dxPart := dxArr[outerIndex*outerStride+innerIndex:]
+		outputPart := outputArr[outerIndex*outerStride+innerIndex:]
 
-			gradPart := gradArr[outerIndex*outerStride+innerIndex:]
-			dxPart := dxArr[outerIndex*outerStride+innerIndex:]
-			outputPart := outputArr[outerIndex*outerStride+innerIndex:]
+		sum := float32(0.0)
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
-			sum := float32(0.0)
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
-
-				if logSoftmax {
-					sum += gradPart[i]
-				} else {
-					sum += gradPart[i] * outputPart[i]
-				}
+			if logSoftmax {
+				sum += gradPart[i]
+			} else {
+				sum += gradPart[i] * outputPart[i]
 			}
+		}
 
-			for j := 0; j < dimSize; j++ {
-				i := j * dimStride
+		for j := 0; j < dimSize; j++ {
+			i := j * dimStride
 
-				if logSoftmax {
-					dxPart[i] = gradPart[i] - math32.Exp(outputPart[i])*sum
-				} else {
-					dxPart[i] = outputPart[i] * (gradPart[i] - sum)
-				}
+			if logSoftmax {
+				dxPart[i] = gradPart[i] - math32.Exp(outputPart[i])*sum
+			} else {
+				dxPart[i] = outputPart[i] * (gradPart[i] - sum)
 			}
-			wg.Done()
-		}(ii, &wg)
-	}
-	wg.Wait()
+		}
+	})
 }
