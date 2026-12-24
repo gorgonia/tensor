@@ -149,8 +149,7 @@ func (t *Dense) Reshape(dims ...int) error {
 			return err
 		}
 		t.viewOf = 0
-	}
-	if !inOrder && t.viewOf == 0 {
+	} else if !inOrder {
 		if err := t.pack(); err != nil {
 			return err
 		}

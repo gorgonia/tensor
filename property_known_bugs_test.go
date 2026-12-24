@@ -80,12 +80,6 @@ func init() {
 			}
 			return nil
 		},
-		// The result is +Inf for every number, which comes from vecf32 and vecf64.
-		"division of floats by zero": func() error {
-			r, err := Div(New(WithBacking([]float64{1, -1, 0})), New(WithBacking([]float64{0, 0, 0})))
-			return wantElements(r, err, Shape{3}, math.Inf(1), math.Inf(-1), math.NaN())
-		},
-
 		// The result is a scalar if the slice ends right after its only element, and a vector if it ends later.
 		"slices with a single element and a step": func() error {
 			T := matrixOf(1, 3)
@@ -130,7 +124,6 @@ func init() {
 			T := new(Dense)
 			return wantElements(T, T.GobDecode(buf), Shape{}, 3.5)
 		},
-
 		// It never returns.
 		"SVD of infinities and NaN": nil,
 
@@ -163,5 +156,18 @@ func init() {
 			}
 			return nil
 		},
+	}
+
+	switch vectorTag {
+	case "":
+		// The result is +Inf for every number, which comes from vecf32 and vecf64. Their assembly divides correctly.
+		knownBugs["division of floats by zero"] = func() error {
+			r, err := Div(New(WithBacking([]float64{1, -1, 0})), New(WithBacking([]float64{0, 0, 0})))
+			return wantElements(r, err, Shape{3}, math.Inf(1), math.Inf(-1), math.NaN())
+		}
+	case "sse":
+		// The assembly of vecf32 and vecf64 can only read addresses that are multiples of 16, and Go does not align slices
+		// of floats like that. It is a fault that cannot be recovered, so there is no code that reproduces it here.
+		knownBugs["unaligned floats"] = nil
 	}
 }

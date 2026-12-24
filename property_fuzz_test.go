@@ -14,6 +14,9 @@ const propertyInputs = 4000
 
 // testProperty runs a check with pseudorandom inputs. PROPERTY_SEED and PROPERTY_INPUTS select other ones.
 func testProperty(t *testing.T, check func(t testing.TB, data []byte)) {
+	if isKnown("unaligned floats") {
+		t.Skip("some of the inputs crash the program")
+	}
 	seed, n := propertyEnv("PROPERTY_SEED", 1), propertyEnv("PROPERTY_INPUTS", propertyInputs)
 	failures := 0
 	for i := 0; i < n; i++ {
@@ -41,6 +44,9 @@ func propertyEnv(name string, value int) int {
 }
 
 func fuzzProperty(f *testing.F, check func(t testing.TB, data []byte)) {
+	if isKnown("unaligned floats") {
+		f.Skip("some of the inputs crash the program")
+	}
 	for i := 0; i < 20; i++ {
 		r := rand.New(rand.NewSource(int64(i)))
 		data := make([]byte, 20*i)
