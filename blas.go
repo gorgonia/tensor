@@ -28,7 +28,8 @@ type batchedBLAS interface {
 }
 
 // Use defines which BLAS implementation gorgonia should use.
-// The default is Gonum's Native, with a faster product of matrices on ARM64. These are the other options:
+// The default is Gonum's Native, with a faster product of matrices on ARM64. The last digits of its results can differ from
+// those of Gonum, and a zero times NaN or infinity is always NaN. These are the other options:
 //		Use(gonum.Implementation{})
 //		Use(blastoise.Implementation())
 //		Use(cubone.Implementation())
