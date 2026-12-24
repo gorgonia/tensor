@@ -69,6 +69,9 @@ func (c Copier) Copy(dst, src []byte) int {
 	if c.plainData {
 		return copy(dst, src)
 	}
+	if c.t == nil {
+		panic("Copier has no type. Create it with NewCopier")
+	}
 	return copyTyped(c.t, dst, src)
 }
 
