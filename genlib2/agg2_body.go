@@ -244,10 +244,15 @@ const agg2BodyRaw = `if useIter {
 			err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
 		{{else -}}
 			retVal = a.Clone().(Tensor)
-			if !leftTensor {
-				storage.Fill(typ, retVal.hdr(), dataA)
+			switch {
+			case leftTensor:
+				err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
+			case t.Shape().IsScalarEquiv():
+				storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+				err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
+			default:
+				err = e.E.{{.Name}}(typ, dataA, retVal.hdr())
 			}
-			err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
 		{{end -}}
 	}
 	{{if not .VV -}}

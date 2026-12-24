@@ -12,7 +12,7 @@ var arithSymbolTemplates = [...]string{
 	"*",
 	"/",
 	"{{mathPkg .}}Pow",
-	"{{if isFloatCmplx .}}{{mathPkg .}}Mod{{else}}%{{end}}",
+	"{{if isFloatCmplx .}}Mod{{short .}}{{else}}%{{end}}",
 }
 
 var cmpSymbolTemplates = [...]string{

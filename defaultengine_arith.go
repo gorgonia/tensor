@@ -534,10 +534,15 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Add(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Add(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Add(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Add(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -645,10 +650,15 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Sub(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Sub(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Sub(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Sub(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -756,10 +766,15 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Mul(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Mul(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Mul(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Mul(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -874,10 +889,15 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Div(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Div(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Div(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Div(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -988,10 +1008,15 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Pow(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Pow(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Pow(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Pow(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -1106,10 +1131,15 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Mod(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Mod(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Mod(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Mod(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)

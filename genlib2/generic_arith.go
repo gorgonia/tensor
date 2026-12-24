@@ -153,7 +153,7 @@ func (fn *GenericVecVecArith) WriteBody(w io.Writer) {
 
 func (fn *GenericVecVecArith) Write(w io.Writer) {
 	sig := fn.Signature()
-	if !fn.Iter && isFloat(fn.Kind()) && !fn.WithRecv {
+	if !fn.Iter && isFloat(fn.Kind()) && !fn.WithRecv && fn.TypedBinOp.Name() != "Mod" { // Mod has its own faster functions
 		// golinkPragma.Execute(w, fn)
 		w.Write([]byte("func "))
 		sig.Write(w)
