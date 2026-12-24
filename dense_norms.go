@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"math"
+	"reflect"
 
 	"github.com/chewxy/math32"
 	"github.com/pkg/errors"
@@ -96,19 +97,27 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 	}
 	dims := t.Dims()
 
+	// Dot and the SVD use all the elements
+	unmasked := t
+	if t.IsMasked() {
+		if unmasked, err = withZerosForMasked(t); err != nil {
+			return
+		}
+	}
+
 	// simple case
 	if len(axes) == 0 {
 		if ord.IsUnordered() || (ord.IsFrobenius() && dims == 2) || (ord == Norm(2) && dims == 1) {
-			backup := t.AP
+			backup := unmasked.AP
 			ap := makeAP(1)
 			defer ap.zero()
 
 			ap.unlock()
-			ap.SetShape(t.Size())
+			ap.SetShape(unmasked.Size())
 			ap.lock()
 
-			t.AP = ap
-			if ret, err = Dot(t, t); err != nil { // returns a scalar
+			unmasked.AP = ap
+			if ret, err = Dot(unmasked, unmasked); err != nil { // returns a scalar
 				err = errors.Wrapf(err, opFail, "Norm-0")
 				return
 			}
@@ -122,7 +131,10 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 			case Float32:
 				retVal.SetF32(0, math32.Sqrt(retVal.GetF32(0)))
 			}
-			t.AP = backup
+			unmasked.AP = backup
+			if t.IsMasked() && t.MaskedAll().(bool) {
+				retVal.mask = []bool{true}
+			}
 			return
 		}
 
@@ -218,14 +230,14 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 		switch {
 		case ord == Norm(2):
 			// svd norm
-			if retVal, err = t.multiSVDNorm(rowAxis, colAxis); err != nil {
+			if retVal, err = unmasked.multiSVDNorm(rowAxis, colAxis); err != nil {
 				return nil, errors.Wrapf(err, opFail, "MultiSVDNorm, case 2 with Ord == Norm(2)")
 			}
 			dims := retVal.Dims()
 			return retVal.Max(dims - 1)
 		case ord == Norm(-2):
 			// svd norm
-			if retVal, err = t.multiSVDNorm(rowAxis, colAxis); err != nil {
+			if retVal, err = unmasked.multiSVDNorm(rowAxis, colAxis); err != nil {
 				return nil, errors.Wrapf(err, opFail, "MultiSVDNorm, case 2 with Ord == Norm(-2)")
 			}
 			dims := retVal.Dims()
@@ -310,7 +322,7 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 			return assertDense(ret)
 		case ord.IsNuclear():
 			// svd norm
-			if retVal, err = t.multiSVDNorm(rowAxis, colAxis); err != nil {
+			if retVal, err = unmasked.multiSVDNorm(rowAxis, colAxis); err != nil {
 				return
 			}
 			return retVal.Sum(retVal.Dims() - 1)
@@ -325,4 +337,21 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 		return
 	}
 	panic("Unreachable")
+}
+
+// withZerosForMasked returns a copy of t in which the masked elements are zeros, and without a mask.
+func withZerosForMasked(t *Dense) (*Dense, error) {
+	copied, err := rowMajorCopy(t)
+	if err != nil {
+		return nil, err
+	}
+	retVal := copied.(*Dense)
+	retVal.mask = nil
+	zero := reflect.Zero(t.t.Type).Interface()
+	for i, masked := range rowMajorMask(t) {
+		if masked {
+			retVal.Set(i, zero)
+		}
+	}
+	return retVal, nil
 }

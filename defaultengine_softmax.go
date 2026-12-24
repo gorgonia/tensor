@@ -54,6 +54,9 @@ func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (r
 		x := operands[0]
 		axis := resolveAxis(axis, x.Dims())
 		last := axis == x.Dims()-1
+		if result.Shape().TotalSize() == 0 {
+			return nil
+		}
 
 		switch x.Dtype() {
 		case Float32:
@@ -88,6 +91,9 @@ func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ..
 		output, grad := operands[0], operands[1]
 		axis := resolveAxis(axis, output.Dims())
 		last := axis == output.Dims()-1
+		if result.Shape().TotalSize() == 0 {
+			return nil
+		}
 
 		switch output.Dtype() {
 		case Float32:

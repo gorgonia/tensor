@@ -415,6 +415,9 @@ func (e StdEng) MatVecMul(a, b, prealloc Tensor) (err error) {
 	if !pd.Shape().IsVector() && !pd.Shape().IsScalarEquiv() {
 		return errors.Errorf("Expected a vector for the result. Got a tensor of shape %v", pd.Shape())
 	}
+	if ad.Shape().TotalSize() == 0 || bd.Shape().TotalSize() == 0 {
+		return zeroProduct(pd) // BLAS does not support empty matrices
+	}
 	incY, ok := blasIncOf(pd)
 	if !ok || overlaps(pd, ad) || overlaps(pd, bd) {
 		return e.viaTemporary(pd, func(tmp DenseTensor) error { return e.MatVecMul(a, b, tmp) })
@@ -463,6 +466,9 @@ func (e StdEng) MatMul(a, b, prealloc Tensor) (err error) {
 
 	if pd.Dims() != 2 {
 		return errors.Errorf(dimMismatch, 2, pd.Dims())
+	}
+	if ad.Shape().TotalSize() == 0 || bd.Shape().TotalSize() == 0 {
+		return zeroProduct(pd) // BLAS does not support empty matrices
 	}
 	matC, ok := blasMatrixOf(pd)
 	if !ok || overlaps(pd, ad) || overlaps(pd, bd) {
@@ -515,6 +521,9 @@ func (e StdEng) Outer(a, b, prealloc Tensor) (err error) {
 
 	if pd.Dims() != 2 {
 		return errors.Errorf(dimMismatch, 2, pd.Dims())
+	}
+	if pd.Shape().TotalSize() == 0 {
+		return nil
 	}
 	matC, ok := blasMatrixOf(pd)
 	if !ok {

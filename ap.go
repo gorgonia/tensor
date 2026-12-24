@@ -271,6 +271,11 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		}
 	}
 
+	isEmpty := newShape.TotalSize() == 0
+	if isEmpty {
+		ndStart, ndEnd = 0, 0
+	}
+
 	if ndEnd-ndStart == 1 {
 		// scalars are a special case
 		newAP = AP{}
@@ -291,7 +296,7 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		}
 
 		// the outer dimension is another one if the axes were transposed without moving the elements
-		if !order.IsNotContiguous() && !isContiguous(newShape, newStrides, order) {
+		if !order.IsNotContiguous() && !isEmpty && !isContiguous(newShape, newStrides, order) {
 			order = MakeDataOrder(order, NonContiguous)
 		}
 
