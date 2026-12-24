@@ -171,26 +171,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			res = a.GetF32(0) * b.GetF32(0)
 		}
 
-		switch {
-		case incr != nil:
-			if !incr.IsScalar() {
-				err = errors.Errorf(shapeMismatch, ScalarShape(), incr.Shape())
-				return
-			}
-			if err = e.E.MulIncr(a.Dtype().Type, a.hdr(), b.hdr(), incr.hdr()); err != nil {
-				err = errors.Wrapf(err, opFail, "Dot scalar incr")
-				return
-
-			}
-			retVal = incr
-		case reuse != nil:
-			reuse.Set(0, res)
-			reuse.reshape()
-			retVal = reuse
-		default:
-			retVal = New(FromScalar(res))
-		}
-		return
+		return writeDot(New(FromScalar(res)), reuse, incr)
 	case a.IsScalar():
 		switch {
 		case incr != nil:
@@ -223,7 +204,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			if ret, err = e.Inner(a, b); err != nil {
 				return nil, errors.Wrapf(err, opFail, "Dot")
 			}
-			return New(FromScalar(ret)), nil
+			return writeDot(New(FromScalar(ret)), reuse, incr)
 		case b.IsMatrix():
 			if b, err = transposedView(b); err != nil {
 				return nil, errors.Wrapf(err, opFail, "Dot")
@@ -299,22 +280,35 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		return nil, errors.Wrapf(err, opFail, "Dot")
 	}
 
-	if reuse != nil {
-		copyDense(reuse, rd)
-		ap := rd.Info().Clone()
-		reuse.setAP(&ap)
-		defer ReturnTensor(rd)
-		// swap out the underlying data and metadata
-		// reuse.data, rd.data = rd.data, reuse.data
-		// reuse.AP, rd.AP = rd.AP, reuse.AP
-		// defer ReturnTensor(rd)
+	return writeDot(rd, reuse, incr)
+}
 
-		retVal = reuse
-	} else {
-		retVal = rd
+// writeDot writes the result of a dot product to the reuse tensor, and adds it to the incr tensor, if there are any.
+func writeDot(res *Dense, reuse, incr DenseTensor) (Tensor, error) {
+	if incr != nil {
+		if err := checkIncrTensor(incr, res.t, res.Shape()); err != nil {
+			return nil, errors.Wrapf(err, opFail, "Dot")
+		}
 	}
-
-	return
+	if reuse != nil {
+		dst, err := handleReuse(reuse, res.t, res.Shape(), true)
+		if err != nil {
+			return nil, errors.Wrapf(err, opFail, "Dot")
+		}
+		if _, err = copyDenseIter(dst, res, nil, nil); err != nil {
+			return nil, errors.Wrapf(err, opFail, "Dot")
+		}
+		ReturnTensor(res)
+		res = dst
+	}
+	if incr == nil {
+		return res, nil
+	}
+	ret, err := handleIncr(res, reuse, incr)
+	if err != nil {
+		return nil, errors.Wrapf(err, opFail, "Dot")
+	}
+	return ret, nil
 }
 
 // TODO: make it take DenseTensor

@@ -52,14 +52,14 @@ func (e StdEng) LogSoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (ret
 }
 
 func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
+	if err = checkSoftMax(x, axis); err != nil {
+		return nil, err
+	}
 	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
 		x := operands[0]
 		axis, err := resolveAxis(axis, x.Dims())
 		if err != nil {
 			return err
-		}
-		if err := typeclassCheck(x.Dtype(), floatTypes); err != nil {
-			return fmt.Errorf("type %v not supported", x.Dtype())
 		}
 		last := axis == x.Dims()-1
 		if result.Shape().TotalSize() == 0 {
@@ -86,6 +86,17 @@ func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (r
 	}, []Tensor{x}, opts...)
 }
 
+// checkSoftMax checks the operands before the reuse tensor is changed.
+func checkSoftMax(x Tensor, axis int) error {
+	if _, err := resolveAxis(axis, x.Dims()); err != nil {
+		return err
+	}
+	if err := typeclassCheck(x.Dtype(), floatTypes); err != nil {
+		return fmt.Errorf("type %v not supported", x.Dtype())
+	}
+	return nil
+}
+
 func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !output.Shape().Eq(grad.Shape()) {
 		return nil, fmt.Errorf("output and grad shapes don't match")
@@ -94,15 +105,15 @@ func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ..
 	if !output.Dtype().Eq(grad.Dtype()) {
 		return nil, fmt.Errorf("output and grad types don't match")
 	}
+	if err = checkSoftMax(output, axis); err != nil {
+		return nil, err
+	}
 
 	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
 		output, grad := operands[0], operands[1]
 		axis, err := resolveAxis(axis, output.Dims())
 		if err != nil {
 			return err
-		}
-		if err := typeclassCheck(output.Dtype(), floatTypes); err != nil {
-			return fmt.Errorf("type %v not supported", output.Dtype())
 		}
 		last := axis == output.Dims()-1
 		if result.Shape().TotalSize() == 0 {

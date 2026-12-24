@@ -22,6 +22,10 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 			return e.Map(fn, a, opts...)
 		}, opts...)
 	}
+	// check the type of the function before the reuse tensor is changed
+	if err = e.E.Map(a.Dtype().Type, fn, new(storage.Header), false); err != nil {
+		return nil, errors.Wrapf(err, "Unable to apply function %T to tensor of %v", fn, a.Dtype())
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -68,7 +72,7 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 	} else {
 		err = e.E.Map(typ, fn, retVal.hdr(), false)
 	}
-	if err != nil {
+	if err = handleNoOp(err); err != nil {
 		return nil, errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
 	}
 	return retVal, nil

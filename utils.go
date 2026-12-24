@@ -287,6 +287,9 @@ func reuseDenseCheck(reuse DenseTensor, as DenseTensor) (err error) {
 
 // reuseCheckShape  checks the shape and reshapes it to be correct if the size fits but the shape doesn't.
 func reuseCheckShape(reuse DenseTensor, s Shape) (err error) {
+	if reuse.Shape().TotalSize() != s.TotalSize() {
+		return errors.Errorf(shapeMismatch, s, reuse.Shape()) // before the shape is changed
+	}
 	throw := BorrowInts(len(s))
 	copy(throw, s)
 
