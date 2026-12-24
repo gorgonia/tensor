@@ -284,6 +284,7 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 }
 
 // RollAxis rolls the axis backwards until it lies in the given position.
+// If safe is true, the result is always a new tensor. Otherwise the axes of t are changed, and t is returned.
 //
 // This method was adapted from Numpy's Rollaxis. The licence for Numpy is a BSD-like licence and can be found here: https://github.com/numpy/numpy/blob/master/LICENSE.txt
 //
@@ -307,8 +308,10 @@ func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) 
 	}
 
 	if axis == start {
-		retVal = t
-		return
+		if safe {
+			return t.Clone().(*Dense), nil
+		}
+		return t, nil
 	}
 
 	axes := BorrowInts(dims)

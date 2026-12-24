@@ -71,9 +71,6 @@ func Transpose(t Tensor, axes ...int) (retVal Tensor, err error) {
 // Concat concatenates a list of Tensors. At the moment the operation only supports Tensors of the same type
 // (*Dense can only be concatenated with a bunch of *Dense, CSCs can only be concatenated with a bunch of CSC, etc)
 func Concat(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
-	if len(others) == 0 {
-		return t, nil
-	}
 	switch T := t.(type) {
 	case *Dense:
 		ts := make([]*Dense, len(others))
@@ -85,6 +82,12 @@ func Concat(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 			return nil, errors.Errorf("Expected all Tensors to be *Dense")
 		}
 		return T.Concat(axis, ts...)
+	}
+	if len(others) == 0 {
+		if _, err = resolveAxis(axis, t.Dims()); err != nil {
+			return nil, err
+		}
+		return t.Clone().(Tensor), nil
 	}
 	return nil, errors.Errorf("Concat is not supported for %T", t)
 }

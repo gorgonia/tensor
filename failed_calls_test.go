@@ -85,11 +85,13 @@ func TestFailedCalls_destinations(t *testing.T) {
 							return fmt.Sprintf("%v %v %v %v %v %v %v %v", dst.Shape(), dst.Strides(), dst.DataOrder(), dst.old.shape, dst.transposeWith, dst.mask, dst.viewOf != 0, parent.Data())
 						}
 						before := state()
-						_, err := op(opt(dst))
+						ret, err := op(opt(dst))
 						if mustFail := dt == String || strings.Contains(name, "other") || strings.Contains(name, "wrong") || strings.Contains(name, "strings"); mustFail {
 							assert.Error(t, err, "%s with %s of shape %v, %v, %s", name, kind, shape, dt, layout)
 						}
-						if err != nil {
+						if err == nil {
+							assert.True(t, ret == Tensor(dst), "%s with %s of shape %v, %v, %s: another tensor was returned", name, kind, shape, dt, layout)
+						} else {
 							assert.Equal(t, before, state(), "%s with %s of shape %v, %v, %s: %v", name, kind, shape, dt, layout, err)
 						}
 					}

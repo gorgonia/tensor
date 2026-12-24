@@ -403,6 +403,9 @@ func ToMat64(t *Dense, opts ...FuncOpt) (retVal *mat.Dense, err error) {
 	if !t.IsNativelyAccessible() {
 		return nil, errors.Errorf("Cannot convert *Dense to *mat.Dense. Data is inaccessible")
 	}
+	if err = typeclassCheck(t.t, numberTypes); err != nil {
+		return nil, errors.Wrap(err, "Cannot convert *Dense to *mat.Dense")
+	}
 
 	if !t.IsMatrix() {
 		// error
