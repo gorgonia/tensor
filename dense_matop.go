@@ -156,6 +156,9 @@ func (t *Dense) SetMaskAtIndex(v bool, i int) error {
 	if !t.IsMasked() {
 		return nil
 	}
+	if i < 0 || i >= len(t.mask) {
+		return errors.Errorf("Index %d is out of bounds for a mask of %d elements", i, len(t.mask))
+	}
 	t.mask[i] = v
 	return nil
 }
@@ -235,6 +238,7 @@ func (t *Dense) Slice(slices ...Slice) (retVal View, err error) {
 	view.e = t.e
 	view.oe = t.oe
 	view.flag = t.flag
+	view.maskIsSoft = t.maskIsSoft
 	view.AP = newAP
 	view.setParentTensor(t)
 	t.sliceInto(ndStart, ndEnd, &view.array)
@@ -258,11 +262,15 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 	}
 
 	view.AP.zero()
+	view.old.zero()
+	view.transposeWith = nil
+	view.mask = nil
 
 	view.t = t.t
 	view.e = t.e
 	view.oe = t.oe
 	view.flag = t.flag
+	view.maskIsSoft = t.maskIsSoft
 	view.AP = newAP
 	view.setParentTensor(t)
 	t.sliceInto(ndStart, ndEnd, &view.array)
@@ -326,21 +334,6 @@ func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) 
 // returns the new index given the old index
 func (t *Dense) transposeIndex(i int, transposePat, strides []int) int {
 	oldShape, oldStrides := t.oshape(), t.ostrides()
-	if t.old.o.IsColMajor() {
-		// Itol needs the largest strides first, so the axes are visited in reverse
-		var index int
-		for d := len(oldStrides) - 1; d >= 0; d-- {
-			var coord int
-			coord, i = divmod(i, oldStrides[d])
-			for j, axis := range transposePat {
-				if axis == d {
-					index += coord * strides[j]
-				}
-			}
-		}
-		return index
-	}
-
 	oldCoord, err := Itol(i, oldShape, oldStrides)
 	if err != nil {
 		err = errors.Wrapf(err, "transposeIndex ItoL failure. i %d original shape %v. original strides %v", i, t.oshape(), t.ostrides())

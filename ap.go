@@ -250,7 +250,7 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 
 		var start, end, step int
 		if start, end, step, err = SliceDetails(sl, size); err != nil {
-			err = errors.Wrapf(err, "Unable to get slice details on slice %d with size %d: %v", i, sl, size)
+			err = errors.Wrapf(err, "Unable to get slice details on slice %d with size %d: %v", i, size, sl)
 			return
 		}
 

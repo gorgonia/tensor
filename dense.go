@@ -311,6 +311,7 @@ func (t *Dense) Clone() interface{} {
 		retVal.e = t.e
 		retVal.oe = t.oe
 		retVal.flag = t.flag
+		retVal.maskIsSoft = t.maskIsSoft
 		retVal.makeArray(t.Len())
 
 		if !t.old.IsZero() {
