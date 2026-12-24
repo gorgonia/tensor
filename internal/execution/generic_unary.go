@@ -1835,20 +1835,16 @@ func SignI64(a []int64) {
 
 func SignF32(a []float32) {
 	for i := range a {
-		if a[i] < 0 {
-			a[i] = -1
-		} else if a[i] > 0 {
-			a[i] = 1
+		if v := a[i]; v != 0 && v == v {
+			a[i] = math32.Copysign(1, v)
 		}
 	}
 }
 
 func SignF64(a []float64) {
 	for i := range a {
-		if a[i] < 0 {
-			a[i] = -1
-		} else if a[i] > 0 {
-			a[i] = 1
+		if v := a[i]; v != 0 && v == v {
+			a[i] = math.Copysign(1, v)
 		}
 	}
 }
@@ -2072,10 +2068,8 @@ func SignIterF32(a []float32, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < 0 {
-				a[i] = -1
-			} else if a[i] > 0 {
-				a[i] = 1
+			if v := a[i]; v != 0 && v == v {
+				a[i] = math32.Copysign(1, v)
 			}
 		}
 	}
@@ -2091,10 +2085,8 @@ func SignIterF64(a []float64, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < 0 {
-				a[i] = -1
-			} else if a[i] > 0 {
-				a[i] = 1
+			if v := a[i]; v != 0 && v == v {
+				a[i] = math.Copysign(1, v)
 			}
 		}
 	}
