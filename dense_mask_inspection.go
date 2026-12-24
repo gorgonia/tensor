@@ -11,7 +11,7 @@ type maskedReduceFn func(Tensor) interface{}
 // MaskedReduce applies a reduction function of type maskedReduceFn to mask, and returns
 // either an int, or another array. Negative axes count from the end. It returns -1 if the axis is out of bounds.
 func MaskedReduce(t *Dense, retType Dtype, fn maskedReduceFn, axis ...int) interface{} {
-	if len(axis) == 0 || t.IsVector() {
+	if len(axis) == 0 {
 		return fn(t)
 	}
 	ax := axis[0]
@@ -20,6 +20,9 @@ func MaskedReduce(t *Dense, retType Dtype, fn maskedReduceFn, axis ...int) inter
 	}
 	if ax < 0 || ax >= t.Dims() {
 		return -1
+	}
+	if t.Dims() == 1 {
+		return fn(t)
 	}
 
 	// the result has all the axes, except the one that is reduced

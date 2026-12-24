@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [Elementwise, Views, Rearranging, Products, Reductions, Formats, Invalid]
+        target: [Elementwise, Views, Rearranging, Products, Reductions, Formats, Invalid, Masks]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

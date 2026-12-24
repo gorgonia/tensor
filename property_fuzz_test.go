@@ -76,3 +76,6 @@ func FuzzFormats(f *testing.F)          { fuzzProperty(f, checkFormats) }
 
 func TestProperty_invalid(t *testing.T) { testProperty(t, checkInvalid) }
 func FuzzInvalid(f *testing.F)          { fuzzProperty(f, checkInvalid) }
+
+func TestProperty_masks(t *testing.T) { testProperty(t, checkMasks) }
+func FuzzMasks(f *testing.F)          { fuzzProperty(f, checkMasks) }
