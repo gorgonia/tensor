@@ -49,6 +49,13 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 			return
 		}
 		if !reuse.Shape().Eq(expShape) {
+			// Reshape can copy the elements of a slice, and then the result would not be written to the original tensor
+			if reuse.DataOrder().IsNotContiguous() && reuse.parentTensor() != nil {
+				returnOpOpt(fo)
+				err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)
+				err = errors.Wrap(err, "Cannot use reuse: slices cannot be reshaped")
+				return
+			}
 			cloned := expShape.Clone()
 			if err = reuse.Reshape(cloned...); err != nil {
 				return

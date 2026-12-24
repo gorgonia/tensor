@@ -140,6 +140,81 @@ func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, 
 	return result, nil
 }
 
+// reduceMasked is reduce for tensors with a mask, whose masked elements are left out. Like in NumPy, an element of the
+// result is masked if all the elements that it is calculated from are masked. axes has to be sorted.
+func (e StdEng) reduceMasked(op string, methods func(t reflect.Type) (interface{}, interface{}, interface{}, error), a *Dense, axes []int) (Tensor, error) {
+	mask := append([]bool(nil), rowMajorMask(a)...)
+	d, err := rowMajorCopy(a) // the elements under the mask are changed
+	if err != nil {
+		return nil, err
+	}
+	t := d.(*Dense)
+	firstFn, lastFn, defaultFn, err := methods(a.t.Type)
+	if err != nil {
+		return nil, err
+	}
+	zero := reflect.Zero(a.t.Type).Interface()
+
+	if len(axes) == 0 || len(axes) == a.Dims() {
+		if err := t.Reshape(t.len()); err != nil {
+			return nil, err
+		}
+		axes = []int{0}
+	}
+	for i, axis := range axes {
+		axis -= i // the axes before it are not there anymore
+		mask = replaceMasked(t, mask, axis, op == "Sum")
+		reduced, err := e.OptimizedReduce(t, axis, firstFn, lastFn, defaultFn, zero)
+		if err != nil {
+			return nil, err
+		}
+		t = reduced.(*Dense)
+	}
+
+	for _, masked := range mask {
+		if masked {
+			t.mask = mask
+			break
+		}
+	}
+	return t, nil
+}
+
+// replaceMasked replaces the masked elements of t by elements that do not change the result of a reduction along an axis:
+// zeros for a sum, and another element along the axis for a maximum or a minimum. t and its mask have to be in row major
+// order. It returns the mask of the result.
+func replaceMasked(t *Dense, mask []bool, axis int, isSum bool) []bool {
+	shape := t.Shape()
+	size := shape[axis]
+	outer, inner := Shape(shape[:axis]).TotalSize(), Shape(shape[axis+1:]).TotalSize()
+	zero := reflect.Zero(t.t.Type).Interface()
+
+	retVal := make([]bool, 0, outer*inner)
+	for o := 0; o < outer; o++ {
+		for i := 0; i < inner; i++ {
+			start := o*size*inner + i
+			valid := -1 // the first element that is not masked
+			for k := 0; k < size && valid < 0; k++ {
+				if at := start + k*inner; !mask[at] {
+					valid = at
+				}
+			}
+			retVal = append(retVal, valid < 0)
+
+			replacement := zero
+			if !isSum && valid >= 0 {
+				replacement = t.Get(valid)
+			}
+			for k := 0; k < size; k++ {
+				if at := start + k*inner; mask[at] {
+					t.Set(at, replacement)
+				}
+			}
+		}
+	}
+	return retVal
+}
+
 func containsInt(a []int, x int) bool {
 	for _, v := range a {
 		if v == x {
@@ -251,6 +326,10 @@ func (e StdEng) reduce(
 					return nil, errors.Errorf("%s needs at least one element along axis %d of a tensor with shape %v", op, i, a.Shape())
 				}
 			}
+		}
+
+		if at.IsMasked() && at.len() > 0 {
+			return e.reduceMasked(op, methods, at, axes)
 		}
 
 		// without repeated axes, this means that all the axes are accounted for, so it returns a scalar value
