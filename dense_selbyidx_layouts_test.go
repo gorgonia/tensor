@@ -353,11 +353,13 @@ func TestSelectByIndices_lastAxisTypes(t *testing.T) {
 	}
 
 	x, y := new(int), new(int)
+	type pair struct{ a, b int64 } // as large as a complex128
 	type large struct{ a, b, c int64 }
 	for _, tc := range []struct{ in, want interface{} }{
 		{[]string{"a", "b", "c"}, []string{"c", "a", "c", "b"}},
 		{[]bool{true, false, false}, []bool{false, true, false, false}},
 		{[]*int{x, y, nil}, []*int{nil, x, nil, y}},
+		{[]pair{{1, 2}, {3, 4}, {5, 6}}, []pair{{5, 6}, {1, 2}, {5, 6}, {3, 4}}},
 		{[]large{{a: 1}, {b: 2}, {c: 3}}, []large{{c: 3}, {a: 1}, {c: 3}, {b: 2}}},
 	} {
 		got, err := ByIndices(New(WithBacking(tc.in)), indices, 0)
