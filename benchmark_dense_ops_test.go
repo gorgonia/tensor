@@ -130,18 +130,22 @@ func BenchmarkDense_SoftMax(b *testing.B) {
 }
 
 func BenchmarkDense_SoftMaxB(b *testing.B) {
-	for _, shape := range benchSoftMaxShapes {
-		b.Run(fmt.Sprintf("%dx%d", shape[0], shape[1]), func(b *testing.B) {
-			grad, reuse := benchDense(Float32, shape...), benchDense(Float32, shape...)
-			output, err := SoftMax(benchDense(Float32, shape...), 1)
-			if err != nil {
-				b.Fatal(err)
+	for _, dt := range benchFloatTypes {
+		for _, shape := range benchSoftMaxShapes {
+			for axis := range shape {
+				b.Run(fmt.Sprintf("%v/%dx%d/axis%d", dt, shape[0], shape[1], axis), func(b *testing.B) {
+					grad, reuse := benchDense(dt, shape...), benchDense(dt, shape...)
+					output, err := SoftMax(benchDense(dt, shape...), axis)
+					if err != nil {
+						b.Fatal(err)
+					}
+					benchOp(b, output.MemSize()+grad.MemSize(), func() error {
+						_, err := SoftMaxB(output, grad, axis, WithReuse(reuse))
+						return err
+					})
+				})
 			}
-			benchOp(b, grad.MemSize(), func() error {
-				_, err := SoftMaxB(output, grad, 1, WithReuse(reuse))
-				return err
-			})
-		})
+		}
 	}
 }
 
