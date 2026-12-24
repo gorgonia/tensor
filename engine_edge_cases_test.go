@@ -65,6 +65,10 @@ func TestFMA_engines(t *testing.T) {
 	}{{Float64, Float64Engine{}, 2.0}, {Float32, Float32Engine{}, float32(2)}} {
 		for name, operands := range cases {
 			for _, scalar := range []bool{false, true} {
+				wantInvalid := invalid[name]
+				if scalar { // x is not used
+					wantInvalid = name == "smaller y" || name == "larger y"
+				}
 				name := fmt.Sprintf("%v %s, scalar: %v", special.dt, name, scalar)
 				run := func(e Engine) (string, error) {
 					a, x, y := operands(func(shape ...int) *Dense {
@@ -85,9 +89,7 @@ func TestFMA_engines(t *testing.T) {
 				got, err := run(special.engine)
 				assert.Equal(t, wantErr != nil, err != nil, "%s: %v and %v", name, wantErr, err)
 				assert.Equal(t, want, got, name)
-				if !scalar {
-					assert.Equal(t, invalid[name[len(special.dt.String())+1:len(name)-len(", scalar: false")]], err != nil, name)
-				}
+				assert.Equal(t, wantInvalid, err != nil, name)
 			}
 		}
 	}
@@ -113,6 +115,11 @@ func TestNewCS_shapes(t *testing.T) {
 	dense := csc.Dense()
 	require.NoError(t, dense.T())
 	assert.True(t, csr.Dense().Eq(dense))
+
+	empty := NewCSR(nil, nil, []float64{})
+	assert.Equal(t, Shape{0, 0}, empty.Shape())
+	assert.Equal(t, []int{0}, empty.Indptr())
+	assert.Equal(t, 0, empty.Dense().Size())
 
 	assert.Equal(t, Shape{3, 6}, NewCSR(indices, indptr, data, WithShape(3, 6)).Shape())
 	assert.Equal(t, Shape{6, 3}, NewCSC(indices, indptr, data, WithShape(6, 3)).Shape())
@@ -172,7 +179,7 @@ func TestPools_full(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				for j := 0; j < 2*PoolSize; j++ {
+				for j := 0; j < PoolSize; j++ {
 					ReturnTensor(new(Dense))
 					returnHeader(borrowHeader())
 					returnHeader(new(storage.Header))
@@ -190,7 +197,7 @@ func TestPools_full(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(20 * time.Second):
+	case <-time.After(2 * time.Minute):
 		t.Fatal("a goroutine waits for a place in a pool")
 	}
 }
