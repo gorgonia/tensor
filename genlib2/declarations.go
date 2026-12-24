@@ -492,7 +492,7 @@ func init() {
 	}
 
 	specialUnaries = []UnaryOp{
-		specialUnaryOp{unaryOp{clampBody, "Clamp", false, isNonComplexNumber, "nonComplexNumberTypes", ""}, []string{"min", "max"}},
+		specialUnaryOp{unaryOp{clampBody, "Clamp", false, isNonComplexNumber, "nonComplexNumberTypes", ""}, []string{"lower", "upper"}},
 	}
 
 	// typed operations

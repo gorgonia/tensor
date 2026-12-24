@@ -384,65 +384,49 @@ func generateGenericMixedCmp(f io.Writer, ak Kinds) {
 /* OTHER */
 
 // element wise Min/Max
-// If any of the numbers is NaN, the result is NaN too, like in PyTorch. NaN is the only number that is not equal to itself.
+// If any of the numbers is NaN, the result is NaN too, like in PyTorch. That is what the min and max functions of Go do, and they
+// have no branches that depend on the values.
 const genericElMinMaxRaw = `func VecMin{{short . | title}}(a, b []{{asType .}}) {
-	a = a[:len(a)]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v{{if isFloat .}} || bv != bv{{end}} {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
-	for i := range b {
-		if a < b[i]{{if isFloat .}} || a != a{{end}} {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVS{{short . | title}}(a []{{asType .}}, b {{asType .}}){
-	for i := range a {
-		if b < a[i]{{if isFloat .}} || b != b{{end}} {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMax{{short . | title}}(a, b []{{asType .}}) {
-	a = a[:len(a)]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v{{if isFloat .}} || bv != bv{{end}} {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
-
-
 func MaxSV{{short . | title}}(a {{asType .}}, b []{{asType .}}){
-	for i := range b {
-		if a > b[i]{{if isFloat .}} || a != a{{end}} {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVS{{short . | title}}(a []{{asType .}}, b {{asType .}}){
-	for i := range a {
-		if b > a[i]{{if isFloat .}} || b != b{{end}} {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 `
 
 // Iter Min/Max
+// NaN is the only number that is not equal to itself.
 const genericIterMinMaxRaw = `func MinIterSV{{short . | title}}(a {{asType .}}, b []{{asType .}}, bit Iterator) (err error){
 	var i int
 	var validi bool

@@ -2,27 +2,16 @@
 
 package execution
 
-import (
-	"math"
-
-	"github.com/chewxy/math32"
-)
-
 func ArgmaxI(a []int) int {
 	var set bool
 	var f int
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -34,15 +23,10 @@ func ArgmaxI8(a []int8) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -54,15 +38,10 @@ func ArgmaxI16(a []int16) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -74,15 +53,10 @@ func ArgmaxI32(a []int32) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -94,15 +68,10 @@ func ArgmaxI64(a []int64) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -114,15 +83,10 @@ func ArgmaxU(a []uint) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -134,15 +98,10 @@ func ArgmaxU8(a []uint8) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -154,15 +113,10 @@ func ArgmaxU16(a []uint16) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -174,15 +128,10 @@ func ArgmaxU32(a []uint32) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -194,15 +143,10 @@ func ArgmaxU64(a []uint64) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -214,19 +158,13 @@ func ArgmaxF32(a []float32) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || !(v <= f) {
 			set = true
-			continue
-		}
-		if math32.IsNaN(v) || math32.IsInf(v, 1) {
-			max = i
-			return max
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return max
@@ -238,19 +176,13 @@ func ArgmaxF64(a []float64) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || !(v <= f) {
 			set = true
-			continue
-		}
-		if math.IsNaN(v) || math.IsInf(v, 1) {
-			max = i
-			return max
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return max
@@ -262,15 +194,10 @@ func ArgmaxStr(a []string) int {
 	var max int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -285,15 +212,10 @@ func ArgmaxMaskedI(a []int, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -308,15 +230,10 @@ func ArgmaxMaskedI8(a []int8, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -331,15 +248,10 @@ func ArgmaxMaskedI16(a []int16, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -354,15 +266,10 @@ func ArgmaxMaskedI32(a []int32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -377,15 +284,10 @@ func ArgmaxMaskedI64(a []int64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -400,15 +302,10 @@ func ArgmaxMaskedU(a []uint, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -423,15 +320,10 @@ func ArgmaxMaskedU8(a []uint8, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -446,15 +338,10 @@ func ArgmaxMaskedU16(a []uint16, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -469,15 +356,10 @@ func ArgmaxMaskedU32(a []uint32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -492,15 +374,10 @@ func ArgmaxMaskedU64(a []uint64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -515,19 +392,13 @@ func ArgmaxMaskedF32(a []float32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || !(v <= f) {
 			set = true
-			continue
-		}
-		if math32.IsNaN(v) || math32.IsInf(v, 1) {
-			max = i
-			return max
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return max
@@ -542,19 +413,13 @@ func ArgmaxMaskedF64(a []float64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || !(v <= f) {
 			set = true
-			continue
-		}
-		if math.IsNaN(v) || math.IsInf(v, 1) {
-			max = i
-			return max
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return max
@@ -569,15 +434,10 @@ func ArgmaxMaskedStr(a []string, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			max = i
+		if !set || v > f {
 			set = true
-			continue
-		}
-		if v > f {
-			max = i
 			f = v
+			max = i
 		}
 	}
 	return max
@@ -589,15 +449,10 @@ func ArgminI(a []int) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -609,15 +464,10 @@ func ArgminI8(a []int8) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -629,15 +479,10 @@ func ArgminI16(a []int16) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -649,15 +494,10 @@ func ArgminI32(a []int32) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -669,15 +509,10 @@ func ArgminI64(a []int64) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -689,15 +524,10 @@ func ArgminU(a []uint) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -709,15 +539,10 @@ func ArgminU8(a []uint8) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -729,15 +554,10 @@ func ArgminU16(a []uint16) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -749,15 +569,10 @@ func ArgminU32(a []uint32) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -769,15 +584,10 @@ func ArgminU64(a []uint64) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -789,19 +599,13 @@ func ArgminF32(a []float32) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || !(v >= f) {
 			set = true
-			continue
-		}
-		if math32.IsNaN(v) || math32.IsInf(v, -1) {
-			min = i
-			return min
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return min
@@ -813,19 +617,13 @@ func ArgminF64(a []float64) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || !(v >= f) {
 			set = true
-			continue
-		}
-		if math.IsNaN(v) || math.IsInf(v, -1) {
-			min = i
-			return min
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return min
@@ -837,15 +635,10 @@ func ArgminStr(a []string) int {
 	var min int
 	for i := range a {
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -860,15 +653,10 @@ func ArgminMaskedI(a []int, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -883,15 +671,10 @@ func ArgminMaskedI8(a []int8, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -906,15 +689,10 @@ func ArgminMaskedI16(a []int16, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -929,15 +707,10 @@ func ArgminMaskedI32(a []int32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -952,15 +725,10 @@ func ArgminMaskedI64(a []int64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -975,15 +743,10 @@ func ArgminMaskedU(a []uint, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -998,15 +761,10 @@ func ArgminMaskedU8(a []uint8, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -1021,15 +779,10 @@ func ArgminMaskedU16(a []uint16, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -1044,15 +797,10 @@ func ArgminMaskedU32(a []uint32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -1067,15 +815,10 @@ func ArgminMaskedU64(a []uint64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min
@@ -1090,19 +833,13 @@ func ArgminMaskedF32(a []float32, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || !(v >= f) {
 			set = true
-			continue
-		}
-		if math32.IsNaN(v) || math32.IsInf(v, -1) {
-			min = i
-			return min
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return min
@@ -1117,19 +854,13 @@ func ArgminMaskedF64(a []float64, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || !(v >= f) {
 			set = true
-			continue
-		}
-		if math.IsNaN(v) || math.IsInf(v, -1) {
-			min = i
-			return min
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
+			if v != v {
+				return i
+			}
 		}
 	}
 	return min
@@ -1144,15 +875,10 @@ func ArgminMaskedStr(a []string, mask []bool) int {
 			continue
 		}
 		v := a[i]
-		if !set {
-			f = v
-			min = i
+		if !set || v < f {
 			set = true
-			continue
-		}
-		if v < f {
-			min = i
 			f = v
+			min = i
 		}
 	}
 	return min

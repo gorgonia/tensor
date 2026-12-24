@@ -2101,151 +2101,79 @@ func SignIterF64(a []float64, ait Iterator) (err error) {
 	return
 }
 
-func ClampI(a []int, min int, max int) {
+func ClampI(a []int, lower int, upper int) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampI8(a []int8, min int8, max int8) {
+func ClampI8(a []int8, lower int8, upper int8) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampI16(a []int16, min int16, max int16) {
+func ClampI16(a []int16, lower int16, upper int16) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampI32(a []int32, min int32, max int32) {
+func ClampI32(a []int32, lower int32, upper int32) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampI64(a []int64, min int64, max int64) {
+func ClampI64(a []int64, lower int64, upper int64) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampU(a []uint, min uint, max uint) {
+func ClampU(a []uint, lower uint, upper uint) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampU8(a []uint8, min uint8, max uint8) {
+func ClampU8(a []uint8, lower uint8, upper uint8) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampU16(a []uint16, min uint16, max uint16) {
+func ClampU16(a []uint16, lower uint16, upper uint16) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampU32(a []uint32, min uint32, max uint32) {
+func ClampU32(a []uint32, lower uint32, upper uint32) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampU64(a []uint64, min uint64, max uint64) {
+func ClampU64(a []uint64, lower uint64, upper uint64) {
 	for i := range a {
-		if a[i] < min {
-			a[i] = min
-			continue
-		}
-		if a[i] > max {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampF32(a []float32, min float32, max float32) {
+func ClampF32(a []float32, lower float32, upper float32) {
 	for i := range a {
-		if a[i] < min || math32.IsInf(a[i], -1) {
-			a[i] = min
-			continue
-		}
-		if a[i] > max || math32.IsInf(a[i], 1) {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampF64(a []float64, min float64, max float64) {
+func ClampF64(a []float64, lower float64, upper float64) {
 	for i := range a {
-		if a[i] < min || math.IsInf(a[i], -1) {
-			a[i] = min
-			continue
-		}
-		if a[i] > max || math.IsInf(a[i], 1) {
-			a[i] = max
-		}
+		a[i] = min(max(a[i], lower), upper)
 	}
 }
 
-func ClampIterI(a []int, ait Iterator, min int, max int) (err error) {
+func ClampIterI(a []int, ait Iterator, lower int, upper int) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2254,19 +2182,13 @@ func ClampIterI(a []int, ait Iterator, min int, max int) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterI8(a []int8, ait Iterator, min int8, max int8) (err error) {
+func ClampIterI8(a []int8, ait Iterator, lower int8, upper int8) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2275,19 +2197,13 @@ func ClampIterI8(a []int8, ait Iterator, min int8, max int8) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterI16(a []int16, ait Iterator, min int16, max int16) (err error) {
+func ClampIterI16(a []int16, ait Iterator, lower int16, upper int16) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2296,19 +2212,13 @@ func ClampIterI16(a []int16, ait Iterator, min int16, max int16) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterI32(a []int32, ait Iterator, min int32, max int32) (err error) {
+func ClampIterI32(a []int32, ait Iterator, lower int32, upper int32) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2317,19 +2227,13 @@ func ClampIterI32(a []int32, ait Iterator, min int32, max int32) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterI64(a []int64, ait Iterator, min int64, max int64) (err error) {
+func ClampIterI64(a []int64, ait Iterator, lower int64, upper int64) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2338,19 +2242,13 @@ func ClampIterI64(a []int64, ait Iterator, min int64, max int64) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterU(a []uint, ait Iterator, min uint, max uint) (err error) {
+func ClampIterU(a []uint, ait Iterator, lower uint, upper uint) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2359,19 +2257,13 @@ func ClampIterU(a []uint, ait Iterator, min uint, max uint) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterU8(a []uint8, ait Iterator, min uint8, max uint8) (err error) {
+func ClampIterU8(a []uint8, ait Iterator, lower uint8, upper uint8) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2380,19 +2272,13 @@ func ClampIterU8(a []uint8, ait Iterator, min uint8, max uint8) (err error) {
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterU16(a []uint16, ait Iterator, min uint16, max uint16) (err error) {
+func ClampIterU16(a []uint16, ait Iterator, lower uint16, upper uint16) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2401,19 +2287,13 @@ func ClampIterU16(a []uint16, ait Iterator, min uint16, max uint16) (err error) 
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterU32(a []uint32, ait Iterator, min uint32, max uint32) (err error) {
+func ClampIterU32(a []uint32, ait Iterator, lower uint32, upper uint32) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2422,19 +2302,13 @@ func ClampIterU32(a []uint32, ait Iterator, min uint32, max uint32) (err error) 
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterU64(a []uint64, ait Iterator, min uint64, max uint64) (err error) {
+func ClampIterU64(a []uint64, ait Iterator, lower uint64, upper uint64) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2443,19 +2317,13 @@ func ClampIterU64(a []uint64, ait Iterator, min uint64, max uint64) (err error) 
 			break
 		}
 		if validi {
-			if a[i] < min {
-				a[i] = min
-				continue
-			}
-			if a[i] > max {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterF32(a []float32, ait Iterator, min float32, max float32) (err error) {
+func ClampIterF32(a []float32, ait Iterator, lower float32, upper float32) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2464,19 +2332,13 @@ func ClampIterF32(a []float32, ait Iterator, min float32, max float32) (err erro
 			break
 		}
 		if validi {
-			if a[i] < min || math32.IsInf(a[i], -1) {
-				a[i] = min
-				continue
-			}
-			if a[i] > max || math32.IsInf(a[i], 1) {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
 }
 
-func ClampIterF64(a []float64, ait Iterator, min float64, max float64) (err error) {
+func ClampIterF64(a []float64, ait Iterator, lower float64, upper float64) (err error) {
 	var i int
 	var validi bool
 	for {
@@ -2485,13 +2347,7 @@ func ClampIterF64(a []float64, ait Iterator, min float64, max float64) (err erro
 			break
 		}
 		if validi {
-			if a[i] < min || math.IsInf(a[i], -1) {
-				a[i] = min
-				continue
-			}
-			if a[i] > max || math.IsInf(a[i], 1) {
-				a[i] = max
-			}
+			a[i] = min(max(a[i], lower), upper)
 		}
 	}
 	return
