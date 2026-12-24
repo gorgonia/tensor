@@ -1,6 +1,10 @@
 package tensor
 
-import "github.com/pkg/errors"
+import (
+	"reflect"
+
+	"github.com/pkg/errors"
+)
 
 type maskedReduceFn func(Tensor) interface{}
 
@@ -242,6 +246,9 @@ func (t *Dense) checkMaskValues(name string, tc *typeclass, values ...interface{
 	}
 	if err := typeclassCheck(t.t, tc); err != nil {
 		return errors.Wrapf(err, "%s failed", name)
+	}
+	if builtin := t.t.Name() != "" && (t.t.PkgPath() == "" || t.t.Kind() == reflect.UnsafePointer); !builtin {
+		return errors.Errorf("%s failed: elements of type %v are not supported", name, t.t) // it was added with Register
 	}
 	for _, v := range values {
 		if err := scalarDtypeCheck(t, v); err != nil {

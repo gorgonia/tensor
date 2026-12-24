@@ -5,8 +5,6 @@ import (
 	"math/rand"
 	"reflect"
 	"sort"
-
-	"github.com/chewxy/math32"
 )
 
 // SortIndex: Similar to numpy's argsort.
@@ -57,76 +55,71 @@ func sortIndex(in interface{}, sortFunc func(x interface{}, less func(i int, j i
 	return
 }
 
-// SampleIndex samples a slice or a Tensor.
-// TODO: tidy this up.
+// SampleIndex returns a random index of a []int, a []float64, or a *Dense of floats. The elements are the weights of the
+// indices. They don't have to add up to 1.
+//
+// The index of a *Dense is the one in row major order, and its masked elements are never chosen. If a weight is NaN or
+// infinity, its index is returned. It panics if a weight is negative, or if all of them are 0.
 func SampleIndex(in interface{}) int {
-	// var l int
 	switch list := in.(type) {
 	case []int:
-		var sum, i int
-		// l = len(list)
-		r := rand.Int()
-		for {
-			sum += list[i]
-			if sum > r && i > 0 {
-				return i
-			}
-			i++
-		}
+		return sampleIndex(len(list), func(i int) float64 { return float64(list[i]) })
 	case []float64:
-		var sum float64
-		var i int
-		// l = len(list)
-		r := rand.Float64()
-		for {
-			sum += list[i]
-			if sum > r && i > 0 {
-				return i
-			}
-			i++
-		}
+		return sampleIndex(len(list), func(i int) float64 { return list[i] })
 	case *Dense:
-		var i int
+		mask := rowMajorMask(list)
+		data, err := rowMajorOperand(list, nil)
+		if err != nil {
+			panic(err)
+		}
+		var weight func(i int) float64
 		switch list.t.Kind() {
 		case reflect.Float64:
-			var sum float64
-			r := rand.Float64()
-			data := list.Float64s()
-			// l = len(data)
-			for {
-				datum := data[i]
-				if math.IsNaN(datum) || math.IsInf(datum, 0) {
-					return i
-				}
-
-				sum += datum
-				if sum > r && i > 0 {
-					return i
-				}
-				i++
-			}
+			weights := data.hdr().Float64s()
+			weight = func(i int) float64 { return weights[i] }
 		case reflect.Float32:
-			var sum float32
-			r := rand.Float32()
-			data := list.Float32s()
-			// l = len(data)
-			for {
-				datum := data[i]
-				if math32.IsNaN(datum) || math32.IsInf(datum, 0) {
-					return i
-				}
-
-				sum += datum
-				if sum > r && i > 0 {
-					return i
-				}
-				i++
-			}
+			weights := data.hdr().Float32s()
+			weight = func(i int) float64 { return float64(weights[i]) }
 		default:
 			panic("not yet implemented")
 		}
+		return sampleIndex(list.Size(), func(i int) float64 {
+			if len(mask) > 0 && mask[i] {
+				return 0
+			}
+			return weight(i)
+		})
 	default:
 		panic("Not yet implemented")
 	}
-	return -1
+}
+
+func sampleIndex(n int, weight func(i int) float64) int {
+	var total float64
+	last := -1 // the last index that can be chosen
+	for i := 0; i < n; i++ {
+		w := weight(i)
+		if math.IsNaN(w) || math.IsInf(w, 0) {
+			return i
+		}
+		if w < 0 {
+			panic("Cannot sample an index with a negative weight")
+		}
+		if w > 0 {
+			last = i
+		}
+		total += w
+	}
+	if last < 0 {
+		panic("Cannot sample an index if no weight is larger than 0")
+	}
+
+	r := rand.Float64() * total
+	var sum float64
+	for i := 0; i < last; i++ {
+		if sum += weight(i); sum > r {
+			return i
+		}
+	}
+	return last // sum can be a bit less than total because of the rounding
 }

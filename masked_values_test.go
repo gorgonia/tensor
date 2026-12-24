@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -84,6 +85,8 @@ func TestMaskByValue_layouts(t *testing.T) {
 }
 
 func TestMaskByValue_types(t *testing.T) {
+	type registered float64
+	RegisterEq(Dtype{reflect.TypeOf(registered(0))})
 	bools := New(WithBacking([]bool{true, false}))
 	require.NoError(t, bools.MaskedEqual(true))
 	assert.Equal(t, []bool{true, false}, bools.Mask())
@@ -100,6 +103,8 @@ func TestMaskByValue_types(t *testing.T) {
 		"order of bools":  New(WithBacking([]bool{true})).MaskedGreater(true),
 		"values of ints":  New(WithBacking([]int{1})).MaskedValues(1, 0),
 		"order, complex":  New(WithBacking([]complex64{1})).MaskedLess(complex64(1)),
+		"registered":      New(WithBacking([]registered{1})).MaskedEqual(registered(1)),
+		"no name":         New(WithBacking([][2]int{{1, 2}})).MaskedEqual([2]int{1, 2}),
 		"string and rune": New(WithBacking([]string{"a"})).MaskedEqual('a'),
 	} {
 		assert.Error(t, err, name)

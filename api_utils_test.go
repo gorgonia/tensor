@@ -1,7 +1,10 @@
 package tensor
 
 import (
+	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 type testInt []int
@@ -59,4 +62,68 @@ func TestSortIndexSortInterface(t *testing.T) {
 			t.Fatalf("The input slice should not be changed")
 		}
 	}
+}
+
+func TestSampleIndex(t *testing.T) {
+	const samples = 4000
+	weights := []float64{2, 0, 1, 1, 0}
+	scaled := make([]float64, len(weights)) // they add up to 1
+	inView := New(Of(Float32), WithShape(len(weights), 2))
+	colMajor := New(Of(Float64), WithShape(2, 5), AsFortran(nil))
+	for i, w := range weights {
+		scaled[i] = w / 4
+		assert.NoError(t, inView.SetAt(float32(w), i, 1))
+		assert.NoError(t, inView.SetAt(float32(9), i, 0))
+		assert.NoError(t, colMajor.SetAt(w, 0, i))
+	}
+	view, err := inView.Slice(nil, ss(1))
+	assert.NoError(t, err)
+	masked := New(WithBacking([]float64{2, 5, 1, 1, 5}, []bool{false, true, false, false, true}))
+
+	for name, in := range map[string]interface{}{
+		"ints":           []int{2, 0, 1, 1, 0},
+		"float64s":       weights,
+		"adding up to 1": scaled,
+		"view":           view,
+		"col major":      colMajor,
+		"masked":         masked,
+	} {
+		var counts [5]int
+		for i := 0; i < samples; i++ {
+			counts[SampleIndex(in)]++
+		}
+		for i, w := range weights {
+			// the limits are at more than 5 standard deviations
+			assert.InDelta(t, w/4, float64(counts[i])/samples, 0.045, "%s: index %d", name, i)
+		}
+	}
+	assert.Equal(t, 0, SampleIndex([]float64{1, 0}))
+	assert.Equal(t, 1, SampleIndex([]float64{1, math.NaN()}))
+	for name, in := range map[string]interface{}{"no weights": []int{}, "zeros": []float64{0, 0}, "negative": []float64{1, -1}} {
+		assert.Panics(t, func() { SampleIndex(in) }, name)
+	}
+}
+
+func TestMaxInts(t *testing.T) {
+	assert.Equal(t, 3, MaxInts(1, 3, 2))
+	assert.Equal(t, -1, MaxInts(-3, -1))
+	assert.Equal(t, 0, MaxInts())
+}
+
+func TestWithMask(t *testing.T) {
+	x := WithMask([]int{1, 0, 2})
+	want := []bool{true, false, true}
+	for name, opts := range map[string][]ConsOpt{
+		"of, shape, mask":      {Of(Float64), WithShape(3), x},
+		"mask, shape, of":      {x, WithShape(3), Of(Float64)},
+		"backing, mask":        {WithBacking([]float64{1, 2, 3}), x},
+		"mask, backing":        {x, WithBacking([]float64{1, 2, 3})},
+		"backing, shape, mask": {WithBacking([]float64{1, 2, 3}), WithShape(3, 1), x},
+	} {
+		assert.Equal(t, want, New(opts...).Mask(), name)
+	}
+	// the mask gets the length of the data
+	assert.Equal(t, []bool{true, false, true, false}, New(Of(Float64), WithShape(4), x).Mask())
+	assert.Equal(t, []bool{true, false}, New(Of(Float64), WithShape(2), x).Mask())
+	assert.False(t, New(Of(Float64), WithShape(3)).IsMasked())
 }

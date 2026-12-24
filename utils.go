@@ -26,8 +26,8 @@ func MaxInt(a, b int) int {
 
 // MaxInts returns the max of a slice of ints.
 func MaxInts(is ...int) (retVal int) {
-	for _, i := range is {
-		if i > retVal {
+	for j, i := range is {
+		if j == 0 || i > retVal {
 			retVal = i
 		}
 	}

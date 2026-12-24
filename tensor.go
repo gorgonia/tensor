@@ -87,7 +87,12 @@ func New(opts ...ConsOpt) *Dense {
 	for _, opt := range opts {
 		opt(d)
 	}
+	mask := d.mask
 	d.fix()
+	if len(mask) > 0 && len(d.mask) == 0 {
+		d.mask = make([]bool, d.len())
+		copy(d.mask, mask)
+	}
 	if err := d.sanity(); err != nil {
 		panic(err)
 	}

@@ -21,22 +21,35 @@ func TestNative_empty(t *testing.T) {
 		got, err := Tensor3F64(x)
 		assert.NoError(t, err)
 		assert.Len(t, got, shape[0])
+		for _, layer := range got {
+			assert.Len(t, layer, shape[1])
+			for _, row := range layer {
+				assert.Len(t, row, shape[2])
+			}
+		}
 		for axis := 0; axis < 3; axis++ {
 			selected, err := SelectF64(x, axis)
 			assert.NoError(t, err)
 			assert.Len(t, selected, ProdInts(shape[:axis+1]))
+			for _, elements := range selected {
+				assert.Len(t, elements, ProdInts(shape[axis+1:]))
+			}
 		}
 	}
 }
 
 func TestNative_select(t *testing.T) {
 	x := New(WithShape(2, 3, 2), WithBacking(Range(Float64, 0, 12)))
-	for axis := 0; axis < 3; axis++ {
-		want, err := SelectF64(x, axis)
-		assert.NoError(t, err)
-		got, err := SelectF64(x, axis-3)
-		assert.NoError(t, err)
-		assert.Equal(t, want, got)
+	for axis, want := range [][][]float64{
+		{{0, 1, 2, 3, 4, 5}, {6, 7, 8, 9, 10, 11}},
+		{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {8, 9}, {10, 11}},
+		{{0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}},
+	} {
+		for _, a := range []int{axis, axis - 3} {
+			got, err := SelectF64(x, a)
+			assert.NoError(t, err)
+			assert.Equal(t, want, got, "axis %d", a)
+		}
 	}
 	for _, axis := range []int{-4, 3} {
 		_, err := SelectF64(x, axis)
