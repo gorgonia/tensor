@@ -22,6 +22,12 @@ func handleFuncOptsF32(expShape Shape, o DataOrder, opts ...FuncOpt) (reuse Dens
 			err = errors.Errorf("Cannot reuse a different type of Tensor in a *Dense-Scalar operation. Reuse is of %T", reuseT)
 			return
 		}
+		if hasGaps(reuse) {
+			returnOpOpt(fo)
+			err = checkReuseWithGaps(reuse, expShape)
+			return
+		}
+
 		if reuse.len() != expShape.TotalSize() && !expShape.IsScalar() {
 			returnOpOpt(fo)
 			err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)

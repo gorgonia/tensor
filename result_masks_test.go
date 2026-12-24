@@ -88,9 +88,6 @@ func TestResultMasks(t *testing.T) {
 						continue
 					}
 					for _, how := range []string{"safe", "unsafe", "reuse", "masked reuse", "incr", "masked incr"} {
-						if layoutB == "view" && how != "safe" && how != "unsafe" {
-							continue // slices with gaps cannot be reused yet
-						}
 						id := fmt.Sprintf("%v of %v and %v, mask=%v, %v", op.name, layoutA, layoutB, m.name, how)
 						a, b := tensor(layoutA, fa, m.a), tensor(layoutB, fb, m.b)
 						old := func(int) float64 { return 100 }

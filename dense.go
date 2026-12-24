@@ -121,20 +121,31 @@ func (t *Dense) DataSize() int {
 // Engine returns the execution engine associated with this Tensor
 func (t *Dense) Engine() Engine { return t.e }
 
-// Reshape reshapes a *Dense. If the tensors need to be materialized (either it's a view or transpose), it will be materialized before the reshape happens
+// Reshape changes the shape of t in place. The new shape needs to have the same number of elements.
+//
+// A slice whose elements are not next to each other in memory still shares its memory with the original tensor if strides
+// can describe the new shape, such as when axes of size 1 are added. Otherwise its elements are copied, and t does not
+// share them with the original tensor any more. This is what the reshape function of PyTorch does.
 func (t *Dense) Reshape(dims ...int) error {
 	if t.Shape().TotalSize() != Shape(dims).TotalSize() {
 		return errors.Errorf("Cannot reshape %v into %v", t.Shape(), dims)
-	}
-
-	if t.viewOf != 0 && t.o.IsNotContiguous() {
-		return errors.Errorf(methodNYI, "Reshape", "non-contiguous views")
 	}
 
 	if !t.old.IsZero() {
 		if err := t.Transpose(); err != nil {
 			return err
 		}
+	}
+	if t.viewOf != 0 && t.o.IsNotContiguous() {
+		if strides, ok := reshapedStrides(t.Shape(), t.Strides(), dims, t.o.IsColMajor()); ok {
+			t.AP = MakeAP(Shape(dims).Clone(), strides, t.o, t.Δ)
+			return nil
+		}
+		// the memory between the elements belongs to another tensor, so they cannot be moved
+		if err := t.pack(); err != nil {
+			return err
+		}
+		t.viewOf = 0
 	}
 	if err := t.compact(); err != nil {
 		return err
@@ -143,13 +154,65 @@ func (t *Dense) Reshape(dims ...int) error {
 	return t.reshape(dims...)
 }
 
+// reshapedStrides returns the strides with which the elements of a tensor can be used in another shape of the same size,
+// without moving them. It returns false if there are no such strides.
+func reshapedStrides(shape Shape, strides []int, dims []int, colMajor bool) ([]int, bool) {
+	if Shape(dims).TotalSize() == 0 || len(strides) != len(shape) {
+		return nil, false
+	}
+	// the i-th axis, starting with the one that changes the fastest
+	at := func(i, n int) int {
+		if colMajor {
+			return i
+		}
+		return n - 1 - i
+	}
+
+	retVal := make([]int, len(dims))
+	next := 0 // axis of dims
+	for i := 0; i < len(shape); {
+		// join axes, as long as the elements of the next one continue where the elements of this one end
+		axis := at(i, len(shape))
+		if i++; shape[axis] == 1 {
+			continue
+		}
+		stride, size := strides[axis], shape[axis]
+		for ; i < len(shape); i++ {
+			axis = at(i, len(shape))
+			if shape[axis] == 1 {
+				continue
+			}
+			if strides[axis] != stride*size {
+				break
+			}
+			size *= shape[axis]
+		}
+		// and split them into the new axes
+		for used := 1; used < size; next++ {
+			axis = at(next, len(dims))
+			retVal[axis] = stride * used
+			if used *= dims[axis]; size%used != 0 {
+				return nil, false
+			}
+		}
+	}
+	for ; next < len(dims); next++ { // these have a size of 1
+		retVal[at(next, len(dims))] = 1
+	}
+	return retVal, true
+}
+
 // compact removes the gaps between the elements of a tensor that is not a view. A copy of a non-contiguous view has the
 // same layout as the view, so it has gaps too. This includes the results of operations on such a view.
 func (t *Dense) compact() error {
 	if t.viewOf != 0 || t.IsScalar() || t.len() == t.Shape().TotalSize() {
 		return nil
 	}
+	return t.pack()
+}
 
+// pack copies the elements and the mask of t to new memory, in which there are no gaps between them.
+func (t *Dense) pack() error {
 	opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e)}
 	if t.o.IsColMajor() {
 		opts = append(opts, AsFortran(nil))
