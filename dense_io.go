@@ -723,6 +723,12 @@ func (t *Dense) readCSV(r io.Reader, opts ...FuncOpt) (err error) {
 		cols = len(record)
 		rows++
 	}
+	if backing == nil {
+		// there are no rows
+		if backing, err = convFromStrs(as, nil, nil); err != nil {
+			return
+		}
+	}
 	t.fromSlice(backing)
 	t.AP.zero()
 	t.AP.SetShape(rows, cols)

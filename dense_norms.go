@@ -51,7 +51,8 @@ func (t *Dense) multiSVDNorm(rowAxis, colAxis int) (retVal *Dense, err error) {
 	return
 }
 
-// Norm returns the p-ordered norm of the *Dense, given the axes.
+// Norm returns the p-ordered norm of the *Dense, given the axes. The Frobenius norm along one axis is the norm of order 2,
+// and the nuclear norm needs two axes.
 //
 // This implementation is directly adapted from Numpy, which is licenced under a BSD-like licence, and can be found here: https://docs.scipy.org/doc/numpy-1.9.1/license.html
 func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
@@ -108,16 +109,10 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 	// simple case
 	if len(axes) == 0 {
 		if ord.IsUnordered() || (ord.IsFrobenius() && dims == 2) || (ord == Norm(2) && dims == 1) {
-			backup := unmasked.AP
-			ap := makeAP(1)
-			defer ap.zero()
-
-			ap.unlock()
-			ap.SetShape(unmasked.Size())
-			ap.lock()
-
-			unmasked.AP = ap
-			if ret, err = Dot(unmasked, unmasked); err != nil { // returns a scalar
+			// t keeps its shape, because other goroutines could be reading it
+			flat := &Dense{array: unmasked.array, flag: unmasked.flag, e: unmasked.e, oe: unmasked.oe}
+			flat.AP = MakeAP(Shape{unmasked.Size()}, []int{1}, 0, 0)
+			if ret, err = Dot(flat, flat); err != nil { // returns a scalar
 				err = errors.Wrapf(err, opFail, "Norm-0")
 				return
 			}
@@ -131,7 +126,6 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 			case Float32:
 				retVal.SetF32(0, math32.Sqrt(retVal.GetF32(0)))
 			}
-			unmasked.AP = backup
 			if t.IsMasked() && t.MaskedAll().(bool) {
 				retVal.mask = []bool{true}
 			}
@@ -146,9 +140,12 @@ func (t *Dense) Norm(ord NormOrder, axes ...int) (retVal *Dense, err error) {
 
 	switch len(axes) {
 	case 1:
+		if ord.IsNuclear() {
+			return nil, errors.New("The nuclear norm is only defined for matrices")
+		}
 		cloned := t.Clone().(*Dense)
 		switch {
-		case ord.IsUnordered() || ord == Norm(2):
+		case ord.IsUnordered() || ord.IsFrobenius() || ord == Norm(2):
 			if ret, err = Square(cloned); err != nil {
 				return
 			}

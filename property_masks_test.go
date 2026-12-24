@@ -173,7 +173,7 @@ func checkMasks(t testing.TB, data []byte) {
 		}
 		err = compare(T, want, 0)
 		if err == nil {
-			err = p.outside()
+			err = p.changes(true)
 		}
 		p = nil
 	case "Apply":
@@ -202,19 +202,16 @@ func checkMasks(t testing.TB, data []byte) {
 			}
 		}
 	case "Norm":
-		ord := []NormOrder{UnorderedNorm(), Norm(1), Norm(2), InfNorm(), NegInfNorm(), Norm(3)}[c.intn(6)]
+		ord := []NormOrder{UnorderedNorm(), Norm(1), Norm(2), InfNorm(), NegInfNorm(), Norm(3), FrobeniusNorm(), NuclearNorm()}[c.intn(8)]
 		axis := c.intn(dims)
 		desc = fmt.Sprintf("Norm %v along %d", ord, axis)
 		s := append(append(Shape{}, shape[:axis]...), shape[axis+1:]...)
 		want := model{dt: dt, shape: s, vals: make([]interface{}, s.TotalSize())}
-		if shape[axis] == 0 {
-			return // the maximum of nothing
-		}
 		for i := range want.vals {
 			coords := coordsOf(s, i)
 			sum, largest, smallest := 0.0, 0.0, math.Inf(1)
 			pow := 2.0
-			if !ord.IsUnordered() && !ord.IsInf(0) {
+			if !ord.IsUnordered() && !ord.IsFrobenius() && !ord.IsInf(0) {
 				pow = float64(ord)
 			}
 			for k := 0; k < shape[axis]; k++ {
@@ -235,7 +232,13 @@ func checkMasks(t testing.TB, data []byte) {
 		}
 		var got Tensor
 		got, err, panicked = catchPanic(func() (Tensor, error) { return T.Norm(ord, axis) })
-		if err == nil && panicked == nil {
+		switch wantErr := ord.IsNuclear() || ord.IsInf(0) && shape[axis] == 0; {
+		case panicked != nil:
+		case wantErr && err != nil:
+			err = nil // the nuclear norm of vectors, or the maximum of nothing
+		case wantErr:
+			err = fmt.Errorf("expected an error, got %v", got)
+		case err == nil:
 			err = compare(got, want, 1e-5)
 		}
 	case "Trace":
@@ -272,7 +275,15 @@ func checkMasks(t testing.TB, data []byte) {
 		}
 	case "ReadCSV":
 		if shape.TotalSize() == 0 {
-			return
+			// these files are empty, or have empty lines
+			_, err, panicked = catchPanic(func() (Tensor, error) {
+				got := new(Dense)
+				if err := got.ReadCSV(strings.NewReader(strings.Repeat("\n", shape[0])), As(dt)); err == nil && got.Size() > 0 {
+					return nil, fmt.Errorf("got %v from an empty file", got)
+				}
+				return nil, nil
+			})
+			break
 		}
 		var buf bytes.Buffer
 		for i, x := range m.vals {
@@ -306,6 +317,3 @@ func (p *placed) describe() string {
 	}
 	return p.layout
 }
-
-// outside checks that the elements of the parent that are not part of the tensor did not change.
-func (p *placed) outside() error { return p.changes(true) }
