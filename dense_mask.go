@@ -140,3 +140,51 @@ func setRowMajorMask(t Tensor, mask []bool) {
 		d.mask[i] = mask != nil && mask[row]
 	}
 }
+
+// unmaskedDivisionErr drops the error of an integer division if all zeros that it was divided by are masked. The loops do not
+// always know the masks of both operands. A divisor of nil is a scalar zero.
+func unmaskedDivisionErr(err error, divisor Tensor, operands ...Tensor) error {
+	if _, ok := err.(interface{ Indices() []int }); !ok {
+		return err
+	}
+	var mask []bool // in row major order
+	for _, t := range operands {
+		d, ok := t.(DenseTensor)
+		if !ok || !isMasked(t) {
+			continue
+		}
+		operandMask := rowMajorMask(d)
+		if mask == nil {
+			mask = make([]bool, len(operandMask))
+		}
+		for i, masked := range operandMask {
+			mask[i] = mask[i] || masked
+		}
+	}
+	if mask == nil {
+		return err
+	}
+	if divisor == nil {
+		for _, masked := range mask {
+			if !masked {
+				return err
+			}
+		}
+		return nil
+	}
+	d, ok := divisor.(*Dense)
+	if !ok {
+		return err
+	}
+	it := newFlatIterator(&d.AP)
+	for _, masked := range mask {
+		i, itErr := it.Next()
+		if itErr != nil {
+			return err
+		}
+		if !masked && reflect.ValueOf(d.Get(i)).IsZero() {
+			return err
+		}
+	}
+	return nil
+}

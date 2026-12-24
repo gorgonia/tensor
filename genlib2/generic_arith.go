@@ -14,6 +14,18 @@ type GenericVecVecArith struct {
 	WithRecv      bool      // not many BinOps have this
 	Check         TypeClass // can be nil
 	CheckTemplate string
+
+	CheckIncrTemplate string // used instead of CheckTemplate if Incr is true
+}
+
+func (fn *GenericVecVecArith) checkTemplate() string {
+	if !fn.Incr {
+		return fn.CheckTemplate
+	}
+	if fn.CheckTemplate != "" && fn.CheckIncrTemplate == "" {
+		panic(fn.Name() + " needs a check for its increment loops too")
+	}
+	return fn.CheckIncrTemplate
 }
 
 func (fn *GenericVecVecArith) Name() string {
@@ -120,7 +132,7 @@ func (fn *GenericVecVecArith) WriteBody(w io.Writer) {
 	if fn.Check != nil && fn.Check(fn.Kind()) {
 		w.Write([]byte("var errs errorIndices\n"))
 	}
-	template.Must(T.New("check").Parse(fn.CheckTemplate))
+	template.Must(T.New("check").Parse(fn.checkTemplate()))
 
 	lb := LoopBody{
 		TypedOp: fn.TypedBinOp,
@@ -314,7 +326,7 @@ func (fn *GenericMixedArith) WriteBody(w io.Writer) {
 	if fn.Check != nil && fn.Check(fn.Kind()) {
 		w.Write([]byte("var errs errorIndices\n"))
 	}
-	template.Must(T.New("check").Parse(fn.CheckTemplate))
+	template.Must(T.New("check").Parse(fn.checkTemplate()))
 
 	lb := LoopBody{
 		TypedOp: fn.TypedBinOp,
@@ -399,9 +411,10 @@ func makeGenericVecVecAriths(tbo []TypedBinOp) (retVal []*GenericVecVecArith) {
 		fn := &GenericVecVecArith{
 			TypedBinOp: tb,
 		}
-		if tb.Name() == "Div" && !isFloatCmplx(tb.Kind()) {
+		if (tb.Name() == "Div" || tb.Name() == "Mod") && !isFloatCmplx(tb.Kind()) {
 			fn.Check = panicsDiv0
 			fn.CheckTemplate = check0
+			fn.CheckIncrTemplate = check0Incr
 		}
 
 		retVal = append(retVal, fn)
@@ -421,9 +434,10 @@ func makeGenericMixedAriths(tbo []TypedBinOp) (retVal []*GenericMixedArith) {
 				TypedBinOp: tb,
 			},
 		}
-		if tb.Name() == "Div" && !isFloatCmplx(tb.Kind()) {
+		if (tb.Name() == "Div" || tb.Name() == "Mod") && !isFloatCmplx(tb.Kind()) {
 			fn.Check = panicsDiv0
 			fn.CheckTemplate = check0
+			fn.CheckIncrTemplate = check0Incr
 		}
 		retVal = append(retVal, fn)
 	}

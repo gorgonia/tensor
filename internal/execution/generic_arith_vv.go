@@ -559,84 +559,214 @@ func VecPowC128(a []complex128, b []complex128) {
 	}
 }
 
-func VecModI(a []int, b []int) {
+func VecModI(a []int, b []int) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModI8(a []int8, b []int8) {
+func VecModI8(a []int8, b []int8) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModI16(a []int16, b []int16) {
+func VecModI16(a []int16, b []int16) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModI32(a []int32, b []int32) {
+func VecModI32(a []int32, b []int32) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModI64(a []int64, b []int64) {
+func VecModI64(a []int64, b []int64) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModU(a []uint, b []uint) {
+func VecModU(a []uint, b []uint) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModU8(a []uint8, b []uint8) {
+func VecModU8(a []uint8, b []uint8) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModU16(a []uint16, b []uint16) {
+func VecModU16(a []uint16, b []uint16) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModU32(a []uint32, b []uint32) {
+func VecModU32(a []uint32, b []uint32) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func VecModU64(a []uint64, b []uint64) {
+func VecModU64(a []uint64, b []uint64) (err error) {
 	a = a[:]
 	b = b[:len(a)]
+	var errs errorIndices
 	for i := range a {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			a[i] = 0
+			continue
+		}
 		a[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func VecModF32(a []float32, b []float32) { vecf32.Mod(a, b) }
@@ -988,7 +1118,6 @@ func DivIncrI(a []int, b []int, incr []int) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1010,7 +1139,6 @@ func DivIncrI8(a []int8, b []int8, incr []int8) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1032,7 +1160,6 @@ func DivIncrI16(a []int16, b []int16, incr []int16) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1054,7 +1181,6 @@ func DivIncrI32(a []int32, b []int32, incr []int32) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1076,7 +1202,6 @@ func DivIncrI64(a []int64, b []int64, incr []int64) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1098,7 +1223,6 @@ func DivIncrU(a []uint, b []uint, incr []uint) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1120,7 +1244,6 @@ func DivIncrU8(a []uint8, b []uint8, incr []uint8) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1142,7 +1265,6 @@ func DivIncrU16(a []uint16, b []uint16, incr []uint16) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1164,7 +1286,6 @@ func DivIncrU32(a []uint32, b []uint32, incr []uint32) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1186,7 +1307,6 @@ func DivIncrU64(a []uint64, b []uint64, incr []uint64) (err error) {
 	for i := range incr {
 		if b[i] == 0 {
 			errs = append(errs, i)
-			incr[i] = 0
 			continue
 		}
 		incr[i] += a[i] / b[i]
@@ -1240,94 +1360,214 @@ func PowIncrC128(a []complex128, b []complex128, incr []complex128) {
 	}
 }
 
-func ModIncrI(a []int, b []int, incr []int) {
+func ModIncrI(a []int, b []int, incr []int) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrI8(a []int8, b []int8, incr []int8) {
+func ModIncrI8(a []int8, b []int8, incr []int8) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrI16(a []int16, b []int16, incr []int16) {
+func ModIncrI16(a []int16, b []int16, incr []int16) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrI32(a []int32, b []int32, incr []int32) {
+func ModIncrI32(a []int32, b []int32, incr []int32) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrI64(a []int64, b []int64, incr []int64) {
+func ModIncrI64(a []int64, b []int64, incr []int64) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrU(a []uint, b []uint, incr []uint) {
+func ModIncrU(a []uint, b []uint, incr []uint) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrU8(a []uint8, b []uint8, incr []uint8) {
+func ModIncrU8(a []uint8, b []uint8, incr []uint8) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrU16(a []uint16, b []uint16, incr []uint16) {
+func ModIncrU16(a []uint16, b []uint16, incr []uint16) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrU32(a []uint32, b []uint32, incr []uint32) {
+func ModIncrU32(a []uint32, b []uint32, incr []uint32) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModIncrU64(a []uint64, b []uint64, incr []uint64) {
+func ModIncrU64(a []uint64, b []uint64, incr []uint64) (err error) {
 	a = a[:]
 	b = b[:len(a)]
 	incr = incr[:len(a)]
+	var errs errorIndices
 	for i := range incr {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			continue
+		}
 		incr[i] += a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIncrF32(a []float32, b []float32, incr []float32) { vecf32.IncrMod(a, b, incr) }
@@ -2612,6 +2852,7 @@ func PowIterC128(a []complex128, b []complex128, ait Iterator, bit Iterator) (er
 }
 
 func ModIterI(a []int, b []int, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2624,13 +2865,25 @@ func ModIterI(a []int, b []int, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterI8(a []int8, b []int8, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2643,13 +2896,25 @@ func ModIterI8(a []int8, b []int8, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterI16(a []int16, b []int16, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2662,13 +2927,25 @@ func ModIterI16(a []int16, b []int16, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterI32(a []int32, b []int32, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2681,13 +2958,25 @@ func ModIterI32(a []int32, b []int32, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterI64(a []int64, b []int64, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2700,13 +2989,25 @@ func ModIterI64(a []int64, b []int64, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterU(a []uint, b []uint, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2719,13 +3020,25 @@ func ModIterU(a []uint, b []uint, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterU8(a []uint8, b []uint8, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2738,13 +3051,25 @@ func ModIterU8(a []uint8, b []uint8, ait Iterator, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterU16(a []uint16, b []uint16, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2757,13 +3082,25 @@ func ModIterU16(a []uint16, b []uint16, ait Iterator, bit Iterator) (err error) 
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterU32(a []uint32, b []uint32, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2776,13 +3113,25 @@ func ModIterU32(a []uint32, b []uint32, ait Iterator, bit Iterator) (err error) 
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterU64(a []uint64, b []uint64, ait Iterator, bit Iterator) (err error) {
+	var errs errorIndices
 	var i, j int
 	var validi, validj bool
 	for {
@@ -2795,10 +3144,21 @@ func ModIterU64(a []uint64, b []uint64, ait Iterator, bit Iterator) (err error) 
 			break
 		}
 		if validi && validj {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				a[i] = 0
+				continue
+			}
 			a[i] = a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterF32(a []float32, b []float32, ait Iterator, bit Iterator) (err error) {
@@ -3848,7 +4208,6 @@ func DivIterIncrI(a []int, b []int, incr []int, ait Iterator, bit Iterator, iit 
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -3883,7 +4242,6 @@ func DivIterIncrI8(a []int8, b []int8, incr []int8, ait Iterator, bit Iterator, 
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -3918,7 +4276,6 @@ func DivIterIncrI16(a []int16, b []int16, incr []int16, ait Iterator, bit Iterat
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -3953,7 +4310,6 @@ func DivIterIncrI32(a []int32, b []int32, incr []int32, ait Iterator, bit Iterat
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -3988,7 +4344,6 @@ func DivIterIncrI64(a []int64, b []int64, incr []int64, ait Iterator, bit Iterat
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4023,7 +4378,6 @@ func DivIterIncrU(a []uint, b []uint, incr []uint, ait Iterator, bit Iterator, i
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4058,7 +4412,6 @@ func DivIterIncrU8(a []uint8, b []uint8, incr []uint8, ait Iterator, bit Iterato
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4093,7 +4446,6 @@ func DivIterIncrU16(a []uint16, b []uint16, incr []uint16, ait Iterator, bit Ite
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4128,7 +4480,6 @@ func DivIterIncrU32(a []uint32, b []uint32, incr []uint32, ait Iterator, bit Ite
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4163,7 +4514,6 @@ func DivIterIncrU64(a []uint64, b []uint64, incr []uint64, ait Iterator, bit Ite
 		if validi && validj && validk {
 			if b[j] == 0 {
 				errs = append(errs, i)
-				incr[i] = 0
 				continue
 			}
 			incr[k] += a[i] / b[j]
@@ -4363,6 +4713,7 @@ func PowIterIncrC128(a []complex128, b []complex128, incr []complex128, ait Iter
 }
 
 func ModIterIncrI(a []int, b []int, incr []int, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4379,13 +4730,24 @@ func ModIterIncrI(a []int, b []int, incr []int, ait Iterator, bit Iterator, iit 
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrI8(a []int8, b []int8, incr []int8, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4402,13 +4764,24 @@ func ModIterIncrI8(a []int8, b []int8, incr []int8, ait Iterator, bit Iterator, 
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrI16(a []int16, b []int16, incr []int16, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4425,13 +4798,24 @@ func ModIterIncrI16(a []int16, b []int16, incr []int16, ait Iterator, bit Iterat
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrI32(a []int32, b []int32, incr []int32, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4448,13 +4832,24 @@ func ModIterIncrI32(a []int32, b []int32, incr []int32, ait Iterator, bit Iterat
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrI64(a []int64, b []int64, incr []int64, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4471,13 +4866,24 @@ func ModIterIncrI64(a []int64, b []int64, incr []int64, ait Iterator, bit Iterat
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrU(a []uint, b []uint, incr []uint, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4494,13 +4900,24 @@ func ModIterIncrU(a []uint, b []uint, incr []uint, ait Iterator, bit Iterator, i
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrU8(a []uint8, b []uint8, incr []uint8, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4517,13 +4934,24 @@ func ModIterIncrU8(a []uint8, b []uint8, incr []uint8, ait Iterator, bit Iterato
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrU16(a []uint16, b []uint16, incr []uint16, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4540,13 +4968,24 @@ func ModIterIncrU16(a []uint16, b []uint16, incr []uint16, ait Iterator, bit Ite
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrU32(a []uint32, b []uint32, incr []uint32, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4563,13 +5002,24 @@ func ModIterIncrU32(a []uint32, b []uint32, incr []uint32, ait Iterator, bit Ite
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrU64(a []uint64, b []uint64, incr []uint64, ait Iterator, bit Iterator, iit Iterator) (err error) {
+	var errs errorIndices
 	var i, j, k int
 	var validi, validj, validk bool
 	for {
@@ -4586,10 +5036,20 @@ func ModIterIncrU64(a []uint64, b []uint64, incr []uint64, ait Iterator, bit Ite
 			break
 		}
 		if validi && validj && validk {
+			if b[j] == 0 {
+				errs = append(errs, i)
+				continue
+			}
 			incr[k] += a[i] % b[j]
 		}
 	}
-	return
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModIterIncrF32(a []float32, b []float32, incr []float32, ait Iterator, bit Iterator, iit Iterator) (err error) {
@@ -5256,84 +5716,214 @@ func PowRecvC128(a []complex128, b []complex128, recv []complex128) {
 	}
 }
 
-func ModRecvI(a []int, b []int, recv []int) {
+func ModRecvI(a []int, b []int, recv []int) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvI8(a []int8, b []int8, recv []int8) {
+func ModRecvI8(a []int8, b []int8, recv []int8) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvI16(a []int16, b []int16, recv []int16) {
+func ModRecvI16(a []int16, b []int16, recv []int16) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvI32(a []int32, b []int32, recv []int32) {
+func ModRecvI32(a []int32, b []int32, recv []int32) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvI64(a []int64, b []int64, recv []int64) {
+func ModRecvI64(a []int64, b []int64, recv []int64) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvU(a []uint, b []uint, recv []uint) {
+func ModRecvU(a []uint, b []uint, recv []uint) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvU8(a []uint8, b []uint8, recv []uint8) {
+func ModRecvU8(a []uint8, b []uint8, recv []uint8) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvU16(a []uint16, b []uint16, recv []uint16) {
+func ModRecvU16(a []uint16, b []uint16, recv []uint16) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvU32(a []uint32, b []uint32, recv []uint32) {
+func ModRecvU32(a []uint32, b []uint32, recv []uint32) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
-func ModRecvU64(a []uint64, b []uint64, recv []uint64) {
+func ModRecvU64(a []uint64, b []uint64, recv []uint64) (err error) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
+	var errs errorIndices
 	for i := range recv {
+		if b[i] == 0 {
+			errs = append(errs, i)
+			recv[i] = 0
+			continue
+		}
 		recv[i] = a[i] % b[i]
 	}
+	if err != nil {
+		return
+	}
+	if len(errs) > 0 {
+		return errs
+	}
+	return nil
 }
 
 func ModRecvF32(a []float32, b []float32, recv []float32) {

@@ -130,6 +130,13 @@ const (
 	}
 	`
 
+	// nothing is added to the increment
+	check0Incr = `if {{.Right}} == 0 {
+		errs = append(errs, i)
+		continue
+	}
+	`
+
 	maskCheck = `if mask[i] {
 		continue
 	}

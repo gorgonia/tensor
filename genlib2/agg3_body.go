@@ -293,6 +293,7 @@ const denseArithReuseMutationTestRaw = `mut := func(a, b *Dense, reuseA bool) bo
 
 
 	{{template "callVanilla" .}}
+	correctErr := err
 	we, willFailEq := willerr(a, {{.TypeClassName}}, {{.EqFailTypeClassName}})
 	_, ok := a.Engine().({{interfaceName .Name}}); we = we || !ok
 
@@ -307,6 +308,9 @@ const denseArithReuseMutationTestRaw = `mut := func(a, b *Dense, reuseA bool) bo
 		reuse = b
 	}
 
+	if correctErr != nil && !we { // such as a division of integers by zero
+		return err != nil
+	}
 
 	if err, retEarly := qcErrCheck(t, "{{.Name}}", a, b, we, err); retEarly{
 		if err != nil {
