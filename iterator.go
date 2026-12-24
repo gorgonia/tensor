@@ -372,7 +372,9 @@ func (it *FlatIterator) colMajorNDPrevious() (int, error) {
 // change the state of the iterator
 func (it *FlatIterator) Coord() []int { return it.track }
 
-// Slice is a convenience function that augments
+// Slice returns the indices of the elements that a slice selects. The iterator is done afterwards.
+//
+// Unlike in the Slice method of tensors, negative steps are allowed. They select from the reversed order.
 func (it *FlatIterator) Slice(sli Slice) (retVal []int, err error) {
 	var next int
 	var nexts []int
@@ -384,13 +386,15 @@ func (it *FlatIterator) Slice(sli Slice) (retVal []int, err error) {
 	}
 
 	if sli == nil {
-		retVal = nexts
-		return
+		return nexts, nil
 	}
 
 	start := sli.Start()
 	end := sli.End()
 	step := sli.Step()
+	if step == 0 {
+		step = 1 // it is a single index
+	}
 
 	// sanity checks
 	if err = CheckSlice(sli, len(nexts)); err != nil {

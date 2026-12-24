@@ -273,3 +273,87 @@ func TestFlatSparseIterator_layouts(t *testing.T) {
 		checkIterator(t, x.Iterator(), steps)
 	}
 }
+
+func TestFlatIterator_sliceLayouts(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for _, shape := range []Shape{{6}, {6, 1}, {2, 3}, {3, 2, 2}} {
+		for i := 0; i < 20; i++ {
+			x := randomLayout(t, r, shape)
+			var all []int
+			for _, coord := range visitedCoords(shape) {
+				all = append(all, indexIn(x, coord))
+			}
+			size := len(all)
+			for _, c := range []struct {
+				slice Slice
+				want  []int
+			}{
+				{nil, all},
+				{ss(0), all[:1]},
+				{ss(size - 1), all[size-1:]},
+				{S(2), all[2:3]},
+				{makeRS(1, 4), all[1:4]},
+				{makeRS(0, 6, 4), []int{all[0], all[4]}},
+				{makeRS(3, size+5), all[3:]},
+				{makeRS(2, 2), nil},
+				{makeRS(1, 3, -1), []int{all[size-2], all[size-3]}},
+			} {
+				it := FlatIteratorFromDense(x)
+				got, err := it.Slice(c.slice)
+				require.NoError(t, err, "%v", c.slice)
+				require.Equal(t, c.want, got, "%v", c.slice)
+				require.True(t, it.Done(), "%v", c.slice)
+			}
+			for _, s := range []Slice{ss(size), makeRS(3, 1), makeRS(1, 4, 0), makeRS(-1, 2)} {
+				_, err := FlatIteratorFromDense(x).Slice(s)
+				require.Error(t, err, "%v", s)
+			}
+		}
+	}
+}
+
+// Iterators can be started again, and turned around, before they are done.
+func TestFlatIterator_restart(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for _, shape := range []Shape{{}, {5}, {1, 5}, {5, 1}, {3, 4}, {2, 1, 3}, {2, 3, 2, 2}} {
+		for i := 0; i < 20; i++ {
+			x := randomLayout(t, r, shape)
+			var forward []int
+			for _, coord := range visitedCoords(shape) {
+				forward = append(forward, indexIn(x, coord))
+			}
+			backward := slices.Clone(forward)
+			slices.Reverse(backward)
+
+			it := FlatIteratorFromDense(x)
+			check := func(want []int, how string) {
+				t.Helper()
+				var got []int
+				for i, err := it.Next(); err == nil; i, err = it.Next() {
+					got = append(got, i)
+				}
+				require.Equal(t, want, got, how)
+				require.True(t, it.Done(), how)
+			}
+			check(forward, "new")
+			it.Reset()
+			it.Next()
+			it.Reset()
+			check(forward, "reset after one")
+			it.Reset()
+			it.Next()
+			it.SetReverse()
+			check(backward, "turned around")
+			it.Reset()
+			check(backward, "reset")
+			it.SetForward()
+			check(forward, "turned around again")
+			it.Reset()
+			var got []int
+			for i := range it.Chan() {
+				got = append(got, i)
+			}
+			require.Equal(t, forward, got, "channel")
+		}
+	}
+}
