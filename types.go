@@ -22,8 +22,20 @@ func (dt Dtype) Apply(hm.Subs) hm.Substitutable                { return dt }
 func (dt Dtype) FreeTypeVar() hm.TypeVarSet                    { return nil }
 func (dt Dtype) Normalize(k, v hm.TypeVarSet) (hm.Type, error) { return dt, nil }
 func (dt Dtype) Types() hm.Types                               { return nil }
-func (dt Dtype) Format(s fmt.State, c rune)                    { fmt.Fprintf(s, "%s", dt.Name()) }
 func (dt Dtype) Eq(other hm.Type) bool                         { return other == dt }
+
+// Format writes the name of the type. Types without one, such as []int, are written like in Go.
+func (dt Dtype) Format(s fmt.State, c rune) {
+	if dt.Type == nil {
+		fmt.Fprint(s, "<nil>")
+		return
+	}
+	name := dt.Name()
+	if name == "" {
+		name = dt.String()
+	}
+	fmt.Fprint(s, name)
+}
 
 var numpyDtypes map[Dtype]string
 var reverseNumpyDtypes map[string]Dtype

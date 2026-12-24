@@ -265,8 +265,24 @@ func (t *Dense) gobDecode(p []byte) (err error) {
 		data = sliceOfScalar(data) // the Data() of a scalar is not a slice
 	}
 
+	if reflect.ValueOf(data).Kind() != reflect.Slice {
+		return errors.Errorf("Expected a slice for the shape %v. Got a %T", shape, data)
+	}
 	t.fromSlice(data)
-	t.addMask(mask)
+	if len(shape) > 0 {
+		size, err := sizeWithin(shape, t.len())
+		if err != nil {
+			return err
+		}
+		if err := t.checkSerializedStrides(size); err != nil {
+			return err
+		}
+	}
+	if len(mask) > 0 {
+		if err := t.setSerializedMask(mask); err != nil {
+			return err
+		}
+	}
 	t.fix()
 	if t.e == nil {
 		t.e = StdEng{}
@@ -580,7 +596,13 @@ func (t *Dense) FBDecode(buf []byte) error {
 	return t.load(func(loaded *Dense) error { return loaded.fbDecode(buf) })
 }
 
-func (t *Dense) fbDecode(buf []byte) error {
+func (t *Dense) fbDecode(buf []byte) (err error) {
+	defer func() {
+		if r := recover(); r != nil { // reading damaged data panics
+			err = errors.Errorf("The data is not a valid FlatBuffer: %v", r)
+		}
+	}()
+
 	serialized := fb.GetRootAsMaskedDense(buf, 0) // it can also read a Dense table, which has the same fields except for the mask
 
 	o := serialized.O()
@@ -607,21 +629,20 @@ func (t *Dense) fbDecode(buf []byte) error {
 		t.Δ = Symmetric
 	}
 
+	if n := len(buf) / 4; serialized.ShapeLength() > n || serialized.StridesLength() > n { // they have 4 bytes for each axis
+		return errors.New("There is not enough data for the shape and the strides")
+	}
 	t.shape = Shape(BorrowInts(serialized.ShapeLength()))
 	for i := 0; i < serialized.ShapeLength(); i++ {
 		t.shape[i] = int(int32(serialized.Shape(i)))
 	}
 
 	t.strides = BorrowInts(serialized.StridesLength())
-	for i := 0; i < serialized.ShapeLength(); i++ {
+	for i := 0; i < serialized.StridesLength(); i++ {
 		t.strides[i] = int(serialized.Strides(i))
 	}
-	typ := string(serialized.Type())
-	for _, dt := range allTypes.set {
-		if dt.String() == typ {
-			t.t = dt
-			break
-		}
+	if err := t.prepareSerialized(string(serialized.Type()), serialized.DataBytes()); err != nil {
+		return err
 	}
 
 	if t.e == nil {
@@ -634,6 +655,9 @@ func (t *Dense) fbDecode(buf []byte) error {
 		return err
 	}
 	if n := serialized.MaskLength(); n > 0 {
+		if n != t.len() {
+			return errors.Errorf("Expected a mask of %d elements. Got %d", t.len(), n)
+		}
 		mask := make([]bool, n)
 		for i := range mask {
 			mask[i] = serialized.Mask(i) != 0
@@ -717,12 +741,8 @@ func (t *Dense) pbDecode(buf []byte) error {
 		t.o = MakeDataOrder(ColMajor, NonContiguous)
 	}
 	t.Δ = Triangle(toSerialize.T)
-	typ := string(toSerialize.Type)
-	for _, dt := range allTypes.set {
-		if dt.String() == typ {
-			t.t = dt
-			break
-		}
+	if err := t.prepareSerialized(toSerialize.Type, toSerialize.Data); err != nil {
+		return err
 	}
 
 	if t.e == nil {
