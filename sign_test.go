@@ -19,6 +19,17 @@ func TestSign_specialValues(t *testing.T) {
 		assert.Equal(t, math.Float64bits(want[i]), math.Float64bits(got), "sign of %v: %v", values[i], got)
 	}
 
+	// masked tensors use iterators
+	mask := make([]bool, len(values))
+	mask[1] = true
+	ret, err = Sign(New(WithBacking(values, mask)))
+	require.NoError(t, err)
+	for i, got := range ret.Data().([]float64) {
+		if !mask[i] {
+			assert.Equal(t, math.Float64bits(want[i]), math.Float64bits(got), "sign of %v in a masked tensor: %v", values[i], got)
+		}
+	}
+
 	float32s := []float32{3, -3, float32(math.Inf(-1)), -math.SmallestNonzeroFloat32, 0}
 	ret, err = Sign(New(WithBacking(float32s)))
 	require.NoError(t, err)
