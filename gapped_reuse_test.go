@@ -230,3 +230,85 @@ func TestReuse_viewsWithGaps_shape(t *testing.T) {
 		}
 	}
 }
+
+// The operands can be the slice that the result is written to, or overlap it. They have to be read before they are
+// overwritten.
+func TestReuse_viewsWithGaps_overlap(t *testing.T) {
+	ops := map[string]func(a, b Tensor, opts ...FuncOpt) (Tensor, error){
+		"Sub":        func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return Sub(a, b, opts...) },
+		"scalar Sub": func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return Sub(10.0, b, opts...) },
+		"MaxBetween": func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return MaxBetween(a, b, opts...) },
+		"Gt": func(a, b Tensor, opts ...FuncOpt) (Tensor, error) {
+			return Gt(a, b, append(opts, AsSameType())...)
+		},
+		"Square":   func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return Square(b, opts...) },
+		"SoftMax":  func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return SoftMax(b, 0, opts...) },
+		"SoftMaxB": func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return SoftMaxB(a, b, 1, opts...) },
+	}
+	type slices [2]Slice
+	dest := slices{makeRS(1, 4), makeRS(1, 5)}
+	operands := map[string]slices{
+		"the same slice":   dest,
+		"one row before":   {makeRS(0, 3), makeRS(1, 5)},
+		"one row after":    {makeRS(2, 5), makeRS(1, 5)},
+		"one column after": {makeRS(1, 4), makeRS(2, 6)},
+		"diagonal":         {makeRS(0, 3), makeRS(0, 4)},
+	}
+	for name, op := range ops {
+		for nameA, slicesA := range operands {
+			for nameB, slicesB := range operands {
+				for _, colMajor := range []bool{false, true} {
+					id := fmt.Sprintf("%v, a is %v, b is %v, col major=%v", name, nameA, nameB, colMajor)
+					newParent := func() *Dense {
+						opts := []ConsOpt{WithShape(5, 6), Of(Float64)}
+						if colMajor {
+							opts = append(opts, AsFortran(nil))
+						}
+						parent := New(opts...)
+						for i := range parent.Float64s() {
+							parent.Float64s()[i] = float64(i * 7 % 11)
+						}
+						return parent
+					}
+					slice := func(parent *Dense, s slices) Tensor {
+						view, err := parent.Slice(s[:]...)
+						if err != nil {
+							t.Fatal(err)
+						}
+						return view
+					}
+
+					// the same operation with tensors that do not overlap, written to the slice of another tensor
+					want := newParent()
+					result, err := op(slice(newParent(), slicesA), slice(newParent(), slicesB))
+					if err != nil {
+						t.Fatalf("%v: %v", id, err)
+					}
+					for r := 0; r < 3; r++ {
+						for c := 0; c < 4; c++ {
+							x, err := result.At(r, c)
+							if err != nil {
+								t.Fatal(err)
+							}
+							if err = want.SetAt(x, r+1, c+1); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+
+					parent := newParent()
+					if _, err = op(slice(parent, slicesA), slice(parent, slicesB), WithReuse(slice(parent, dest))); err != nil {
+						t.Errorf("%v: %v", id, err)
+						continue
+					}
+					for i, x := range parent.Float64s() {
+						if math.Abs(x-want.Float64s()[i]) > 1e-12 {
+							t.Errorf("%v: want\n%v\ngot\n%v", id, want, parent)
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+}
