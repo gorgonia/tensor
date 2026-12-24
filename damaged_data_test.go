@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"testing"
 
@@ -137,4 +138,56 @@ func TestDtype_Format(t *testing.T) {
 	assert.Equal(t, "float64", fmt.Sprintf("%v", Float64))
 	assert.Equal(t, "[]int", fmt.Sprintf("%v", New(WithBacking([][]int{{1}, nil})).Dtype()))
 	assert.Equal(t, "<nil>", fmt.Sprintf("%v", Dtype{}))
+}
+
+// Each of these is damaged in one place, and has to be an error.
+func TestPBDecode_invalid(t *testing.T) {
+	const huge = math.MaxInt32
+	valid := func() pb.MaskedDense {
+		T := New(WithShape(2, 3), WithBacking(Range(Int16, 0, 6)))
+		T.ResetMask(false)
+		data, err := T.PBEncode()
+		require.NoError(t, err)
+		var retVal pb.MaskedDense
+		require.NoError(t, retVal.Unmarshal(data))
+		return retVal
+	}
+	for name, damage := range map[string]func(d *pb.MaskedDense){
+		"negative size":      func(d *pb.MaskedDense) { d.Shape[0] = -2 },
+		"two negative sizes": func(d *pb.MaskedDense) { d.Shape[0], d.Shape[1] = -2, -3 },
+		"negative and empty": func(d *pb.MaskedDense) { d.Shape[0], d.Shape[1], d.Data, d.Mask = 0, -3, nil, nil },
+		"larger shape":       func(d *pb.MaskedDense) { d.Shape[0] = 3 },
+		"smaller shape":      func(d *pb.MaskedDense) { d.Shape[0] = 1 },
+		"empty shape":        func(d *pb.MaskedDense) { d.Shape[0] = 0 },
+		"huge shape":         func(d *pb.MaskedDense) { d.Shape = []int32{huge, huge} },
+		"size that overflows": func(d *pb.MaskedDense) { // to 0
+			d.Shape, d.Strides, d.Data, d.Mask = []int32{1 << 16, 1 << 16, 1 << 16, 1 << 16}, []int32{1, 1, 1, 1}, nil, nil
+		},
+		"no data":              func(d *pb.MaskedDense) { d.Data = nil },
+		"half an element":      func(d *pb.MaskedDense) { d.Data = d.Data[:11] },
+		"additional byte":      func(d *pb.MaskedDense) { d.Data = append(d.Data, 0) },
+		"zero stride":          func(d *pb.MaskedDense) { d.Strides[1] = 0 },
+		"negative stride":      func(d *pb.MaskedDense) { d.Strides[0] = -3 },
+		"stride past the end":  func(d *pb.MaskedDense) { d.Strides[0] = 4 },
+		"huge stride":          func(d *pb.MaskedDense) { d.Strides[1] = huge },
+		"one stride":           func(d *pb.MaskedDense) { d.Strides = d.Strides[:1] },
+		"three strides":        func(d *pb.MaskedDense) { d.Strides = append(d.Strides, 1) },
+		"type of another size": func(d *pb.MaskedDense) { d.Type = "float64" },
+		"unknown type":         func(d *pb.MaskedDense) { d.Type = "int17" },
+		"strings":              func(d *pb.MaskedDense) { d.Type = "string"; d.Data = d.Data[:5] },
+		"short mask":           func(d *pb.MaskedDense) { d.Mask = d.Mask[:5] },
+	} {
+		d := valid()
+		damage(&d)
+		data, err := d.Marshal()
+		require.NoError(t, err)
+		read := New(WithBacking([]int{1, 2}))
+		assert.Error(t, read.PBDecode(data), name)
+		assert.Equal(t, []int{1, 2}, read.Data(), name)
+	}
+
+	d := valid()
+	data, err := d.Marshal()
+	require.NoError(t, err)
+	require.NoError(t, new(Dense).PBDecode(data), "without damage")
 }
