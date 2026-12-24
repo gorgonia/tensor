@@ -91,7 +91,7 @@ func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	return
 }
 
-// At returns the value at the given coordinate
+// At returns the value at the given coordinate. Negative coordinates count from the end, so -1 is the last element of an axis.
 func (t *Dense) At(coords ...int) (interface{}, error) {
 	if !t.IsNativelyAccessible() {
 		return nil, errors.Errorf(inaccessibleData, t)
@@ -143,8 +143,7 @@ func (t *Dense) SetAt(v interface{}, coords ...int) error {
 	if err != nil {
 		return errors.Wrap(err, "SetAt()")
 	}
-	t.Set(at, v)
-	return nil
+	return errors.Wrap(t.setValue(at, v), "SetAt()")
 }
 
 // SetMaskAtDataIndex set the value of the mask at a given index
@@ -360,7 +359,24 @@ func (t *Dense) transposeIndex(i int, transposePat, strides []int) int {
 // For a 2D ndarray, ndarray.at(i,j) is
 //		at = ndarray.strides[0]*i + ndarray.strides[1]*j
 // This is of course, extensible to any number of dimensions.
+//
+// Negative coordinates count from the end of their axis, so -1 is the last element.
 func (t *Dense) at(coords ...int) (at int, err error) {
+	copied := false
+	for i, coord := range coords {
+		if coord >= 0 || i >= t.Dims() {
+			continue
+		}
+		size := t.Shape()[i]
+		if coord+size < 0 {
+			return -1, errors.Errorf(indexOOBAxis, coord, i, size)
+		}
+		if !copied { // coords can belong to the caller
+			coords = append([]int(nil), coords...)
+			copied = true
+		}
+		coords[i] = coord + size
+	}
 	return Ltoi(t.Shape(), t.Strides(), coords...)
 }
 

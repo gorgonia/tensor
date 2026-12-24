@@ -4,6 +4,8 @@ import (
 	"github.com/pkg/errors"
 )
 
+// AllAxes makes Argmax, Argmin and Repeat work on the flattened tensor. The reductions Sum, Max and Min do not use it: they
+// reduce all the axes if they are called without axes, and -1 is their last axis.
 const AllAxes int = -1
 
 // MinInt returns the lowest between two ints. If both are the  same it returns the first
@@ -93,7 +95,7 @@ func Ltoi(shape Shape, strides []int, coords ...int) (at int, err error) {
 		size := shape[i]
 
 		if coord >= size {
-			err = errors.Errorf(indexOOBAxis, i, coord, size)
+			err = errors.Errorf(indexOOBAxis, coord, i, size)
 			return
 		}
 
@@ -122,7 +124,7 @@ func Itol(i int, shape Shape, strides []int) (coords []int, err error) {
 		coord, i = divmod(i, strides[d])
 
 		if coord >= shape[d] {
-			err = errors.Errorf(indexOOBAxis, d, coord, shape[d])
+			err = errors.Errorf(indexOOBAxis, coord, d, shape[d])
 			// return
 		}
 

@@ -186,7 +186,7 @@ func (a array) Zero() {
 	for i := 0; i < l; i++ {
 		val := reflect.NewAt(a.t.Type, storage.ElementAt(i, unsafe.Pointer(&a.Header.Raw[0]), a.t.Size()))
 		val = reflect.Indirect(val)
-		val.Set(reflect.Zero(a.t))
+		val.Set(reflect.Zero(a.t.Type))
 	}
 }
 
@@ -380,15 +380,15 @@ func scalarPool(size uintptr) *sync.Pool {
 	return pool
 }
 
-func allocScalar(a interface{}) []byte {
+// allocScalar returns memory for the value of a. If it is pooled, then it has to be returned with freeScalar.
+func allocScalar(a interface{}) (bs []byte, pooled bool) {
 	atype := reflect.TypeOf(a)
 	if storage.HasPointers(atype) {
-		// the memory in the pool is not for a specific type, so the garbage collector would not see the pointers
-		return storage.Make(atype, 1)
+		// The memory in the pool is used for values of any type. The garbage collector would not see the pointers in it,
+		// and if this memory got into the pool, it would take the numbers that are written to it for pointers.
+		return storage.Make(atype, 1), false
 	}
-	size := atype.Size()
-	pool := scalarPool(size)
-	return pool.Get().([]byte)
+	return scalarPool(atype.Size()).Get().([]byte), true
 }
 
 func freeScalar(bs []byte) {
@@ -421,8 +421,7 @@ func scalarToHeader(a interface{}) (hdr *storage.Header, newAlloc bool) {
 			}
 		}
 	default:
-		hdr.Raw = allocScalar(a)
-		newAlloc = true
+		hdr.Raw, newAlloc = allocScalar(a)
 		copyScalarToPrealloc(a, hdr.Raw)
 	}
 
@@ -452,4 +451,35 @@ func copyScalarToPrealloc(a interface{}, bs []byte) {
 	v := reflect.NewAt(xT, p)
 	reflect.Indirect(v).Set(xV)
 	return
+}
+
+// valueOf returns x as a value that can be assigned to the elements of the array, or an error if it has another type.
+// If the elements are of a defined type, x can also be of its underlying basic type, because that is what Get returns.
+func (a *array) valueOf(x interface{}) (reflect.Value, error) {
+	xv := reflect.ValueOf(x)
+	if !xv.IsValid() { // x is nil
+		return xv, errors.Errorf(dtypeMismatch, a.t, x)
+	}
+	switch xt := xv.Type(); {
+	case xt.AssignableTo(a.t.Type):
+		return xv, nil
+	case xt.Kind() == a.t.Kind() && xt.PkgPath() == "" && xt.ConvertibleTo(a.t.Type):
+		return xv.Convert(a.t.Type), nil
+	default:
+		return xv, errors.Errorf(dtypeMismatch, a.t, xt)
+	}
+}
+
+// setValue sets the element at index i to x. Unlike Set, it returns an error if x has another type.
+func (a *array) setValue(i int, x interface{}) error {
+	if xt := reflect.TypeOf(x); xt == a.t.Type && xt.PkgPath() == "" {
+		a.Set(i, x) // faster, but it does not support defined types
+		return nil
+	}
+	xv, err := a.valueOf(x)
+	if err != nil {
+		return err
+	}
+	reflect.NewAt(a.t.Type, storage.ElementAt(i, unsafe.Pointer(&a.Header.Raw[0]), a.t.Size())).Elem().Set(xv)
+	return nil
 }

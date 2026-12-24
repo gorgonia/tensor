@@ -53,37 +53,7 @@ func (t *Dense) FillValue() interface{} {
 // Filled returns a tensor with masked data replaced by default fill value,
 // or by optional passed value
 func (t *Dense) Filled(val ...interface{}) (interface{}, error) {
-	tc := t.Clone().(*Dense)
-	if !t.IsMasked() {
-		return tc, nil
-	}
-	fillval := t.FillValue()
-	if len(val) > 0 {
-		fillval = val[0]
-	}
-	switch {
-	case tc.IsScalar():
-		if tc.mask[0] {
-			tc.Set(0, fillval)
-		}
-	case tc.IsRowVec() || tc.IsColVec():
-		sliceList := t.FlatMaskedContiguous()
-
-		for i := range sliceList {
-			tt, err := tc.Slice(nil, sliceList[i])
-			if err != nil {
-				ts := tt.(*Dense)
-				ts.Memset(fillval)
-			}
-		}
-	default:
-		it := IteratorFromDense(tc)
-		for i, _, err := it.NextInvalid(); err == nil; i, _, err = it.NextInvalid() {
-			tc.Set(i, fillval)
-		}
-	}
-
-	return tc, nil
+	return t.Clone().(*Dense).FilledInplace(val...)
 }
 
 // FilledInplace replaces masked data with default fill value,
@@ -96,27 +66,20 @@ func (t *Dense) FilledInplace(val ...interface{}) (interface{}, error) {
 	if len(val) > 0 {
 		fillval = val[0]
 	}
-	switch {
-	case t.IsScalar():
+	if t.IsScalar() {
 		if t.mask[0] {
-			t.Set(0, fillval)
-		}
-	case t.IsRowVec() || t.IsColVec():
-		sliceList := t.FlatMaskedContiguous()
-
-		for i := range sliceList {
-			tt, err := t.Slice(nil, sliceList[i])
-			if err != nil {
-				ts := tt.(*Dense)
-				ts.Memset(fillval)
+			if err := t.setValue(0, fillval); err != nil {
+				return nil, err
 			}
 		}
-	default:
-		it := IteratorFromDense(t)
-		for i, _, err := it.NextInvalid(); err == nil; i, _, err = it.NextInvalid() {
-			t.Set(i, fillval)
-		}
+		return t, nil
 	}
 
+	it := IteratorFromDense(t)
+	for i, _, err := it.NextInvalid(); err == nil; i, _, err = it.NextInvalid() {
+		if err := t.setValue(i, fillval); err != nil {
+			return nil, err
+		}
+	}
 	return t, nil
 }

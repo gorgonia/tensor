@@ -132,10 +132,51 @@ func (t *Dense) Reshape(dims ...int) error {
 	}
 
 	if !t.old.IsZero() {
-		t.Transpose()
+		if err := t.Transpose(); err != nil {
+			return err
+		}
+	}
+	if err := t.compact(); err != nil {
+		return err
 	}
 
 	return t.reshape(dims...)
+}
+
+// compact removes the gaps between the elements of a tensor that is not a view. A copy of a non-contiguous view has the
+// same layout as the view, so it has gaps too. This includes the results of operations on such a view.
+func (t *Dense) compact() error {
+	if t.viewOf != 0 || t.IsScalar() || t.len() == t.Shape().TotalSize() {
+		return nil
+	}
+
+	opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...), WithEngine(t.e)}
+	if t.o.IsColMajor() {
+		opts = append(opts, AsFortran(nil))
+	}
+	retVal := New(opts...)
+	var mask []bool
+	if t.IsMasked() {
+		mask = make([]bool, retVal.len())
+		src, dst := newFlatIterator(&t.AP), newFlatIterator(&retVal.AP)
+		for i, err := src.Next(); err == nil; i, err = src.Next() {
+			j, err := dst.Next()
+			if err != nil {
+				return err
+			}
+			mask[j] = t.mask[i]
+		}
+	}
+	// the elements are copied with iterators that do not skip the ones that are masked
+	unmasked := *t
+	unmasked.mask = nil
+	if _, err := copyDenseIter(retVal, &unmasked, nil, nil); err != nil {
+		return err
+	}
+	t.array = retVal.array
+	t.AP = retVal.AP
+	t.mask = mask
+	return nil
 }
 
 func (t *Dense) reshape(dims ...int) error {
@@ -398,6 +439,14 @@ func (t *Dense) ResetMask(val ...bool) error {
 	if len(val) > 0 {
 		fillValue = val[0]
 	}
+	if t.IsMaterializable() {
+		// the mask of a view can have elements that are not part of it
+		it := newFlatIterator(&t.AP)
+		for i, err := it.Next(); err == nil; i, err = it.Next() {
+			t.mask[i] = fillValue
+		}
+		return nil
+	}
 	memsetBools(t.mask, fillValue)
 	return nil
 }
@@ -583,20 +632,59 @@ func (t *Dense) Eq(other interface{}) bool {
 			return false
 		}
 
-		return t.array.Eq(&ot.array)
+		if hasSameLayout(t, ot) {
+			return t.array.Eq(&ot.array)
+		}
+		a, err := rowMajorElements(t)
+		if err != nil {
+			return false
+		}
+		b, err := rowMajorElements(ot)
+		if err != nil {
+			return false
+		}
+		return a.Eq(b)
 	}
 	return false
 }
 
+// hasSameLayout returns true if the elements of two tensors with the same shape are at the same places in their memory,
+// and there is nothing else in it.
+func hasSameLayout(a, b *Dense) bool {
+	size := a.Shape().TotalSize()
+	if a.len() != size || b.len() != size || len(a.strides) != len(b.strides) {
+		return false
+	}
+	for i, stride := range a.strides {
+		if stride != b.strides[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// rowMajorElements returns a copy of the elements of t in row major order. The mask is ignored.
+func rowMajorElements(t *Dense) (*array, error) {
+	unmasked := *t
+	unmasked.mask = nil
+	retVal := New(Of(t.t), WithShape(t.Shape().Clone()...))
+	if _, err := copyDenseIter(retVal, &unmasked, nil, nil); err != nil {
+		return nil, err
+	}
+	return &retVal.array, nil
+}
+
 func (t *Dense) Zero() {
+	if t.IsMasked() {
+		t.ResetMask()
+	}
 	if t.IsMaterializable() {
+		// the memory of a view can have elements that are not part of it
 		it := newFlatIterator(&t.AP)
 		if err := t.zeroIter(it); err != nil {
 			panic(err)
 		}
-	}
-	if t.IsMasked() {
-		t.ResetMask()
+		return
 	}
 	t.array.Zero()
 }
