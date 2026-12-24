@@ -157,7 +157,7 @@ func toF64s(x interface{}) []float64 {
 	return retVal
 }
 
-// An error does not change the shape or the kind of the result.
+// An operation that is not possible returns an error, and does not change the view.
 func TestResultsInViews_errors(t *testing.T) {
 	all := New(Of(Float64), WithShape(20, 20))
 	view, err := all.Slice(makeRS(0, 12), makeRS(0, 12))
@@ -172,16 +172,104 @@ func TestResultsInViews_errors(t *testing.T) {
 	_, err = Add(other, other, WithReuse(view))
 	assert.Error(t, err)
 
-	// the elements that are not divided by zero are written, like for other tensors
-	ints := New(WithShape(20, 20), WithBacking(Range(Int, 1, 401)))
-	intView, err := ints.Slice(makeRS(0, 12), makeRS(0, 12))
-	require.NoError(t, err)
-	twos, divisors := New(Of(Int), WithShape(12, 12)), New(Of(Int), WithShape(12, 12))
-	require.NoError(t, twos.Memset(2))
-	require.NoError(t, divisors.Memset(1))
-	require.NoError(t, divisors.SetAt(0, 3, 3))
-	_, err = Div(twos, divisors, WithReuse(intView))
-	assert.Error(t, err)
+	assert.Equal(t, Shape{12, 12}, view.Shape())
+	for _, x := range all.Float64s() {
+		require.Equal(t, 0.0, x)
+	}
+}
+
+// Dividing integers by zero returns the same values and errors for views as for other tensors.
+func TestResultsInViews_divisionByZero(t *testing.T) {
+	a, b := New(WithShape(12, 12), WithBacking(Range(Int, 1, 145))), New(Of(Int), WithShape(12, 12))
+	require.NoError(t, b.Memset(2))
+	require.NoError(t, b.SetAt(0, 3, 3))
+	for name, option := range map[string]func(Tensor) FuncOpt{"reuse": WithReuse, "incr": WithIncr} {
+		plain := New(Of(Int), WithShape(12, 12))
+		view, err := New(Of(Int), WithShape(20, 20)).Slice(makeRS(0, 12), makeRS(0, 12))
+		require.NoError(t, err)
+
+		want, wantErr := Div(a, b, option(plain))
+		got, err := Div(a, b, option(view))
+		assert.Error(t, wantErr, name)
+		assert.Error(t, err, name)
+		assert.Equal(t, want == nil, got == nil, name)
+		assert.Equal(t, plain.Data(), rowMajorData(t, view.(*Dense)), name)
+	}
+}
+
+// Results of masked operands, comparisons, and results with fewer or more elements than the limit are the same in a view as
+// in a tensor without gaps.
+func TestResultsInViews_likeOthers(t *testing.T) {
+	for _, shape := range []Shape{{9, 14}, {8, 16}, {3, 43}, {4, 5, 7}} {
+		n := shape.TotalSize()
+		slices := make([]Slice, len(shape))
+		larger := make(Shape, len(shape))
+		for i, size := range shape {
+			slices[i], larger[i] = makeRS(1, size+1), size+3
+		}
+		for _, masked := range []string{"", "a", "reuse"} {
+			for name, fn := range map[string]func(a, b Tensor, opts ...FuncOpt) (Tensor, error){
+				"Add":       func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return Add(a, b, opts...) },
+				"Mul by 3":  func(a, _ Tensor, opts ...FuncOpt) (Tensor, error) { return Mul(a, 3.0, opts...) },
+				"Square":    func(a, _ Tensor, opts ...FuncOpt) (Tensor, error) { return Square(a, opts...) },
+				"Gt":        func(a, b Tensor, opts ...FuncOpt) (Tensor, error) { return Gt(a, b, append(opts, AsSameType())...) },
+				"Lt scalar": func(a, _ Tensor, opts ...FuncOpt) (Tensor, error) { return Lt(a, 9.0, append(opts, AsSameType())...) },
+			} {
+				msg := fmt.Sprintf("%s, shape %v, masked: %q", name, shape, masked)
+				a := New(WithShape(shape...), WithBacking(Range(Float64, 0, n)))
+				b := New(WithShape(shape...), WithBacking(Range(Float64, n, 0)))
+				all := New(Of(Float64), WithShape(larger...))
+				require.NoError(t, all.Memset(-7.0))
+				if masked == "reuse" {
+					require.NoError(t, all.ResetMask(false))
+				}
+				T, err := all.Slice(slices...)
+				require.NoError(t, err)
+				view := T.(*Dense)
+				plain := New(Of(Float64), WithShape(shape...))
+				if masked == "reuse" {
+					require.NoError(t, plain.ResetMask(false))
+				}
+				if masked == "a" {
+					require.NoError(t, a.MaskedEqual(3.0))
+				}
+
+				_, err = fn(a, b, WithReuse(plain))
+				require.NoError(t, err, msg)
+				got, err := fn(a, b, WithReuse(view))
+				require.NoError(t, err, msg)
+				require.True(t, got == Tensor(view), msg)
+				for i := 0; i < n; i++ {
+					coords, err := Itol(i, shape, shape.CalcStrides())
+					require.NoError(t, err)
+					wantMask, gotMask := false, false
+					if plain.IsMasked() {
+						wantMask, err = plain.MaskAt(coords...)
+						require.NoError(t, err)
+					}
+					if view.IsMasked() {
+						gotMask, err = view.MaskAt(coords...)
+						require.NoError(t, err)
+					}
+					require.Equal(t, wantMask, gotMask, "%s, element %v", msg, coords)
+					if !wantMask {
+						want, err := plain.At(coords...)
+						require.NoError(t, err)
+						x, err := view.At(coords...)
+						require.NoError(t, err)
+						require.Equal(t, want, x, "%s, element %v", msg, coords)
+					}
+				}
+				outside := 0
+				for _, x := range all.Float64s() {
+					if x == -7 {
+						outside++
+					}
+				}
+				require.Equal(t, larger.TotalSize()-n, outside, msg)
+			}
+		}
+	}
 }
 
 func TestFillViews(t *testing.T) {

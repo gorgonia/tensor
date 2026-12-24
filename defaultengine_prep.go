@@ -489,6 +489,9 @@ func writeTo(dest *Dense, incr bool, op func(opts ...FuncOpt) (Tensor, error)) (
 	if result == nil {
 		return nil, err
 	}
+	if result.Dtype() != dest.t {
+		return nil, errors.Errorf(dtypeMismatch, dest.t, result.Dtype())
+	}
 	if _, copyErr := copyDenseIter(dest, result.(DenseTensor), nil, nil); err == nil {
 		err = copyErr
 	}
