@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 
 	"gonum.org/v1/gonum/blas"
@@ -46,7 +47,8 @@ func testMultiply[T float32 | float64](t *testing.T, r *rand.Rand, m, n, k int, 
 			}
 		}
 		if c[i] != want {
-			t.Fatalf("%T (%d, %d) * (%d, %d), transposed: %v, %v: element (%d, %d) is %v, want %v", want, m, k, k, n, transA, transB, row, col, c[i], want)
+			t.Errorf("%T (%d, %d) * (%d, %d), transposed: %v, %v: element (%d, %d) is %v, want %v", want, m, k, k, n, transA, transB, row, col, c[i], want)
+			return
 		}
 	}
 }
@@ -138,4 +140,21 @@ func TestImplementation(t *testing.T) {
 			t.Errorf("%s: the result is not the one of Gonum", name)
 		}
 	}
+}
+
+// Products in different goroutines, and of different types, do not share a buffer at the same time.
+func TestMultiply_concurrent(t *testing.T) {
+	var wg sync.WaitGroup
+	for w := 0; w < 8; w++ {
+		r := rand.New(rand.NewSource(int64(w)))
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 20; i++ {
+				testMultiply[float32](t, r, 1+r.Intn(70), 1+r.Intn(70), 1+r.Intn(70), false, true)
+				testMultiply[float64](t, r, 1+r.Intn(70), 1+r.Intn(70), 1+r.Intn(70), true, false)
+			}
+		}()
+	}
+	wg.Wait()
 }

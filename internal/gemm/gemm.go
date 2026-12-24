@@ -72,8 +72,9 @@ func serial[T float32 | float64](m, n, k int, a, b operand[T], c []T, stride int
 	// the elements are copied to the order in which addBlock reads them
 	depth := min(k, maxDepth)
 	cols := (min(n, maxCols) + unit - 1) / unit * unit
-	buf := make([]T, depth*(cols+unit))
-	rowsA, colsB := buf[:depth*unit], buf[depth*unit:]
+	buf := borrow[T](depth * (cols + unit))
+	defer buffers.Put(buf)
+	rowsA, colsB := (*buf)[:depth*unit], (*buf)[depth*unit:]
 
 	for l := 0; l < k; l += maxDepth {
 		depth := min(maxDepth, k-l)
@@ -103,6 +104,19 @@ func serial[T float32 | float64](m, n, k int, a, b operand[T], c []T, stride int
 			}
 		}
 	}
+}
+
+// buffers holds slices of float32 and float64.
+var buffers sync.Pool
+
+// borrow returns a slice with n elements, which can have any value.
+func borrow[T float32 | float64](n int) *[]T {
+	if buf, ok := buffers.Get().(*[]T); ok && cap(*buf) >= n {
+		*buf = (*buf)[:n]
+		return buf
+	}
+	buf := make([]T, n)
+	return &buf
 }
 
 // pack copies up to unit rows or columns to dst. The elements at the same position of each are next to each other,
