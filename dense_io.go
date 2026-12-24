@@ -311,6 +311,10 @@ func (t *Dense) WriteCSV(w io.Writer, formats ...string) (err error) {
 		format = formats[0]
 	}
 
+	if appendElement := t.numberFormatter(); appendElement != nil && format == "%v" {
+		return t.writeNumbersCSV(w, appendElement)
+	}
+
 	cw := csv.NewWriter(w)
 	cols := t.Shape()[1]
 	record := make([]string, 0, cols)

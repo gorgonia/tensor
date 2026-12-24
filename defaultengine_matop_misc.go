@@ -1,6 +1,8 @@
 package tensor
 
 import (
+	"reflect"
+
 	"github.com/pkg/errors"
 	"gorgonia.org/tensor/internal/storage"
 )
@@ -153,9 +155,12 @@ func (e StdEng) repeatOperands(t DenseTensor, d *Dense) (src DenseTensor, dest *
 func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, stride, newStride int, repeats []int) error {
 	sarr := src.arr()
 	darr := dest.arr()
+	if stride == 1 && repeatElements(darr, sarr, outers, repeats) {
+		return nil
+	}
+
 	typ := sarr.t.Type
 	copier := storage.NewCopier(typ)
-
 	var destStart, srcStart int
 	for i := 0; i < outers; i++ {
 		// faster shortcut for common case.
@@ -403,4 +408,47 @@ func (e StdEng) Diag(t Tensor) (retVal Tensor, err error) {
 		result.SetMask(mask)
 	}
 	return result, nil
+}
+
+// repeatElements repeats single elements: the i-th element of each of the rows in src is written repeats[i] times to dst.
+// It returns false without writing anything if there is no loop for the type.
+func repeatElements(dst, src array, rows int, repeats []int) bool {
+	if src.t.Kind() == reflect.String {
+		repeatEach(dst.Strings(), src.Strings(), rows, repeats)
+		return true
+	}
+	if storage.HasPointers(src.t.Type) {
+		return false // the loops do not copy pointers in a way that the garbage collector sees
+	}
+	switch src.t.Size() {
+	case 1:
+		repeatEach(dst.Uint8s(), src.Uint8s(), rows, repeats)
+	case 2:
+		repeatEach(dst.Uint16s(), src.Uint16s(), rows, repeats)
+	case 4:
+		repeatEach(dst.Uint32s(), src.Uint32s(), rows, repeats)
+	case 8:
+		repeatEach(dst.Uint64s(), src.Uint64s(), rows, repeats)
+	case 16:
+		if src.t.Kind() != reflect.Complex128 {
+			return false
+		}
+		repeatEach(dst.Complex128s(), src.Complex128s(), rows, repeats)
+	default:
+		return false
+	}
+	return true
+}
+
+func repeatEach[T any](dst, src []T, rows int, repeats []int) {
+	for ; rows > 0; rows-- {
+		for i, x := range src[:len(repeats)] {
+			run := dst[:repeats[i]]
+			for j := range run {
+				run[j] = x
+			}
+			dst = dst[len(run):]
+		}
+		src = src[len(repeats):]
+	}
 }
