@@ -1,6 +1,9 @@
 package tensor
 
 import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
 	"math"
 	"testing"
 )
@@ -12,6 +15,28 @@ func TestInvalidArguments(t *testing.T) {
 	for name, f := range map[string]func() error{
 		"Reshape to negative sizes": func() error {
 			return matrix().Reshape(-2, -2)
+		},
+		// the number of elements wraps around to 4, which is the size of the matrix
+		"Reshape to sizes that are too large": func() error {
+			return matrix().Reshape(math.MaxInt/2+2, 4)
+		},
+		"Repeat too many times in total": func() error {
+			_, err := Repeat(matrix(), 0, math.MaxInt, math.MaxInt)
+			return err
+		},
+		"Repeat every row too many times": func() error {
+			_, err := Repeat(matrix(), 0, math.MaxInt)
+			return err
+		},
+		"Repeat to a size in bytes that is too large": func() error {
+			_, err := Repeat(matrix(), 0, math.MaxInt/4, 0)
+			return err
+		},
+		"Load a shape that is too large": func() error {
+			return new(Dense).ReadNpy(npyWithShape(fmt.Sprintf("(%d, 4)", math.MaxInt/2+2), 1, 2, 3, 4))
+		},
+		"Load a shape with negative sizes": func() error {
+			return new(Dense).ReadNpy(npyWithShape("(-2, -2)", 1, 2, 3, 4))
 		},
 		"Dot of scalars with different types": func() error {
 			_, err := Dot(New(FromScalar(1.0)), scalar32)
@@ -80,5 +105,26 @@ func TestInvalidReuse(t *testing.T) {
 		if err := wantElements(reuse, nil, Shape{4}, float32(5), float32(6), float32(7), float32(8)); err != nil {
 			t.Errorf("%v changed the reuse tensor: %v", name, err)
 		}
+	}
+}
+
+// npyWithShape returns a npy file with a shape that may not match its values.
+func npyWithShape(shape string, values ...float64) *bytes.Buffer {
+	header := fmt.Sprintf("{'descr': '<f8', 'fortran_order': False, 'shape': %s, }\n", shape)
+	buf := bytes.NewBufferString("\x93NUMPY\x01\x00")
+	binary.Write(buf, binary.LittleEndian, uint16(len(header)))
+	buf.WriteString(header)
+	binary.Write(buf, binary.LittleEndian, values)
+	return buf
+}
+
+// It checks that the errors for wrong shapes in npy files are because of the shapes.
+func TestNpyWithShape(t *testing.T) {
+	loaded := new(Dense)
+	if err := loaded.ReadNpy(npyWithShape("(2, 2)", 1, 2, 3, 4)); err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Shape().Eq(Shape{2, 2}) || loaded.GetF64(3) != 4 {
+		t.Errorf("got %v with shape %v", loaded, loaded.Shape())
 	}
 }

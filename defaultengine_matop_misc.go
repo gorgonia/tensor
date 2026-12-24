@@ -54,6 +54,9 @@ func (StdEng) denseRepeatCheck(t Tensor, axis int, repeats []int) (newShape Shap
 	if newShape, newRepeats, size, err = t.Shape().Repeat(axis, repeats...); err != nil {
 		return nil, nil, -1, -1, errors.Wrap(err, "Unable to get repeated shape")
 	}
+	if err = newShape.checkSize(int(t.Dtype().Size())); err != nil {
+		return nil, nil, -1, -1, err
+	}
 	switch newAxis = axis; {
 	case axis == AllAxes:
 		newAxis = 0

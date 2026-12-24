@@ -132,7 +132,7 @@ func (t *Dense) Reshape(dims ...int) error {
 			return errors.Errorf("Cannot reshape %v into %v, because sizes cannot be negative", t.Shape(), dims)
 		}
 	}
-	if t.Shape().TotalSize() != Shape(dims).TotalSize() {
+	if t.Shape().TotalSize() != Shape(dims).TotalSize() || Shape(dims).checkSize(1) != nil {
 		return errors.Errorf("Cannot reshape %v into %v", t.Shape(), dims)
 	}
 
@@ -434,6 +434,9 @@ func (t *Dense) sanity() error {
 		return errors.New(emptyTensor)
 	}
 
+	if err := t.Shape().checkSize(1); err != nil {
+		return errors.Wrap(err, "sanity check failed")
+	}
 	size := t.Len()
 	expected := t.Size()
 	if t.viewOf == 0 && size != expected && !t.IsScalar() {

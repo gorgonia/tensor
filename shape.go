@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/pkg/errors"
 )
@@ -22,6 +23,29 @@ type Shape []int
 // TotalSize returns the number of elements expected in a Tensor of a certain shape
 func (s Shape) TotalSize() int {
 	return ProdInts([]int(s))
+}
+
+// checkSize returns an error if a size is negative, or if the size in bytes of a tensor with this shape does not fit in an
+// int. TotalSize wraps around in that case, to a size that can look valid.
+func (s Shape) checkSize(elementSize int) error {
+	size := elementSize
+	var empty bool
+	for _, d := range s {
+		if d < 0 {
+			return errors.Errorf("Shape %v has a negative size", s)
+		}
+		empty = empty || d == 0
+	}
+	if empty {
+		return nil
+	}
+	for _, d := range s {
+		if size > math.MaxInt/d {
+			return errors.Errorf("A tensor of shape %v is too large", s)
+		}
+		size *= d
+	}
+	return nil
 }
 
 // CalcStrides calculates the default strides for a shape
@@ -305,11 +329,17 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 			repeats[i] = rep
 		}
 	}
+	var total int
 	for _, rep := range repeats {
 		if rep < 0 {
 			err = errors.Errorf("Cannot repeat elements %d times", rep)
 			return
 		}
+		if total > math.MaxInt-rep {
+			err = errors.Errorf("Cannot repeat elements %v times, because the result is too large", repeats)
+			return
+		}
+		total += rep
 	}
 	reps := len(repeats)
 	if reps != size {
@@ -317,8 +347,10 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 		return
 	}
 
-	newSize := SumInts(repeats)
-	newShape[axis] = newSize
+	newShape[axis] = total
+	if err = newShape.checkSize(1); err != nil {
+		return
+	}
 	finalRepeats = repeats
 	return
 }

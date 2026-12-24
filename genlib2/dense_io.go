@@ -347,6 +347,9 @@ func (t *Dense) readNpy(r io.Reader) (err error) {
 		shape = append(shape, size)
 	}
 
+	if err = shape.checkSize(int(t.t.Size())); err != nil {
+		return
+	}
 	size := shape.TotalSize()
 	if t.e == nil {
 		t.e = StdEng{}
