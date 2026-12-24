@@ -92,7 +92,8 @@ func TestSaveLoad_layouts(t *testing.T) {
 	}
 	for _, format := range formats {
 		for layout, makeTensor := range layouts {
-			for _, dt := range []Dtype{Float64, Int32} {
+			// not Int32, because npy files of it are read as Int on 32-bit systems
+			for _, dt := range []Dtype{Float64, Int16} {
 				for _, shape := range []Shape{{4}, {3, 4}, {1, 3}, {3, 1}, {2, 3, 4}} {
 					if format.name == "csv" && len(shape) != 2 {
 						continue
