@@ -113,43 +113,6 @@ func (a array) slice(start, end int) array {
 	}
 }
 
-// swap swaps the elements i and j in the array
-func (a *array) swap(i, j int) {
-	if a.t == String {
-		ss := a.hdr().Strings()
-		ss[i], ss[j] = ss[j], ss[i]
-		return
-	}
-	if !isParameterizedKind(a.t.Kind()) {
-		switch a.t.Size() {
-		case 8:
-			us := a.hdr().Uint64s()
-			us[i], us[j] = us[j], us[i]
-		case 4:
-			us := a.hdr().Uint32s()
-			us[i], us[j] = us[j], us[i]
-		case 2:
-			us := a.hdr().Uint16s()
-			us[i], us[j] = us[j], us[i]
-		case 1:
-			us := a.hdr().Uint8s()
-			us[i], us[j] = us[j], us[i]
-		}
-		return
-	}
-
-	size := int(a.t.Size())
-	tmp := malloc(a.t, 1)
-	bs := a.byteSlice()
-	is := i * size
-	ie := is + size
-	js := j * size
-	je := js + size
-	storage.CopyBytes(a.t.Type, tmp, bs[is:ie])
-	storage.CopyBytes(a.t.Type, bs[is:ie], bs[js:je])
-	storage.CopyBytes(a.t.Type, bs[js:je], tmp)
-}
-
 /* *Array is a Memory */
 
 // Uintptr returns the pointer of the first value of the slab. The array may be empty, in which case there is no such value.

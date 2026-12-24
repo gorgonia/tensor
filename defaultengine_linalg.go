@@ -19,6 +19,9 @@ func (e StdEng) Trace(t Tensor) (retVal interface{}, err error) {
 	if err = typeclassCheck(t.Dtype(), numberTypes); err != nil {
 		return nil, errors.Wrap(err, "Trace")
 	}
+	if m, ok := t.(*CS); ok {
+		t = m.Dense()
+	}
 
 	rstride := t.Strides()[0]
 	cstride := t.Strides()[1]

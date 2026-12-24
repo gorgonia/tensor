@@ -597,14 +597,18 @@ func (it *FlatSparseIterator) Next() (int, error) {
 	// var ok bool
 	it.lastIndex, _ = it.at(it.track...)
 
-	// increment the coordinates
+	// move on to the next coordinates
+	step, end, first := 1, it.s, Shape{0, 0}
+	if it.reverse {
+		step, end, first = -1, Shape{-1, -1}, Shape{it.s[0] - 1, it.s[1] - 1}
+	}
 	for i := len(it.s) - 1; i >= 0; i-- {
-		it.track[i]++
-		if it.track[i] == it.s[i] {
+		it.track[i] += step
+		if it.track[i] == end[i] {
 			if i == 0 {
 				it.done = true
 			}
-			it.track[i] = 0
+			it.track[i] = first[i]
 			continue
 		}
 		break

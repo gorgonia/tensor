@@ -9,6 +9,11 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 	if err = unaryCheck(a, nonComplexNumberTypes); err != nil {
 		return nil, errors.Wrap(err, "Clamp failed")
 	}
+	if m, ok := a.(*CS); ok {
+		return sparseUnary(m, false, func(a Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.Clamp(a, min, max, opts...)
+		}, opts...)
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor

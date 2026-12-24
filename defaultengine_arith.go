@@ -13,6 +13,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Add failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, true, e.Add, opts...)
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -80,6 +83,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Sub failed")
+	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, true, e.Sub, opts...)
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -149,6 +155,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mul failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, true, e.Mul, opts...)
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -216,6 +225,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Div failed")
+	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Div, opts...)
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -286,6 +298,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Pow failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Pow, opts...)
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -353,6 +368,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mod failed")
+	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Mod, opts...)
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -426,6 +444,11 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Add failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.AddScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 
@@ -535,6 +558,11 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Sub failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.SubScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -643,6 +671,11 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mul failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, true, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.MulScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -750,6 +783,11 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Div failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, leftTensor, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.DivScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 
@@ -866,6 +904,11 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Pow failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.PowScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -973,6 +1016,11 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mod failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, leftTensor, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.ModScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 

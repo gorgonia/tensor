@@ -17,6 +17,11 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 		return
 	}
 
+	if m, ok := a.(*CS); ok {
+		return sparseUnary(m, false, func(a Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.Map(fn, a, opts...)
+		}, opts...)
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor

@@ -51,6 +51,7 @@ func (t *CS) GobDecode(p []byte) (err error) {
 	if err = decoder.Decode(&o); err != nil {
 		return
 	}
+	t.o = o
 
 	var indices []int
 	if err = decoder.Decode(&indices); err != nil {
@@ -69,10 +70,35 @@ func (t *CS) GobDecode(p []byte) (err error) {
 		return
 	}
 	t.array = arrayFromSlice(data)
+	if t.e == nil {
+		t.e = StdEng{}
+	}
 	return nil
 }
 
 func (t *CS) WriteNpy(w io.Writer) error { return errors.Errorf("Cannot write to Npy") }
 func (t *CS) ReadNpy(r io.Reader) error  { return errors.Errorf("Cannot read from npy") }
-func (t *CS) Format(s fmt.State, c rune) {}
-func (t *CS) String() string             { return "CS" }
+
+// Format prints the shape, and the first values with their coordinates.
+func (t *CS) Format(s fmt.State, c rune) {
+	const maxPrinted = 10
+	name := "CSR"
+	if t.o.IsColMajor() {
+		name = "CSC"
+	}
+	fmt.Fprintf(s, "%s %v [", name, t.s)
+	xs, ys := t.coords()
+	for i := range xs {
+		if i > 0 {
+			fmt.Fprint(s, ", ")
+		}
+		if i == maxPrinted {
+			fmt.Fprint(s, "...")
+			break
+		}
+		fmt.Fprintf(s, "(%d, %d): %v", xs[i], ys[i], t.Get(i))
+	}
+	fmt.Fprint(s, "]")
+}
+
+func (t *CS) String() string { return fmt.Sprintf("%v", t) }

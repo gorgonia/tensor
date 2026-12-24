@@ -41,8 +41,14 @@ func T(t Tensor, axes ...int) (retVal Tensor, err error) {
 	switch tt := t.(type) {
 	case *Dense:
 		return tt.SafeT(axes...)
+	case *CS:
+		cloned := tt.Clone().(*CS)
+		if err = cloned.T(axes...); err != nil {
+			return nil, err
+		}
+		return cloned, nil
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("T is not supported for %T", t)
 }
 
 // Transpose performs transposition of a tensor according to its axes.
@@ -56,8 +62,10 @@ func Transpose(t Tensor, axes ...int) (retVal Tensor, err error) {
 		ret.Transpose()
 		retVal = ret
 		return
+	case *CS:
+		return T(tt, axes...) // the values of sparse matrices do not move
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("Transpose is not supported for %T", t)
 }
 
 // Concat concatenates a list of Tensors. At the moment the operation only supports Tensors of the same type
@@ -78,7 +86,7 @@ func Concat(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 		}
 		return T.Concat(axis, ts...)
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("Concat is not supported for %T", t)
 }
 
 // Copy copies a tensor to another. For *Dense views, only the relevant slots are copied.
@@ -95,10 +103,11 @@ func Copy(dst, src Tensor) error {
 
 		_, err := copyDenseIter(dt, st, nil, nil)
 		return err
+	case *CS:
+		return Copy(dst, st.Dense())
 	default:
 		return errors.Errorf("NYI for Copy %T", src)
 	}
-	panic("Unreachable")
 }
 
 // Stack stacks a list of other Tensors. At the moment the operation only supports Tensors of the same type.
