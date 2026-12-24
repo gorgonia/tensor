@@ -384,6 +384,10 @@ func repeatElements(dst, src array, rows int, repeats []int) bool {
 }
 
 func repeatEach[T any](dst, src []T, rows int, repeats []int) {
+	if allTwo(repeats) {
+		repeatTwice(dst, src[:rows*len(repeats)])
+		return
+	}
 	for ; rows > 0; rows-- {
 		for i, x := range src[:len(repeats)] {
 			run := dst[:repeats[i]]
@@ -393,5 +397,27 @@ func repeatEach[T any](dst, src []T, rows int, repeats []int) {
 			dst = dst[len(run):]
 		}
 		src = src[len(repeats):]
+	}
+}
+
+func allTwo(repeats []int) bool {
+	for _, n := range repeats {
+		if n != 2 {
+			return false
+		}
+	}
+	return true
+}
+
+// repeatTwice is repeatEach for two copies of each element, like when images are enlarged.
+func repeatTwice[T any](dst, src []T) {
+	for len(src) >= 4 && len(dst) >= 8 {
+		a, b, c, d := src[0], src[1], src[2], src[3]
+		dst[0], dst[1], dst[2], dst[3] = a, a, b, b
+		dst[4], dst[5], dst[6], dst[7] = c, c, d, d
+		src, dst = src[4:], dst[8:]
+	}
+	for i, x := range src {
+		dst[2*i], dst[2*i+1] = x, x
 	}
 }
