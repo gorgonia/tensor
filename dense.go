@@ -363,7 +363,7 @@ func (t *Dense) MaskFromDense(tts ...*Dense) {
 		if tt != nil {
 			n := len(tt.mask)
 			if hasMask[i] {
-				if tt != t && t.Dims() == tt.Dims() && t.Shape().Eq(tt.Shape()) && !sameInts(t.Strides(), tt.Strides()) {
+				if tt != t && t.Shape().Eq(tt.Shape()) && !sameInts(t.Strides(), tt.Strides()) {
 					// the same element is at another position in each mask
 					orMaskIter(t.mask, tt.mask, newFlatIterator(&t.AP), newFlatIterator(&tt.AP))
 					continue
