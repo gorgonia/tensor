@@ -142,6 +142,9 @@ func Itol(i int, shape Shape, strides []int) (coords []int, err error) {
 			err = errors.Errorf(indexOOBAxis, coords[next], next, shape[next])
 		}
 	}
+	if err == nil && i != 0 {
+		err = errors.Errorf("No element of shape %v and strides %v is at this index: %d is left", shape, strides, i)
+	}
 	return
 }
 
@@ -261,7 +264,7 @@ func SliceDetails(s Slice, size int) (start, end, step int, err error) {
 		end = s.End()
 		step = s.Step()
 
-		if step < 0 && end-start > 1 {
+		if step < 0 {
 			err = errors.Errorf("Slices with negative steps are not supported. Got a step of %d", step)
 			return
 		}

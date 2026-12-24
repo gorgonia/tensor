@@ -66,8 +66,20 @@ func TestIndices_invalid(t *testing.T) {
 		_, err := Itol(i, shape, strides)
 		assert.Error(t, err, "%d", i)
 	}
-	_, err := Itol(0, Shape{3, 0}, []int{0, 1})
-	assert.Error(t, err)
+	for _, x := range []struct {
+		i       int
+		shape   Shape
+		strides []int
+	}{
+		{0, Shape{3, 0}, []int{0, 1}},
+		{1, Shape{1, 1, 1}, []int{1, 1, 1}},
+		{3, Shape{2, 3}, []int{4, 1}}, // between two rows of a view
+		{1, Shape{2, 2}, []int{4, 2}},
+		{4, Shape{3}, []int{0}},
+	} {
+		_, err := Itol(x.i, x.shape, x.strides)
+		assert.Error(t, err, "%v", x)
+	}
 
 	x := []int{1, 2, 3}
 	for _, pattern := range [][]int{{-1, 0, 1}, {0, 1, 3}, {0, 1, 1}, {0, 1}} {
@@ -81,7 +93,7 @@ func TestIndices_invalid(t *testing.T) {
 // PyTorch does not support slices that go backwards either.
 func TestSlice_negativeStep(t *testing.T) {
 	x := New(WithShape(3, 4), WithBacking(Range(Float64, 0, 12)))
-	for _, slices := range [][]Slice{{makeRS(0, 3, -1)}, {nil, makeRS(0, 2, -2)}} {
+	for _, slices := range [][]Slice{{makeRS(0, 3, -1)}, {nil, makeRS(0, 2, -2)}, {makeRS(1, 2, -1)}, {makeRS(1, 1, -1)}} {
 		_, err := x.Slice(slices...)
 		assert.Error(t, err)
 		_, err = x.Shape().S(slices...)
