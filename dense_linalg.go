@@ -238,24 +238,27 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 	newAxesB := make([]int, 0, len(os))
 	newAxesB = append(append(newAxesB, axesB...), notinsB...)
 
-	// handle shapes
+	// handle shapes. The sizes are multiplied instead of divided by n2, which is 0 for empty axes
+	n1, n3 := 1, 1
+	retShape := make([]int, 0, len(notinsA)+len(notinsB)+1)
+	for _, ni := range notinsA {
+		n1 *= ts[ni]
+		retShape = append(retShape, ts[ni])
+	}
+	for _, ni := range notinsB {
+		n3 *= os[ni]
+		retShape = append(retShape, os[ni])
+	}
+
 	newShapeT := Shape(BorrowInts(2))
 	defer ReturnInts(newShapeT)
-	newShapeT[0] = ts.TotalSize() / n2
+	newShapeT[0] = n1
 	newShapeT[1] = n2
 
 	newShapeO := Shape(BorrowInts(2))
 	defer ReturnInts(newShapeO)
 	newShapeO[0] = n2
-	newShapeO[1] = os.TotalSize() / n2
-
-	retShape := make([]int, 0, len(notinsA)+len(notinsB)+1)
-	for _, ni := range notinsA {
-		retShape = append(retShape, ts[ni])
-	}
-	for _, ni := range notinsB {
-		retShape = append(retShape, os[ni])
-	}
+	newShapeO[1] = n3
 
 	// we borrowClone because we don't want to touch the original Tensors
 	var doT, doOther *Dense

@@ -314,7 +314,7 @@ func (t *Dense) Clone() interface{} {
 }
 
 // IsMasked indicates whether tensor is masked
-func (t *Dense) IsMasked() bool { return len(t.mask) == t.len() }
+func (t *Dense) IsMasked() bool { return t.mask != nil && len(t.mask) == t.len() }
 
 // MaskFromDense adds a mask slice to tensor by XORing dense arguments' masks
 func (t *Dense) MaskFromDense(tts ...*Dense) {

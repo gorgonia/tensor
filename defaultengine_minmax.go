@@ -27,6 +27,10 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		retVal, err = e.MinBetween(a, b)
 		return e.addToIncr(reuse, retVal, err)
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -97,6 +101,10 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 		retVal, err = e.MaxBetween(a, b)
 		return e.addToIncr(reuse, retVal, err)
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -170,6 +178,10 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	if incr {
 		retVal, err = e.MinBetweenScalar(t, s, leftTensor)
 		return e.addToIncr(reuse, retVal, err)
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -274,6 +286,10 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 	if incr {
 		retVal, err = e.MaxBetweenScalar(t, s, leftTensor)
 		return e.addToIncr(reuse, retVal, err)
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
