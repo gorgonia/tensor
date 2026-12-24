@@ -347,11 +347,6 @@ func TestFlatIterator_Reset(t *testing.T) {
 	assert.Equal([]int{0, 0, 0}, it.track)
 }
 
-func TestDestroyIterator(t *testing.T) {
-	it := new(MultIterator)
-	destroyIterator(it)
-}
-
 /* BENCHMARK */
 type oldFlatIterator struct {
 	*AP

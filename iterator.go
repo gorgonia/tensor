@@ -1,9 +1,5 @@
 package tensor
 
-import (
-	"runtime"
-)
-
 func requiresOrderedIterator(e Engine, t Tensor) bool {
 	if t.IsScalar() {
 		return false
@@ -90,13 +86,6 @@ func IteratorFromDense(tts ...DenseTensor) Iterator {
 		return FlatIteratorFromDense(tts[0])
 	default:
 		return MultIteratorFromDense(tts...)
-	}
-}
-
-func destroyIterator(it Iterator) {
-	switch itt := it.(type) {
-	case *MultIterator:
-		destroyMultIterator(itt)
 	}
 }
 
@@ -222,48 +211,35 @@ func (it *FlatIterator) NextValidity() (int, bool, error) {
 	return i, true, err
 }
 
-// NextValid returns the index of the current coordinate. Identical to Next for FlatIterator
-// Also returns the number of increments to get to next element ( 1,  or -1 in reverse case). This is to maintain
-// consistency with the masked iterator, for which the step between valid elements can be more than 1
-func (it *FlatIterator) NextValid() (int, int, error) {
-	if it.done {
-		return -1, 1, noopError{}
+// nextWithValidity returns the index of the next element that is valid or not, and the number of steps to get to it, which is
+// negative in reverse. If there are no more of them, the index is -1.
+func nextWithValidity(it Iterator, valid, reverse bool) (index, count int, err error) {
+	step := 1
+	if reverse {
+		step = -1
 	}
-	switch {
-	case it.isScalar:
-		it.done = true
-		return 0, 0, nil
-	case it.isVector:
-		if it.reverse {
-			a, err := it.singlePrevious()
-			return a, -1, err
+	for {
+		i, v, err := it.NextValidity()
+		if err != nil {
+			return -1, count, err
 		}
-		a, err := it.singleNext()
-		return a, 1, err
-	default:
-		if it.reverse {
-			a, err := it.ndPrevious()
-			return a, -1, err
+		count += step
+		if v == valid {
+			return i, count, nil
 		}
-
-		if it.outerFirst {
-			a, err := it.colMajorNDNext()
-			return a, 1, err
-		}
-		a, err := it.ndNext()
-		return a, 1, err
 	}
 }
 
-// NextInvalid returns the index of the current coordinate. Identical to Next for FlatIterator
-// also returns the number of increments to get to next invalid element (1 or -1 in reverse case).
+// NextValid returns the index of the current coordinate. Identical to Next for FlatIterator
+// Also returns the number of increments to get to next element ( 1,  or -1 in reverse case). This is to maintain
+// consistency with the masked iterator, for which the step between valid elements can be more than 1
+func (it *FlatIterator) NextValid() (int, int, error) { return nextWithValidity(it, true, it.reverse) }
+
+// NextInvalid finds no elements, because all of them are valid. It also returns the number of elements that were left.
 // Like NextValid, this method's purpose is to maintain consistency with the masked iterator,
 // for which the step between invalid elements can be anywhere from 0 to the  tensor's length
 func (it *FlatIterator) NextInvalid() (int, int, error) {
-	if it.reverse {
-		return -1, -it.lastIndex, noopError{}
-	}
-	return -1, it.Size() - it.lastIndex, noopError{}
+	return nextWithValidity(it, false, it.reverse)
 }
 
 func (it *FlatIterator) singleNext() (int, error) {
@@ -459,11 +435,7 @@ func (it *FlatIterator) Reset() {
 		case it.IsScalar():
 			it.nextIndex = 0
 		case it.isVector:
-			it.nextIndex = (it.shape[0] - 1) * it.strides[0]
-		// case it.IsRowVec():
-		// 	it.nextIndex = (it.shape[1] - 1) * it.strides[1]
-		// case it.IsColVec():
-		// 	it.nextIndex = (it.shape[0] - 1) * it.strides[0]
+			it.nextIndex = it.size - 1
 		default:
 			it.nextIndex = 0
 			for i := range it.track {
@@ -505,7 +477,6 @@ type FlatMaskedIterator struct {
 // FlatMaskedIteratorFromDense creates a new FlatMaskedIterator from dense tensor
 func FlatMaskedIteratorFromDense(tt MaskedTensor) *FlatMaskedIterator {
 	it := new(FlatMaskedIterator)
-	runtime.SetFinalizer(it, destroyIterator)
 	it.FlatIterator = FlatIteratorFromDense(tt)
 	it.mask = tt.Mask()
 	return it
@@ -527,42 +498,13 @@ func (it *FlatMaskedIterator) NextValidity() (int, bool, error) {
 // NextValid returns the index of the next valid element,
 // as well as the number of increments to get to next element
 func (it *FlatMaskedIterator) NextValid() (int, int, error) {
-	if len(it.mask) == 0 {
-		return it.FlatIterator.NextValid()
-	}
-	var count int
-	var mult = 1
-	if it.reverse {
-		mult = -1
-	}
-
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		count++
-		if !(it.mask[i]) {
-			return i, mult * count, err
-		}
-	}
-	return -1, mult * count, noopError{}
+	return nextWithValidity(it, true, it.reverse)
 }
 
 // NextInvalid returns the index of the next invalid element
 // as well as the number of increments to get to next invalid element
 func (it *FlatMaskedIterator) NextInvalid() (int, int, error) {
-	if it.mask == nil {
-		return it.FlatIterator.NextInvalid()
-	}
-	var count int
-	var mult = 1
-	if it.reverse {
-		mult = -1
-	}
-	for i, err := it.Next(); err == nil; i, err = it.Next() {
-		count++
-		if it.mask[i] {
-			return i, mult * count, err
-		}
-	}
-	return -1, mult * count, noopError{}
+	return nextWithValidity(it, false, it.reverse)
 }
 
 // FlatSparseIterator is an iterator that works very much in the same way as flatiterator, except for sparse tensors
@@ -625,22 +567,14 @@ func (it *FlatSparseIterator) NextValidity() (int, bool, error) {
 	return i, true, err
 }
 
+// NextValid returns the index of the next value that is stored, and the number of increments to get to it
 func (it *FlatSparseIterator) NextValid() (int, int, error) {
-	var i int
-	var err error
-	for i, err = it.Next(); err == nil && i == -1; i, err = it.Next() {
-
-	}
-	return i, -1, err
+	return nextWithValidity(it, true, it.reverse)
 }
 
+// NextInvalid finds the next coordinate without a stored value. Its index is -1, so check the error to know if there is one.
 func (it *FlatSparseIterator) NextInvalid() (int, int, error) {
-	var i int
-	var err error
-	for i, err = it.Next(); err == nil && i != -1; i, err = it.Next() {
-
-	}
-	return i, -1, err
+	return nextWithValidity(it, false, it.reverse)
 }
 
 func (it *FlatSparseIterator) Reset() {
