@@ -185,8 +185,8 @@ func checkViews(t testing.TB, data []byte) {
 				}
 				start := c.intn(n)
 				s := &modelSlice{start, start + 1 + c.intn(n-start), 1 + c.intn(3)}
-				if s.end-s.start <= s.step && isKnown("slices with a single element and a step") {
-					s.end = s.start + 1
+				if isKnown("slices with a single element and a step") {
+					s.end -= (s.end - s.start - 1) % s.step // the end is right after the last element
 				}
 				modelSlices[d], slices[d] = s, makeRS(s.start, s.end, s.step)
 			}
