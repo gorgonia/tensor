@@ -134,7 +134,6 @@ func init() {
 		"invalid arguments of Concat": panics(func() (Tensor, error) {
 			return Concat(0, matrixOf(2, 2), New(WithShape(2, 2), Of(String)))
 		}),
-		"invalid arguments of Stack":   panics(func() (Tensor, error) { return Stack(-3, matrixOf(2, 2), matrixOf(2, 2)) }),
 		"invalid arguments of Repeat":  panics(func() (Tensor, error) { return Repeat(matrixOf(2, 2), 0, -1) }),
 		"invalid arguments of Reshape": panics(func() (Tensor, error) { return nil, matrixOf(2, 2).Reshape(-2, -2) }),
 		"invalid arguments of Narrow":  panics(func() (Tensor, error) { return New(FromScalar(1.0)).Narrow(0, 0, 1) }),

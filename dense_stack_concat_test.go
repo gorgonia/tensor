@@ -15,8 +15,44 @@ func TestStack_oneTensor(t *testing.T) {
 			t.Errorf("axis %d: the result shares its memory with the tensor: %v", axis, err)
 		}
 	}
-	if _, err := Stack(3, matrixOf(2, 3)); err == nil {
-		t.Error("want an error for an axis that does not exist")
+}
+
+func TestStack_axes(t *testing.T) {
+	a, b := matrixOf(1, 2), New(WithShape(1, 2), WithBacking([]float64{3, 4}))
+	for _, tc := range []struct {
+		axis   int
+		others []Tensor
+		shape  Shape
+		want   []interface{}
+	}{
+		{-1, nil, Shape{1, 2, 1}, []interface{}{1.0, 2.0}},
+		{-2, nil, Shape{1, 1, 2}, []interface{}{1.0, 2.0}},
+		{-3, nil, Shape{1, 1, 2}, []interface{}{1.0, 2.0}},
+		{-1, []Tensor{b}, Shape{1, 2, 2}, []interface{}{1.0, 3.0, 2.0, 4.0}},
+		{-2, []Tensor{b}, Shape{1, 2, 2}, []interface{}{1.0, 2.0, 3.0, 4.0}},
+		{-3, []Tensor{b}, Shape{2, 1, 2}, []interface{}{1.0, 2.0, 3.0, 4.0}},
+	} {
+		r, err := Stack(tc.axis, a, tc.others...)
+		if err := wantElements(r, err, tc.shape, tc.want...); err != nil {
+			t.Errorf("axis %d of %d tensors: %v", tc.axis, 1+len(tc.others), err)
+		}
+	}
+	for _, axis := range []int{-4, 3} {
+		if _, err := Stack(axis, a); err == nil {
+			t.Errorf("want an error for axis %d of one tensor", axis)
+		}
+		if _, err := Stack(axis, a, b); err == nil {
+			t.Errorf("want an error for axis %d of two tensors", axis)
+		}
+	}
+}
+
+func TestStack_types(t *testing.T) {
+	strings := New(WithShape(2, 2), WithBacking([]string{"a", "b", "c", "d"}))
+	for _, others := range [][]Tensor{{strings}, {matrixOf(2, 2), strings}} {
+		if _, err := Stack(0, matrixOf(2, 2), others...); err == nil {
+			t.Errorf("want an error for tensors of different types, with %d others", len(others))
+		}
 	}
 }
 

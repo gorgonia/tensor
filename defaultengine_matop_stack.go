@@ -9,9 +9,11 @@ import (
 
 func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retVal DenseTensor, err error) {
 	opdims := t.Dims()
-	if axis >= opdims+1 {
-		err = errors.Errorf(dimMismatch, opdims+1, axis)
-		return
+	if axis < -(opdims+1) || axis > opdims {
+		return nil, errors.Errorf(invalidAxis, axis, opdims+1)
+	}
+	if axis < 0 {
+		axis += opdims + 1 // -1 is the last axis of the result
 	}
 
 	newShape := Shape(BorrowInts(opdims + 1))
@@ -30,6 +32,9 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 	for _, T := range append([]DenseTensor{t}, others...) {
 		if !T.Shape().Eq(shape) {
 			return nil, errors.Errorf(shapeMismatch, shape, T.Shape())
+		}
+		if T.Dtype() != t.Dtype() {
+			return nil, errors.Errorf(dtypeMismatch, t.Dtype(), T.Dtype())
 		}
 		if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
 			masked = true

@@ -98,7 +98,8 @@ func Copy(dst, src Tensor) error {
 // Stack stacks a list of other Tensors. At the moment the operation only supports Tensors of the same type.
 // (*Dense can only be stacked with *Dense... etc)
 //
-// The result is always a new Tensor with one more axis, even if there is only one Tensor to stack.
+// The result is always a new Tensor with one more axis, even if there is only one Tensor to stack. Negative axes count from
+// the end of the shape of the result.
 func Stack(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 	switch T := t.(type) {
 	case DenseTensor:
