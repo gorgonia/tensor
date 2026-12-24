@@ -96,9 +96,6 @@ func TestIntegerDivisionByZero(t *testing.T) {
 								case "scalar dividend":
 									x = number(dt, 20)
 								}
-								if layoutA == "slice" && (how == "reuse" || how == "reuse a") || layoutB == "slice" && how == "reuse b" || layoutA == "slice" && how == "incr" {
-									continue // slices with gaps cannot be reused yet
-								}
 
 								got, err := op.op(x, y, opts...)
 								if zeros {

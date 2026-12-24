@@ -424,16 +424,16 @@ func checkFormats(t testing.TB, data []byte) {
 func checkInvalid(t testing.TB, data []byte) {
 	c := &choices{data}
 	types := []Dtype{Float64, Int, Bool, String, Float32}
-	a := c.model(types[c.intn(len(types))], c.shape(c.intn(4)), edgeValues(types[0]), false)
-	a.dt = types[c.intn(len(types))]
-	for i := range a.vals {
-		a.vals[i] = edgeValues(a.dt)[c.intn(len(edgeValues(a.dt)))]
+	anyTensor := func() model {
+		m := model{dt: types[c.intn(len(types))], shape: c.shape(c.intn(4))}
+		values := edgeValues(m.dt)
+		m.vals = make([]interface{}, m.shape.TotalSize())
+		for i := range m.vals {
+			m.vals[i] = values[c.intn(len(values))]
+		}
+		return m
 	}
-	b := model{dt: types[c.intn(len(types))], shape: c.shape(c.intn(4))}
-	b.vals = make([]interface{}, b.shape.TotalSize())
-	for i := range b.vals {
-		b.vals[i] = edgeValues(b.dt)[c.intn(len(edgeValues(b.dt)))]
-	}
+	a, b := anyTensor(), anyTensor()
 	A, B := c.place(t, a), c.place(t, b)
 	axis, other := c.intn(8)-3, c.intn(8)-3
 	x, y := A.Dense, B.Dense
