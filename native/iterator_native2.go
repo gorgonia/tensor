@@ -14,7 +14,7 @@ func checkNativeSelectable(t *Dense, axis int, dt Dtype) error {
 	if (axis >= t.Dims() || axis < -t.Dims()) && !(t.IsScalar() && axis == 0) {
 		return errors.Errorf("Cannot select on axis %d. Shape is %v", axis, t.Shape())
 	}
-	if t.F() || t.RequiresIterator() {
+	if !t.C() || t.RequiresIterator() {
 		return errors.Errorf("Not yet implemented: native select for colmajor or unpacked matrices")
 	}
 	if t.Dtype() != dt {

@@ -1,58 +1,77 @@
 package tensor
 
 import (
+	"cmp"
 	"math"
 	"math/rand"
 	"reflect"
 	"sort"
 )
 
-// SortIndex: Similar to numpy's argsort.
-// Returns indices for sorting a slice in increasing order.
-// Input slice remains unchanged.
-// SortIndex may not be stable; for stability, use SortIndexStable.
+// SortIndex is similar to numpy's argsort. It returns the indices that sort a slice in increasing order, and does not change
+// the slice.
+//
+// It works for slices of numbers and strings, and NaNs are the last ones. Types that implement sort.Interface are sorted with
+// their own Less method. It panics for other types.
+// SortIndex may not be stable. Use SortIndexStable if equal elements have to stay in order.
 func SortIndex(in interface{}) (out []int) {
 	return sortIndex(in, sort.Slice)
 }
 
-// SortIndexStable: Similar to SortIndex, but stable.
-// Returns indices for sorting a slice in increasing order.
-// Input slice remains unchanged.
+// SortIndexStable is like SortIndex, but the indices of equal elements are in increasing order.
 func SortIndexStable(in interface{}) (out []int) {
 	return sortIndex(in, sort.SliceStable)
 }
 
 func sortIndex(in interface{}, sortFunc func(x interface{}, less func(i int, j int) bool)) (out []int) {
 	switch list := in.(type) {
-	case []int:
-		out = make([]int, len(list))
-		for i := 0; i < len(list); i++ {
-			out[i] = i
-		}
-		sortFunc(out, func(i, j int) bool {
-			return list[out[i]] < list[out[j]]
-		})
-	case []float64:
-		out = make([]int, len(list))
-		for i := 0; i < len(list); i++ {
-			out[i] = i
-		}
-		sortFunc(out, func(i, j int) bool {
-			return list[out[i]] < list[out[j]]
-		})
 	case sort.Interface:
 		out = make([]int, list.Len())
-		for i := 0; i < list.Len(); i++ {
+		for i := range out {
 			out[i] = i
 		}
-		sortFunc(out, func(i, j int) bool {
-			return list.Less(out[i], out[j])
-		})
-	default:
-		panic("The slice type is not currently supported.")
+		sortFunc(out, func(i, j int) bool { return list.Less(out[i], out[j]) })
+		return out
+	case []int:
+		return sortIndexOf(list, sortFunc)
+	case []int8:
+		return sortIndexOf(list, sortFunc)
+	case []int16:
+		return sortIndexOf(list, sortFunc)
+	case []int32:
+		return sortIndexOf(list, sortFunc)
+	case []int64:
+		return sortIndexOf(list, sortFunc)
+	case []uint:
+		return sortIndexOf(list, sortFunc)
+	case []uint8:
+		return sortIndexOf(list, sortFunc)
+	case []uint16:
+		return sortIndexOf(list, sortFunc)
+	case []uint32:
+		return sortIndexOf(list, sortFunc)
+	case []uint64:
+		return sortIndexOf(list, sortFunc)
+	case []float32:
+		return sortIndexOf(list, sortFunc)
+	case []float64:
+		return sortIndexOf(list, sortFunc)
+	case []string:
+		return sortIndexOf(list, sortFunc)
 	}
+	panic("The slice type is not currently supported.")
+}
 
-	return
+func sortIndexOf[T cmp.Ordered](list []T, sortFunc func(x interface{}, less func(i int, j int) bool)) []int {
+	out := make([]int, len(list))
+	for i := range out {
+		out[i] = i
+	}
+	sortFunc(out, func(i, j int) bool {
+		a, b := list[out[i]], list[out[j]]
+		return a < b || (b != b && a == a) // only NaN is not equal to itself
+	})
+	return out
 }
 
 // SampleIndex returns a random index of a []int, a []float64, or a *Dense of floats. The elements are the weights of the

@@ -66,3 +66,18 @@ func TestNative_memory(t *testing.T) {
 	_ = append(rows[0], 20)
 	assert.Equal(t, []float64{0, 10, 2, 3, 4, 5}, x.Data())
 }
+
+// The elements of a vector are in the same order in memory for both data orders.
+func TestNative_colMajorVectors(t *testing.T) {
+	col := New(WithShape(3, 1), AsFortran([]int{1, 2, 3}))
+	got, err := MatrixI(col)
+	assert.NoError(t, err)
+	assert.Equal(t, [][]int{{1}, {2}, {3}}, got)
+
+	matrix := New(WithShape(2, 2), AsFortran([]int{1, 2, 3, 4}))
+	_, err = MatrixI(matrix)
+	assert.Error(t, err)
+	assert.NoError(t, matrix.T())
+	_, err = MatrixI(matrix)
+	assert.Error(t, err)
+}

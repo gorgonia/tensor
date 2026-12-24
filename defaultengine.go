@@ -34,27 +34,26 @@ func (e StdEng) Memclr(mem Memory) {
 }
 
 func (e StdEng) Memcpy(dst, src Memory) error {
-	switch dt := dst.(type) {
-	case *array:
-		switch st := src.(type) {
-		case *array:
-			copyArray(dt, st)
-			return nil
-		case arrayer:
-			copyArray(dt, st.arrPtr())
-			return nil
-		}
-	case arrayer:
-		switch st := src.(type) {
-		case *array:
-			copyArray(dt.arrPtr(), st)
-			return nil
-		case arrayer:
-			copyArray(dt.arrPtr(), st.arrPtr())
-			return nil
-		}
+	to, from := arrayOf(dst), arrayOf(src)
+	if to == nil || from == nil {
+		return errors.Errorf("Failed to copy %T %T", dst, src)
 	}
-	return errors.Errorf("Failed to copy %T %T", dst, src)
+	if to.t != from.t {
+		return errors.Errorf(typeMismatch, to.t, from.t)
+	}
+	copyArray(to, from)
+	return nil
+}
+
+// arrayOf returns the array of a tensor or an array, or nil for other types.
+func arrayOf(mem Memory) *array {
+	switch m := mem.(type) {
+	case *array:
+		return m
+	case arrayer:
+		return m.arrPtr()
+	}
+	return nil
 }
 
 func (e StdEng) Accessible(mem Memory) (Memory, error) { return mem, nil }

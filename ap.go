@@ -205,11 +205,16 @@ func (ap *AP) CloneTo(dest *AP) {
 // DataOrder returns the data order of the AP.
 func (ap *AP) DataOrder() DataOrder { return ap.o }
 
-// C returns true if the access pattern is C-contiguous array
-func (ap *AP) C() bool { return ap.o.IsRowMajor() && ap.o.IsContiguous() }
+// C returns true if the elements are in memory in row major order, without gaps between them. Like in numpy, both C and F
+// are true for vectors without gaps.
+func (ap *AP) C() bool { return ap.isContiguousIn(0) }
 
-// F returns true if the access pattern is Fortran contiguous array
-func (ap *AP) F() bool { return ap.o.IsColMajor() && ap.o.IsContiguous() }
+// F returns true if the elements are in memory in column major order, without gaps between them.
+func (ap *AP) F() bool { return ap.isContiguousIn(ColMajor) }
+
+func (ap *AP) isContiguousIn(o DataOrder) bool {
+	return ap.shape.TotalSize() <= 1 || (len(ap.strides) == len(ap.shape) && isContiguous(ap.shape, ap.strides, o))
+}
 
 // S returns the metadata of the sliced tensor.
 func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err error) {

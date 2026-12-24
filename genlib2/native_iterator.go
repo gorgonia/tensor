@@ -16,7 +16,7 @@ const checkNativeiterable = `func checkNativeIterable(t *Dense, dims int, dt Dty
 		return errors.Errorf("Cannot convert *Dense to native iterator. Expected number of dimension: %d, T has got %d dimensions (Shape: %v)", dims, t.Dims(), t.Shape())
 	}
 
-	if t.F() || t.RequiresIterator() {
+	if !t.C() || t.RequiresIterator() {
 		return errors.Errorf("Not yet implemented: native matrix for colmajor or unpacked matrices")
 	}
 

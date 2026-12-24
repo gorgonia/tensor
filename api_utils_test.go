@@ -132,3 +132,23 @@ func TestWithMask(t *testing.T) {
 	assert.Equal(t, []bool{true, false}, New(Of(Float64), WithShape(2), x).Mask())
 	assert.False(t, New(Of(Float64), WithShape(3)).IsMasked())
 }
+
+func TestSortIndex_types(t *testing.T) {
+	want := []int{1, 3, 2, 0}
+	for _, in := range []interface{}{
+		[]int{3, 1, 2, 1}, []int8{3, 1, 2, 1}, []int16{3, 1, 2, 1}, []int32{3, 1, 2, 1}, []int64{3, 1, 2, 1},
+		[]uint{3, 1, 2, 1}, []uint8{3, 1, 2, 1}, []uint16{3, 1, 2, 1}, []uint32{3, 1, 2, 1}, []uint64{3, 1, 2, 1},
+		[]float32{3, 1, 2, 1}, []float64{3, 1, 2, 1}, []string{"c", "a", "b", "a"}, testInt{3, 1, 2, 1},
+	} {
+		assert.Equal(t, want, SortIndexStable(in), "%T", in)
+		got := SortIndex(in)
+		assert.Equal(t, want[2:], got[2:], "%T", in)
+		assert.ElementsMatch(t, want[:2], got[:2], "%T", in)
+	}
+	assert.Panics(t, func() { SortIndex([]bool{true}) })
+	assert.Empty(t, SortIndex([]float64{}))
+
+	nan := math.NaN()
+	assert.Equal(t, []int{6, 5, 2, 3, 0, 1, 4}, SortIndexStable([]float64{3, nan, 1, 2, nan, 0, math.Inf(-1)}))
+	assert.Equal(t, []int{1, 2, 0}, SortIndexStable([]float32{float32(nan), 1, 2}))
+}

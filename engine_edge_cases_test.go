@@ -223,3 +223,13 @@ func TestBorrowBools(t *testing.T) {
 		ReturnBools(make([]bool, size)) // it can be shorter than the ones that are borrowed later
 	}
 }
+
+func TestStdEng_Memcpy(t *testing.T) {
+	dst, src := New(WithShape(3), Of(Int)), New(WithBacking([]int{4, 5}))
+	assert.NoError(t, StdEng{}.Memcpy(dst, src))
+	assert.NoError(t, StdEng{}.Memcpy(dst.arrPtr(), src.arrPtr()))
+	assert.Equal(t, []int{4, 5, 0}, dst.Data())
+	assert.Error(t, StdEng{}.Memcpy(dst, New(WithBacking([]float64{1, 2}))), "other type")
+	assert.Error(t, StdEng{}.Memcpy(dst, nil))
+	assert.Equal(t, []int{4, 5, 0}, dst.Data())
+}
