@@ -41,6 +41,9 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 	if !ok || !dap.shape.Eq(sap.shape) {
 		return 0, false
 	}
+	if len(dap.shape) != len(sap.shape) {
+		return 0, false // a vector is equal to a matrix with one row or one column
+	}
 	// copying runs is only the same as copying element by element if the memory is disjoint
 	if overlaps(dst, src) {
 		return 0, false
