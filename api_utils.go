@@ -95,7 +95,7 @@ func SampleIndex(in interface{}) int {
 }
 
 func sampleIndex(n int, weight func(i int) float64) int {
-	var total float64
+	var largest float64
 	last := -1 // the last index that can be chosen
 	for i := 0; i < n; i++ {
 		w := weight(i)
@@ -108,16 +108,21 @@ func sampleIndex(n int, weight func(i int) float64) int {
 		if w > 0 {
 			last = i
 		}
-		total += w
+		largest = math.Max(largest, w)
 	}
 	if last < 0 {
 		panic("Cannot sample an index if no weight is larger than 0")
 	}
 
+	// the weights are divided by the largest one, because their sum can be too large for a float64
+	var total float64
+	for i := 0; i <= last; i++ {
+		total += weight(i) / largest
+	}
 	r := rand.Float64() * total
 	var sum float64
 	for i := 0; i < last; i++ {
-		if sum += weight(i); sum > r {
+		if sum += weight(i) / largest; sum > r {
 			return i
 		}
 	}

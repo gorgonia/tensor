@@ -86,6 +86,7 @@ func TestMaskByValue_layouts(t *testing.T) {
 
 func TestMaskByValue_types(t *testing.T) {
 	type registered float64
+	defer func(eq, all []Dtype) { eqTypes.set, allTypes.set = eq, all }(eqTypes.set, allTypes.set)
 	RegisterEq(Dtype{reflect.TypeOf(registered(0))})
 	bools := New(WithBacking([]bool{true, false}))
 	require.NoError(t, bools.MaskedEqual(true))

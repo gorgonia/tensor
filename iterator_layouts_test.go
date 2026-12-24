@@ -235,6 +235,29 @@ func TestMultIterator_layouts(t *testing.T) {
 	assert.Panics(t, func() { MultIteratorFromDense(a, b) })
 }
 
+func TestBroadcastShapes(t *testing.T) {
+	for _, x := range []struct{ a, b, want Shape }{
+		{Shape{}, Shape{}, Shape{}},
+		{Shape{2, 3}, Shape{}, Shape{2, 3}},
+		{Shape{2, 3}, Shape{3}, Shape{2, 3}},
+		{Shape{2, 1}, Shape{1, 3}, Shape{2, 3}},
+		{Shape{4, 1, 3}, Shape{2, 1}, Shape{4, 2, 3}},
+		{Shape{1, 3}, Shape{0, 3}, Shape{0, 3}},
+		{Shape{2, 3}, Shape{2}, nil},
+		{Shape{2, 3}, Shape{0, 3}, nil},
+	} {
+		for _, swapped := range []bool{false, true} {
+			a, b := x.a, x.b
+			if swapped {
+				a, b = b, a
+			}
+			got, ok := broadcastShapes(a, b)
+			assert.Equal(t, x.want != nil, ok, "%v and %v", a, b)
+			assert.Equal(t, x.want, got, "%v and %v", a, b)
+		}
+	}
+}
+
 func TestFlatSparseIterator_layouts(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
 	for i := 0; i < 50; i++ {

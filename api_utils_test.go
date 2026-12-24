@@ -68,10 +68,13 @@ func TestSampleIndex(t *testing.T) {
 	const samples = 4000
 	weights := []float64{2, 0, 1, 1, 0}
 	scaled := make([]float64, len(weights)) // they add up to 1
+	large, small := make([]float64, len(weights)), make([]float64, len(weights))
 	inView := New(Of(Float32), WithShape(len(weights), 2))
 	colMajor := New(Of(Float64), WithShape(2, 5), AsFortran(nil))
 	for i, w := range weights {
 		scaled[i] = w / 4
+		large[i] = w / 2 * math.MaxFloat64
+		small[i] = w * math.SmallestNonzeroFloat64
 		assert.NoError(t, inView.SetAt(float32(w), i, 1))
 		assert.NoError(t, inView.SetAt(float32(9), i, 0))
 		assert.NoError(t, colMajor.SetAt(w, 0, i))
@@ -84,6 +87,8 @@ func TestSampleIndex(t *testing.T) {
 		"ints":           []int{2, 0, 1, 1, 0},
 		"float64s":       weights,
 		"adding up to 1": scaled,
+		"large":          large,
+		"small":          small,
 		"view":           view,
 		"col major":      colMajor,
 		"masked":         masked,
