@@ -13,11 +13,11 @@ const (
 		case {{reflectKind .}}:
 			at := a.{{sliceOf .}}
 			bt := b.{{sliceOf .}}
-			{{$isDiv := eq $name "Div" -}}
+			{{$isDiv := or (eq $name "Div") (eq $name "Mod") -}}
 			{{$p := panicsDiv0 . -}}
 			switch {
 			case as && bs:
-				Vec{{$name}}{{short .}}(at, bt)
+				{{if and $isDiv $p}} err = {{end}} Vec{{$name}}{{short .}}(at, bt)
 			case as && !bs:
 				{{if and $isDiv $p}} err = {{end}} {{$name}}SV{{short .}}(at[0], bt)
 			case !as && bs:
@@ -54,14 +54,16 @@ const (
 			at := a.{{sliceOf .}}
 			bt := b.{{sliceOf .}}
 			it := incr.{{sliceOf .}}
+			{{$isDiv := or (eq $name "Div") (eq $name "Mod") -}}
+			{{$p := panicsDiv0 . -}}
 
 			switch {
 			case as && !bs:
-				{{$name}}IncrSV{{short .}}(at[0], bt, it)
+				{{if and $isDiv $p}} err = {{end}} {{$name}}IncrSV{{short .}}(at[0], bt, it)
 			case !as && bs :
-				{{$name}}IncrVS{{short .}}(at, bt[0], it)
+				{{if and $isDiv $p}} err = {{end}} {{$name}}IncrVS{{short .}}(at, bt[0], it)
 			default:
-				{{$name}}Incr{{short .}}(at, bt,it)
+				{{if and $isDiv $p}} err = {{end}} {{$name}}Incr{{short .}}(at, bt,it)
 			}
 			return
 		{{end -}}
@@ -77,15 +79,17 @@ const (
 	case {{reflectKind .}}:
 		at := a.{{sliceOf .}}
 		bt := b.{{sliceOf .}}
+			{{$isDiv := or (eq $name "Div") (eq $name "Mod") -}}
+			{{$p := panicsDiv0 . -}}
 		switch {
 		case as && bs :
-			Vec{{$name}}{{short .}}(at, bt)
+			{{if and $isDiv $p}} err = {{end}} Vec{{$name}}{{short .}}(at, bt)
 		case as && !bs:
-			{{$name}}IterSV{{short .}}(at[0], bt, bit)
+			err = {{$name}}IterSV{{short .}}(at[0], bt, bit)
 		case !as && bs:
-			{{$name}}IterVS{{short .}}(at, bt[0], ait)
+			err = {{$name}}IterVS{{short .}}(at, bt[0], ait)
 		default:
-			{{$name}}Iter{{short .}}(at, bt, ait, bit)
+			err = {{$name}}Iter{{short .}}(at, bt, ait, bit)
 		}
 		return
 		{{end -}}
@@ -146,7 +150,9 @@ const (
 		at := a.{{sliceOf .}}
 		bt := b.{{sliceOf .}}
 		rt := recv.{{sliceOf .}}
-		{{$name}}Recv{{short .}}(at, bt, rt)
+			{{$isDiv := or (eq $name "Div") (eq $name "Mod") -}}
+			{{$p := panicsDiv0 . -}}
+		{{if and $isDiv $p}} err = {{end}} {{$name}}Recv{{short .}}(at, bt, rt)
 		return
 		{{end -}}
 	default:
