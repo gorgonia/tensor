@@ -295,6 +295,11 @@ func (t *Dense) Format(s fmt.State, c rune) {
 		return
 	}
 
+	if t.Shape().TotalSize() == 0 {
+		fmt.Fprint(f, "[]")
+		return
+	}
+
 	format := f.cleanFmt()
 
 	if f.flat {

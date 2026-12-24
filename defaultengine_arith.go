@@ -20,6 +20,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -84,6 +87,9 @@ func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -150,6 +156,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -215,6 +224,10 @@ func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+	defer func() { err = unmaskedDivisionErr(err, b, a, b) }()
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -279,6 +292,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -345,6 +361,10 @@ func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), resultDataOrder(a, b), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+	defer func() { err = unmaskedDivisionErr(err, b, a, b) }()
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -413,6 +433,10 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -518,6 +542,10 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -621,6 +649,10 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -726,6 +758,17 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+	defer func() {
+		if leftTensor {
+			err = unmaskedDivisionErr(err, nil, t)
+		} else {
+			err = unmaskedDivisionErr(err, t, t)
+		}
+	}()
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -829,6 +872,10 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -934,6 +981,17 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(t.Shape(), t.Dtype(), t.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+	defer func() {
+		if leftTensor {
+			err = unmaskedDivisionErr(err, nil, t)
+		} else {
+			err = unmaskedDivisionErr(err, t, t)
+		}
+	}()
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
