@@ -104,6 +104,51 @@ func TestSparse_operations(t *testing.T) {
 	}
 }
 
+// The matrices have values at different coordinates, and another data order.
+func TestSparse_disjoint(t *testing.T) {
+	a := CSRFromCoord(Shape{2, 2}, []int{0, 1}, []int{0, 1}, []float64{1, 2})
+	b := CSCFromCoord(Shape{2, 2}, []int{0, 1}, []int{1, 1}, []float64{3, 4})
+	for name, x := range map[string]struct {
+		op   func(a, b interface{}, opts ...FuncOpt) (Tensor, error)
+		want interface{}
+	}{
+		"Sub":        {Sub, []float64{1, -3, 0, -2}},
+		"Mul":        {Mul, []float64{0, 0, 0, 8}},
+		"Pow":        {Pow, []float64{1, 0, 1, 16}},
+		"Lt":         {Lt, []bool{false, true, false, true}},
+		"MaxBetween": {MaxBetween, []float64{1, 3, 0, 4}},
+	} {
+		got, err := x.op(a, b)
+		require.NoError(t, err, name)
+		if s, ok := got.(*CS); ok {
+			got = s.Dense()
+		}
+		assert.Equal(t, x.want, got.Data(), name)
+	}
+}
+
+func TestSparse_damagedGob(t *testing.T) {
+	good := CSRFromCoord(Shape{2, 3}, []int{0, 1}, []int{1, 2}, []float64{5, 6})
+	for name, damage := range map[string]func(*CS){
+		"shape":             func(a *CS) { a.s = Shape{2} },
+		"negative shape":    func(a *CS) { a.s = Shape{-1, 3} },
+		"rows":              func(a *CS) { a.s = Shape{3, 3} },
+		"index":             func(a *CS) { a.indices[0] = 3 },
+		"negative index":    func(a *CS) { a.indices[0] = -1 },
+		"number of indices": func(a *CS) { a.indices = a.indices[:1] },
+		"pointer order":     func(a *CS) { a.indptr[1] = 9 },
+		"last pointer":      func(a *CS) { a.indptr[2] = 1 },
+	} {
+		damaged := good.Clone().(*CS)
+		damage(damaged)
+		var buf bytes.Buffer
+		require.NoError(t, gob.NewEncoder(&buf).Encode(damaged))
+		loaded := good.Clone().(*CS)
+		assert.Error(t, gob.NewDecoder(&buf).Decode(loaded), name)
+		assert.True(t, good.Eq(loaded), "%s: the matrix changed", name)
+	}
+}
+
 func TestSparse_unsafe(t *testing.T) {
 	mk := func() *CS { return CSRFromCoord(Shape{2, 2}, []int{0, 1}, []int{1, 0}, []float64{4, 9}) }
 

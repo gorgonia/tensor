@@ -68,7 +68,8 @@ func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 // CSRFromCoord creates a new Compressed Sparse Row matrix given the coordinates. The values of repeated coordinates are
 // added up. The coordinates and the data are copied.
 //
-// It panics if the data is not a slice, or if a coordinate is outside of the shape.
+// It panics if the data is not a slice, if a coordinate is outside of the shape, or if there are repeated coordinates and
+// the data has no numbers.
 func CSRFromCoord(shape Shape, xs, ys []int, data interface{}) *CS {
 	return csFromCoord(shape, xs, ys, data, NonContiguous)
 }
@@ -76,7 +77,8 @@ func CSRFromCoord(shape Shape, xs, ys []int, data interface{}) *CS {
 // CSCFromCoord creates a new Compressed Sparse Column matrix given the coordinates. The values of repeated coordinates
 // are added up. The coordinates and the data are copied.
 //
-// It panics if the data is not a slice, or if a coordinate is outside of the shape.
+// It panics if the data is not a slice, if a coordinate is outside of the shape, or if there are repeated coordinates and
+// the data has no numbers.
 func CSCFromCoord(shape Shape, xs, ys []int, data interface{}) *CS {
 	return csFromCoord(shape, xs, ys, data, MakeDataOrder(ColMajor, NonContiguous))
 }
@@ -281,7 +283,7 @@ func (t *CS) Eq(other interface{}) bool {
 		if !t.s.Eq(ot.s) {
 			return false
 		}
-		if ot.o != t.o {
+		if !ot.o.HasSameOrder(t.o) {
 			return false
 		}
 		for i, ind := range t.indices {
@@ -503,15 +505,4 @@ func withAllCoords(a, b *CS) (*CS, *CS) {
 		return retVal
 	}
 	return padded(a, 0), padded(b, len(a.indices))
-}
-
-// toDense returns t, or a dense copy of it if it is sparse.
-func toDense(t Tensor) (*Dense, error) {
-	switch tt := t.(type) {
-	case *Dense:
-		return tt, nil
-	case Densor:
-		return tt.Dense(), nil
-	}
-	return nil, errors.Errorf("Expected a dense or a sparse tensor. Got %T instead", t)
 }

@@ -1,5 +1,7 @@
 package tensor
 
+import "github.com/pkg/errors"
+
 type maskedReduceFn func(Tensor) interface{}
 
 // MaskedReduce applies a reduction function of type maskedReduceFn to mask, and returns
@@ -231,4 +233,20 @@ func (t *Dense) ClumpMasked() []Slice {
 // Added to match numpy function names
 func (t *Dense) ClumpUnmasked() []Slice {
 	return t.FlatNotMaskedContiguous()
+}
+
+// checkMaskValues checks that a method that masks elements by value supports the type of t, and that the values have it too.
+func (t *Dense) checkMaskValues(name string, tc *typeclass, values ...interface{}) error {
+	if !t.IsNativelyAccessible() {
+		return errors.Errorf(inaccessibleData, t)
+	}
+	if err := typeclassCheck(t.t, tc); err != nil {
+		return errors.Wrapf(err, "%s failed", name)
+	}
+	for _, v := range values {
+		if err := scalarDtypeCheck(t, v); err != nil {
+			return errors.Wrapf(err, "%s failed", name)
+		}
+	}
+	return nil
 }

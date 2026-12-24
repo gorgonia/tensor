@@ -572,10 +572,10 @@ func MatMul(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 
 	var at, bt *Dense
-	if at, err = toDense(a); err != nil {
+	if at, err = assertDense(a); err != nil {
 		return nil, errors.Wrap(err, "MatMul failed")
 	}
-	if bt, err = toDense(b); err != nil {
+	if bt, err = assertDense(b); err != nil {
 		return nil, errors.Wrap(err, "MatMul failed")
 	}
 	return at.MatMul(bt, opts...)
@@ -589,10 +589,10 @@ func MatVecMul(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 
 	var at, bt *Dense
-	if at, err = toDense(a); err != nil {
+	if at, err = assertDense(a); err != nil {
 		return nil, errors.Wrap(err, "MatVecMul failed")
 	}
-	if bt, err = toDense(b); err != nil {
+	if bt, err = assertDense(b); err != nil {
 		return nil, errors.Wrap(err, "MatVecMul failed")
 	}
 	return at.MatVecMul(bt, opts...)
@@ -606,10 +606,10 @@ func Inner(a, b Tensor) (retVal interface{}, err error) {
 	}
 
 	var at, bt *Dense
-	if at, err = toDense(a); err != nil {
+	if at, err = assertDense(a); err != nil {
 		return nil, errors.Wrap(err, "Inner failed")
 	}
-	if bt, err = toDense(b); err != nil {
+	if bt, err = assertDense(b); err != nil {
 		return nil, errors.Wrap(err, "Inner failed")
 	}
 	return at.Inner(bt)
@@ -623,10 +623,10 @@ func Outer(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 
 	var at, bt *Dense
-	if at, err = toDense(a); err != nil {
+	if at, err = assertDense(a); err != nil {
 		return nil, errors.Wrap(err, "Outer failed")
 	}
-	if bt, err = toDense(b); err != nil {
+	if bt, err = assertDense(b); err != nil {
 		return nil, errors.Wrap(err, "Outer failed")
 	}
 	return at.Outer(bt, opts...)
@@ -640,10 +640,10 @@ func Contract(a, b Tensor, aAxes, bAxes []int) (retVal Tensor, err error) {
 	}
 
 	var at, bt *Dense
-	if at, err = toDense(a); err != nil {
+	if at, err = assertDense(a); err != nil {
 		return nil, errors.Wrap(err, "Contract failed")
 	}
-	if bt, err = toDense(b); err != nil {
+	if bt, err = assertDense(b); err != nil {
 		return nil, errors.Wrap(err, "Contract failed")
 	}
 	return at.TensorMul(bt, aAxes, bAxes)

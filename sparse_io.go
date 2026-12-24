@@ -5,6 +5,8 @@ import (
 	"encoding/gob"
 	"fmt"
 	"io"
+	"reflect"
+	"slices"
 
 	"github.com/pkg/errors"
 )
@@ -37,41 +39,51 @@ func (t *CS) GobEncode() (p []byte, err error) {
 	return buf.Bytes(), nil
 }
 
+// GobDecode decodes a matrix. The matrix does not change if there is an error.
 func (t *CS) GobDecode(p []byte) (err error) {
-	buf := bytes.NewBuffer(p)
-	decoder := gob.NewDecoder(buf)
+	decoder := gob.NewDecoder(bytes.NewBuffer(p))
 
-	var shape Shape
-	if err = decoder.Decode(&shape); err != nil {
-		return
-	}
-	t.s = shape
-
-	var o DataOrder
-	if err = decoder.Decode(&o); err != nil {
-		return
-	}
-	t.o = o
-
-	var indices []int
-	if err = decoder.Decode(&indices); err != nil {
-		return
-	}
-	t.indices = indices
-
-	var indptr []int
-	if err = decoder.Decode(&indptr); err != nil {
-		return
-	}
-	t.indptr = indptr
-
+	loaded := CS{e: t.e}
 	var data interface{}
-	if err = decoder.Decode(&data); err != nil {
-		return
+	for _, field := range []interface{}{&loaded.s, &loaded.o, &loaded.indices, &loaded.indptr, &data} {
+		if err = decoder.Decode(field); err != nil {
+			return err
+		}
 	}
-	t.array = arrayFromSlice(data)
-	if t.e == nil {
-		t.e = StdEng{}
+	if reflect.ValueOf(data).Kind() != reflect.Slice {
+		return errors.Errorf("Expected a slice of values. Got %T instead", data)
+	}
+	loaded.array = arrayFromSlice(data)
+	if err = loaded.checkIndices(); err != nil {
+		return errors.Wrap(err, "Invalid sparse matrix")
+	}
+	if loaded.e == nil {
+		loaded.e = StdEng{}
+	}
+	*t = loaded
+	return nil
+}
+
+// checkIndices checks that every value is at a coordinate of the matrix.
+func (t *CS) checkIndices() error {
+	if t.s.Dims() != 2 || t.s[0] < 0 || t.s[1] < 0 {
+		return errors.Errorf("The shape is %v", t.s)
+	}
+	major, minor := t.s[0], t.s[1]
+	if t.o.IsColMajor() {
+		major, minor = minor, major
+	}
+	nnz := t.array.Len()
+	if len(t.indices) != nnz || len(t.indptr) != major+1 || t.indptr[0] != 0 || t.indptr[major] != nnz {
+		return errors.Errorf("There are %d values, but %d indices and %d pointers for shape %v", nnz, len(t.indices), len(t.indptr), t.s)
+	}
+	if !slices.IsSorted(t.indptr) {
+		return errors.New("The pointers are not sorted")
+	}
+	for _, i := range t.indices {
+		if i < 0 || i >= minor {
+			return errors.Errorf("Index %d is outside of shape %v", i, t.s)
+		}
 	}
 	return nil
 }
