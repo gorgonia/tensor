@@ -286,6 +286,9 @@ func TestDense_Reshape_view(t *testing.T) {
 							changed++
 						}
 					}
+					if view.IsView() != (changed != 0) {
+						t.Errorf("%v: IsView=%v, but %d elements of the original tensor changed", id, view.IsView(), changed)
+					}
 					if changed != 0 && changed != to.TotalSize() {
 						t.Errorf("%v: %d elements of the original tensor changed, want 0 or %d", id, changed, to.TotalSize())
 					}
