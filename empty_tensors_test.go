@@ -208,8 +208,12 @@ func TestEmptyTensors_axes(t *testing.T) {
 				assert.Equal(t, 0, got.Shape().TotalSize(), "%v of %v", name, id)
 			}
 		}
-		_, err := Argmax(New(WithShape(shape...), Of(Float64)), AllAxes)
-		assert.Error(t, err)
+		for _, axis := range []int{AllAxes, -2, len(shape)} {
+			_, err := Argmax(New(WithShape(shape...), Of(Float64)), axis)
+			assert.Error(t, err, "Argmax of %v along %d", shape, axis)
+			_, err = Argmin(New(WithShape(shape...), Of(Float64)), axis)
+			assert.Error(t, err, "Argmin of %v along %d", shape, axis)
+		}
 	}
 
 	selected, err := ByIndices(New(WithShape(3, 2), Of(Float64)), New(WithShape(0), Of(Int)), 0)
@@ -218,4 +222,31 @@ func TestEmptyTensors_axes(t *testing.T) {
 	}
 	assert.True(t, Shape{0, 2}.Eq(selected.Shape()), "got %v", selected.Shape())
 	assert.False(t, New(WithShape(0, 4), Of(Float64)).IsMasked())
+}
+
+func TestEmptyTensors_contract(t *testing.T) {
+	for _, tc := range []struct {
+		a, b         Shape
+		axesA, axesB []int
+		want         Shape
+	}{
+		{Shape{2, 0}, Shape{0, 3}, []int{1}, []int{0}, Shape{2, 3}}, // each element is a sum of nothing
+		{Shape{2, 0}, Shape{3, 0}, []int{1}, []int{1}, Shape{2, 3}},
+		{Shape{2, 0, 4}, Shape{0, 4, 3}, []int{1, 2}, []int{0, 1}, Shape{2, 3}},
+		{Shape{0}, Shape{0}, []int{0}, []int{0}, Shape{1}},
+		{Shape{0, 0}, Shape{0, 0}, []int{0, 1}, []int{0, 1}, Shape{1}},
+		{Shape{2, 0, 3}, Shape{3, 2}, []int{2}, []int{0}, Shape{2, 0, 2}},
+		{Shape{2, 3}, Shape{3, 0, 2}, []int{1}, []int{0}, Shape{2, 0, 2}},
+		{Shape{0, 2}, Shape{3}, nil, nil, Shape{0, 2, 3}},
+	} {
+		a := New(WithShape(tc.a...), WithBacking(Range(Float64, 1, tc.a.TotalSize()+1)))
+		b := New(WithShape(tc.b...), WithBacking(Range(Float64, 1, tc.b.TotalSize()+1)))
+		got, err := Contract(a, b, tc.axesA, tc.axesB)
+		if err != nil {
+			t.Errorf("%v and %v: %v", tc.a, tc.b, err)
+			continue
+		}
+		assert.True(t, tc.want.Eq(got.Shape()), "%v and %v: want shape %v, got %v", tc.a, tc.b, tc.want, got.Shape())
+		assert.Equal(t, make([]float64, tc.want.TotalSize()), got.Data(), "%v and %v", tc.a, tc.b)
+	}
 }

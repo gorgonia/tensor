@@ -17,7 +17,7 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		return nil, errors.Wrapf(err, opFail, "Argmax")
 	}
 
-	if axis >= len(t.Shape()) {
+	if axis >= len(t.Shape()) || axis < AllAxes {
 		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
 	}
 	if t.Shape().TotalSize() == 0 && (axis == AllAxes || t.Shape()[axis] == 0) {
@@ -111,7 +111,7 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		return nil, errors.Wrapf(err, opFail, "Argmin")
 	}
 
-	if axis >= len(t.Shape()) {
+	if axis >= len(t.Shape()) || axis < AllAxes {
 		return nil, errors.Errorf(dimMismatch, len(t.Shape()), axis)
 	}
 	if t.Shape().TotalSize() == 0 && (axis == AllAxes || t.Shape()[axis] == 0) {
