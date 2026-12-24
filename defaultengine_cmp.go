@@ -36,6 +36,10 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -132,6 +136,10 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -228,6 +236,10 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -324,6 +336,10 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -420,6 +436,10 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -516,6 +536,10 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if !safe {
 		same = true
 	}
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
+
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -615,6 +639,10 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	}
 	if !safe {
 		same = true
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -756,6 +784,10 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if !safe {
 		same = true
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -895,6 +927,10 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	}
 	if !safe {
 		same = true
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type
@@ -1036,6 +1072,10 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if !safe {
 		same = true
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -1171,6 +1211,10 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if !safe {
 		same = true
 	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -1305,6 +1349,10 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	}
 	if !safe {
 		same = true
+	}
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 	a := t
 	typ := t.Dtype().Type

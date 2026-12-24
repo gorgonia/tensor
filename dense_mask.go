@@ -52,3 +52,91 @@ func sameInts(a, b []int) bool {
 	}
 	return true
 }
+
+func isMasked(t Tensor) bool {
+	mt, ok := t.(MaskedTensor)
+	return ok && mt.IsMasked()
+}
+
+// maskResult prepares the mask of the result of an elementwise operation. It returns a function to call with the result, or
+// nil if no masks are involved.
+//
+// Like in NumPy, an element of the result is masked if it is masked in any of the operands. A reuse tensor gets the mask of
+// the result. An increment tensor keeps its own mask, and masked elements are not added to it.
+func maskResult(reuse DenseTensor, incr bool, operands ...Tensor) func(result Tensor, err error) {
+	if incr {
+		return nil
+	}
+	var mask []bool // in row major order
+	for _, t := range operands {
+		if !isMasked(t) {
+			continue
+		}
+		d, ok := t.(DenseTensor)
+		if !ok {
+			continue
+		}
+		operandMask := rowMajorMask(d)
+		if mask == nil {
+			mask = append(make([]bool, 0, len(operandMask)), operandMask...)
+			continue
+		}
+		for i, masked := range operandMask {
+			mask[i] = mask[i] || masked
+		}
+	}
+
+	// operations skip the masked elements of the reuse tensor, so it needs the mask of the result before the operation
+	if reuse != nil && isMasked(reuse) {
+		setRowMajorMask(reuse, mask)
+		return nil
+	}
+	if mask == nil {
+		return nil
+	}
+	return func(result Tensor, err error) {
+		if err == nil {
+			setRowMajorMask(result, mask)
+		}
+	}
+}
+
+// maskWithScalar returns t with all of its elements masked if s is a masked scalar tensor. Otherwise it returns t. The mask
+// of t itself only changes if the operation is unsafe, because then t is also the result.
+func maskWithScalar(t Tensor, s interface{}, unsafe bool) Tensor {
+	scalar, ok := s.(DenseTensor)
+	if !ok || !isMasked(scalar) || !rowMajorMask(scalar)[0] {
+		return t
+	}
+	d, ok := t.(*Dense)
+	if !ok {
+		return t
+	}
+	if !unsafe {
+		d = d.ShallowClone()
+	}
+	d.mask = make([]bool, d.len())
+	for i := range d.mask {
+		d.mask[i] = true
+	}
+	return d
+}
+
+// setRowMajorMask replaces the mask of t with one that is in row major order. If mask is nil, no elements are masked.
+func setRowMajorMask(t Tensor, mask []bool) {
+	d, ok := t.(*Dense)
+	if !ok {
+		return
+	}
+	if !d.IsMasked() {
+		d.mask = make([]bool, d.len())
+	}
+	it := newFlatIterator(&d.AP)
+	for row := 0; row < d.shape.TotalSize(); row++ {
+		i, err := it.Next()
+		if err != nil {
+			return
+		}
+		d.mask[i] = mask != nil && mask[row]
+	}
+}
