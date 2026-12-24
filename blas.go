@@ -4,7 +4,7 @@ import (
 	"sync"
 
 	"gonum.org/v1/gonum/blas"
-	"gonum.org/v1/gonum/blas/gonum"
+	"gorgonia.org/tensor/internal/gemm"
 )
 
 var blasdoor sync.Mutex
@@ -28,7 +28,8 @@ type batchedBLAS interface {
 }
 
 // Use defines which BLAS implementation gorgonia should use.
-// The default is Gonum's Native. These are the other options:
+// The default is Gonum's Native, with a faster product of matrices on ARM64. These are the other options:
+//		Use(gonum.Implementation{})
 //		Use(blastoise.Implementation())
 //		Use(cubone.Implementation())
 //		Use(cgo.Implementation)
@@ -47,5 +48,5 @@ func Use(b BLAS) {
 func WhichBLAS() BLAS { return whichblas }
 
 func init() {
-	whichblas = gonum.Implementation{}
+	whichblas = gemm.Default{}
 }
