@@ -56,6 +56,9 @@ func (e StdEng) SelectByIndices(a, indices Tensor, axis int, opts ...FuncOpt) (r
 			return nil, errors.Wrapf(err, opFail, "SelectByIndices")
 		}
 	}
+	if toReuse {
+		clearMask(reuse)
+	}
 	return reuse, nil
 }
 

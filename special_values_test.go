@@ -109,6 +109,14 @@ func TestClamp_specialValues(t *testing.T) {
 		value, err := got.At(1)
 		require.NoError(t, err)
 		assert.True(t, same(want, value.(float64)), "%v of a view between %v and %v: %v", x, lower, upper, got)
+
+		column, err = New(WithShape(2, 2), WithBacking([]float32{float32(x), 9, float32(x), 9})).Slice(nil, S(0))
+		require.NoError(t, err)
+		got, err = Clamp(column, float32(lower), float32(upper), UseUnsafe())
+		require.NoError(t, err)
+		value, err = got.At(1)
+		require.NoError(t, err)
+		assert.True(t, same(want, float64(value.(float32))), "float32 %v of a view between %v and %v: %v", x, lower, upper, got)
 	})
 
 	got, err := Clamp(New(WithBacking([]int{-5, 2, 5})), 3, 1)

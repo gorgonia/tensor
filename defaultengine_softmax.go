@@ -198,6 +198,9 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 			return nil, err
 		}
 	}
+	if toReuse {
+		clearMask(reuse)
+	}
 	return reuse, nil
 }
 

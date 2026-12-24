@@ -103,6 +103,7 @@ func (t *Dense) MatVecMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err err
 		if err = mvm.MatVecMul(t, other, retVal); err != nil {
 			return nil, errors.Wrapf(err, opFail, "MatVecMul")
 		}
+		clearMask(retVal)
 		return handleIncr(retVal, fo.Reuse(), fo.Incr())
 	}
 	return nil, errors.New("engine does not support MatVecMul")
@@ -154,6 +155,7 @@ func (t *Dense) MatMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err error)
 		if err = mm.MatMul(t, other, retVal); err != nil {
 			return
 		}
+		clearMask(retVal)
 		return handleIncr(retVal, fo.Reuse(), fo.Incr())
 	}
 
@@ -195,6 +197,7 @@ func (t *Dense) Outer(other Tensor, opts ...FuncOpt) (retVal *Dense, err error) 
 
 	// DGER does not have any beta. So the values have to be zeroed first if the tensor is to be reused
 	if op, ok := e.(OuterProder); ok {
+		clearMask(retVal)
 		if other, err = zeroForOuter(retVal, &t, other); err != nil {
 			return nil, errors.Wrapf(err, opFail, "Outer")
 		}

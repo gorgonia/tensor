@@ -79,6 +79,13 @@ func combinedMask(operands ...Tensor) []bool {
 	return mask
 }
 
+// clearMask unmasks the elements of a tensor that the result of an operation without masks was written to.
+func clearMask(t Tensor) {
+	if isMasked(t) {
+		setRowMajorMask(t, nil)
+	}
+}
+
 // maskResult prepares the mask of the result of an elementwise operation. It returns a function to call with the result, or
 // nil if no masks are involved.
 //

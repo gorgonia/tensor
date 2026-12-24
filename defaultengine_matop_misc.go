@@ -41,10 +41,20 @@ func (e StdEng) RepeatReuse(t Tensor, reuse Tensor, axis int, repeats ...int) (T
 		if !ok {
 			return nil, errors.Errorf("t is a DenseTensor but reuse is of %T", reuse)
 		}
+		if rr.Dtype() != tt.Dtype() {
+			return nil, errors.Errorf(dtypeMismatch, tt.Dtype(), rr.Dtype())
+		}
 		if !reuse.Shape().Eq(newShape) {
 			return nil, errors.Errorf("Reuse shape is %v. Expected shape is %v", reuse.Shape(), newShape)
 		}
-		return e.denseRepeat(tt, rr, newShape, newAxis, size, newRepeats)
+		retVal, err := e.denseRepeat(tt, rr, newShape, newAxis, size, newRepeats)
+		if err != nil {
+			return nil, err
+		}
+		if !isMasked(tt) {
+			clearMask(retVal)
+		}
+		return retVal, nil
 	default:
 		return nil, errors.Errorf("NYI")
 	}

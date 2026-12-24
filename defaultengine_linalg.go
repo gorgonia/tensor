@@ -298,6 +298,7 @@ func writeDot(res *Dense, reuse, incr DenseTensor) (Tensor, error) {
 		if _, err = copyDenseIter(dst, res, nil, nil); err != nil {
 			return nil, errors.Wrapf(err, opFail, "Dot")
 		}
+		clearMask(dst)
 		ReturnTensor(res)
 		res = dst
 	}
