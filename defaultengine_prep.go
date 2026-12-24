@@ -35,6 +35,13 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 			err = errors.Wrapf(err, "Cannot use reuse")
 			return
 		}
+		if !strict {
+			// comparisons can write to tensors of two types. It has to be checked before the reuse tensor is changed below
+			if _, err = cmpResultType(reuse, expType, incr, same); err != nil {
+				returnOpOpt(fo)
+				return
+			}
+		}
 
 		if hasGaps(reuse) {
 			returnOpOpt(fo)

@@ -9,11 +9,8 @@ import (
 
 func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retVal DenseTensor, err error) {
 	opdims := t.Dims()
-	if axis < -(opdims+1) || axis > opdims {
-		return nil, errors.Errorf(invalidAxis, axis, opdims+1)
-	}
-	if axis < 0 {
-		axis += opdims + 1 // -1 is the last axis of the result
+	if axis, err = resolveAxis(axis, opdims+1); err != nil {
+		return
 	}
 
 	newShape := Shape(BorrowInts(opdims + 1))

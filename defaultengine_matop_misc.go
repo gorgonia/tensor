@@ -54,9 +54,11 @@ func (StdEng) denseRepeatCheck(t Tensor, axis int, repeats []int) (newShape Shap
 	if newShape, newRepeats, size, err = t.Shape().Repeat(axis, repeats...); err != nil {
 		return nil, nil, -1, -1, errors.Wrap(err, "Unable to get repeated shape")
 	}
-	newAxis = axis
-	if axis == AllAxes {
+	switch newAxis = axis; {
+	case axis == AllAxes:
 		newAxis = 0
+	case axis < 0:
+		newAxis += t.Dims()
 	}
 
 	return
@@ -271,12 +273,18 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 		isMasked = mt.IsMasked()
 	}
 	for i, T := range Ts {
+		if T.Dtype() != a.Dtype() {
+			return nil, errors.Errorf(dtypeMismatch, a.Dtype(), T.Dtype())
+		}
 		ss[i] = T.Shape()
 		if mt, ok := T.(MaskedTensor); ok {
 			isMasked = isMasked || mt.IsMasked()
 		}
 	}
 
+	if axis, err = resolveAxis(axis, a.Dims()); err != nil {
+		return nil, err
+	}
 	var newShape Shape
 	if newShape, err = a.Shape().Concat(axis, ss...); err != nil {
 		return nil, errors.Wrap(err, "Unable to find new shape that results from concatenation")

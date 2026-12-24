@@ -342,6 +342,17 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 	} else {
 		// the axes are kept, and they are returned to a pool afterwards, so they cannot be those of the caller
 		axes = append([]int(nil), axes...)
+		seen := make([]bool, dims)
+		for i, axis := range axes {
+			if axes[i], err = resolveAxis(axis, dims); err != nil {
+				return
+			}
+			if seen[axes[i]] {
+				err = errors.Errorf(repeatedAxis, axis)
+				return
+			}
+			seen[axes[i]] = true
+		}
 	}
 	a = axes
 

@@ -127,6 +127,11 @@ func (t *Dense) Engine() Engine { return t.e }
 // can describe the new shape, such as when axes of size 1 are added. Otherwise its elements are copied, and t does not
 // share them with the original tensor any more. This is what the reshape function of PyTorch does.
 func (t *Dense) Reshape(dims ...int) error {
+	for _, d := range dims {
+		if d < 0 {
+			return errors.Errorf("Cannot reshape %v into %v, because sizes cannot be negative", t.Shape(), dims)
+		}
+	}
 	if t.Shape().TotalSize() != Shape(dims).TotalSize() {
 		return errors.Errorf("Cannot reshape %v into %v", t.Shape(), dims)
 	}

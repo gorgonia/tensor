@@ -1,6 +1,7 @@
 package tensor
 
 import (
+	"math"
 	"reflect"
 
 	"github.com/pkg/errors"
@@ -8,7 +9,7 @@ import (
 	"gonum.org/v1/gonum/mat"
 )
 
-//  Trace returns the trace of a matrix (i.e. the sum of the diagonal elements). If the Tensor provided is not a matrix, it will return an error
+// Trace returns the trace of a matrix (i.e. the sum of the diagonal elements). If the Tensor provided is not a matrix, it will return an error
 func (e StdEng) Trace(t Tensor) (retVal interface{}, err error) {
 	if t.Dims() != 2 {
 		err = errors.Errorf(dimMismatch, 2, t.Dims())
@@ -151,6 +152,11 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, opFail, "Dot - incr")
 		return
 	}
+	for _, t := range []DenseTensor{b, reuse, incr} {
+		if t != nil && t.Dtype() != a.Dtype() {
+			return nil, errors.Wrapf(errors.Errorf(dtypeMismatch, a.Dtype(), t.Dtype()), opFail, "Dot")
+		}
+	}
 
 	switch {
 	case a.IsScalar() && b.IsScalar():
@@ -287,7 +293,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 
 	var rd *Dense
 	if rd, err = a.TensorMul(b, axesA, axesB); err != nil {
-		panic(err)
+		return nil, errors.Wrapf(err, opFail, "Dot")
 	}
 
 	if reuse != nil {
@@ -325,12 +331,23 @@ func (e StdEng) SVD(a Tensor, uv, full bool) (s, u, v Tensor, err error) {
 	if !t.IsMatrix() {
 		return nil, nil, nil, errors.Errorf(dimMismatch, 2, t.Dims())
 	}
+	if t.Shape().TotalSize() == 0 {
+		return nil, nil, nil, errors.Errorf("Cannot compute the SVD of an empty matrix of shape %v", t.Shape())
+	}
 
 	var m *mat.Dense
 	var svd mat.SVD
 
 	if m, err = ToMat64(t, UseUnsafe()); err != nil {
 		return
+	}
+	// Factorize never returns for these numbers
+	for i, rows := 0, t.Shape()[0]; i < rows; i++ {
+		for _, x := range m.RawRowView(i) {
+			if math.IsNaN(x) || math.IsInf(x, 0) {
+				return nil, nil, nil, errors.Errorf("Cannot compute the SVD of a matrix with %v", x)
+			}
+		}
 	}
 
 	switch {
@@ -403,7 +420,9 @@ func (e StdEng) Inner(a, b Tensor) (retVal interface{}, err error) {
 
 // MatVecMul is a thin layer over BLAS' DGEMV
 // Because DGEMV computes:
-// 		y = αA * x + βy
+//
+//	y = αA * x + βy
+//
 // we set beta to 0, so we don't have to manually zero out the reused/retval tensor data
 func (e StdEng) MatVecMul(a, b, prealloc Tensor) (err error) {
 	// check all are DenseTensors
@@ -455,7 +474,9 @@ func (e StdEng) MatVecMul(a, b, prealloc Tensor) (err error) {
 
 // MatMul is a thin layer over DGEMM.
 // DGEMM computes:
-//		C = αA * B +  βC
+//
+//	C = αA * B +  βC
+//
 // To prevent needless zeroing out of the slice, we just set β to 0
 func (e StdEng) MatMul(a, b, prealloc Tensor) (err error) {
 	// check all are DenseTensors

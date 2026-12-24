@@ -209,7 +209,7 @@ func TestEmptyTensors_axes(t *testing.T) {
 				assert.Equal(t, 0, got.Shape().TotalSize(), "%v of %v", name, id)
 			}
 		}
-		for _, axis := range []int{AllAxes, -2, len(shape)} {
+		for _, axis := range []int{AllAxes, -len(shape) - 1, len(shape)} {
 			_, err := Argmax(New(WithShape(shape...), Of(Float64)), axis)
 			assert.Error(t, err, "Argmax of %v along %d", shape, axis)
 			_, err = Argmin(New(WithShape(shape...), Of(Float64)), axis)

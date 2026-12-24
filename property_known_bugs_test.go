@@ -42,14 +42,6 @@ func wantElements(got Tensor, err error, shape Shape, vals ...interface{}) error
 	return compare(got, model{dt: got.Dtype(), shape: shape, vals: vals}, 0)
 }
 
-// panics returns an error if a function panics instead of returning an error.
-func panics(f func() (Tensor, error)) func() error {
-	return func() error {
-		_, _, panicked := catchPanic(f)
-		return panicked
-	}
-}
-
 func init() {
 	knownBugs = map[string]func() error{
 		// The elements are operated on, although they are masked.
@@ -123,37 +115,6 @@ func init() {
 			}
 			T := new(Dense)
 			return wantElements(T, T.GobDecode(buf), Shape{}, 3.5)
-		},
-		// It never returns.
-		"SVD of infinities and NaN": nil,
-
-		// They panic instead of returning an error.
-		"invalid arguments of Copy": panics(func() (Tensor, error) {
-			return nil, Copy(New(WithShape(2), Of(Int)), New(WithShape(2), Of(Float64)))
-		}),
-		"invalid arguments of Concat": panics(func() (Tensor, error) {
-			return Concat(0, matrixOf(2, 2), New(WithShape(2, 2), Of(String)))
-		}),
-		"invalid arguments of Repeat":  panics(func() (Tensor, error) { return Repeat(matrixOf(2, 2), 0, -1) }),
-		"invalid arguments of Reshape": panics(func() (Tensor, error) { return nil, matrixOf(2, 2).Reshape(-2, -2) }),
-		"invalid arguments of Narrow":  panics(func() (Tensor, error) { return New(FromScalar(1.0)).Narrow(0, 0, 1) }),
-		"invalid arguments of Dot": panics(func() (Tensor, error) {
-			return Dot(New(FromScalar(1.0)), New(FromScalar(float32(1))))
-		}),
-		"invalid arguments of SVD": panics(func() (Tensor, error) {
-			_, _, _, err := New(WithShape(0, 2), Of(Float64)).SVD(true, true)
-			return nil, err
-		}),
-		// The reuse tensor gets another shape or data order before the types are checked.
-		"invalid arguments of Gt reuse": func() error {
-			reuse := New(WithShape(4), Of(String))
-			if _, err := Gt(matrixOf(2, 2), matrixOf(2, 2), WithReuse(reuse)); err == nil {
-				return errors.New("expected an error")
-			}
-			if !reuse.Shape().Eq(Shape{4}) {
-				return fmt.Errorf("the shape changed to %v", reuse.Shape())
-			}
-			return nil
 		},
 	}
 
