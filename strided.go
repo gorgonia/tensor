@@ -154,6 +154,34 @@ func eachRun(dap, sap *AP, fn func(d, s int)) {
 	}
 }
 
+// minFilledRun is the number of contiguous elements from which they are filled together.
+const minFilledRun = 8
+
+// fillRuns calls fill with every run of contiguous elements of t, in any order. It returns false without calling it if the
+// runs are too short.
+func fillRuns(t *Dense, fill func(run array) error) (ok bool, err error) {
+	shape, strides := t.Shape(), t.Strides()
+	if len(shape) < 2 || len(strides) != len(shape) || shape.TotalSize() == 0 {
+		return false, nil
+	}
+	// the axis with the runs has to be the last one
+	ap := AP{shape: append(Shape(nil), shape...), strides: append([]int(nil), strides...)}
+	last := len(shape) - 1
+	for i, stride := range strides {
+		if stride == 1 && shape[i] >= minFilledRun {
+			ap.shape[i], ap.shape[last] = ap.shape[last], ap.shape[i]
+			ap.strides[i], ap.strides[last] = ap.strides[last], ap.strides[i]
+			eachRun(&ap, &ap, func(start, _ int) {
+				if err == nil {
+					err = fill(t.array.slice(start, start+shape[i]))
+				}
+			})
+			return true, err
+		}
+	}
+	return false, nil
+}
+
 // transposeOrder returns the access pattern that visits the elements of a transposed tensor in the order that they have
 // in memory once they are moved. It is ap for row major tensors, and ap with its axes reversed for col major tensors.
 func transposeOrder(ap *AP) *AP {

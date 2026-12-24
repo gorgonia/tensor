@@ -12,6 +12,9 @@ func (e StdEng) Neg(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Neg failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Neg(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -84,6 +87,9 @@ func (e StdEng) Inv(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, numberTypes); err != nil {
 		err = errors.Wrapf(err, "Inv failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Inv(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -158,6 +164,9 @@ func (e StdEng) Square(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Square failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Square(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -230,6 +239,9 @@ func (e StdEng) Cube(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, numberTypes); err != nil {
 		err = errors.Wrapf(err, "Cube failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Cube(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -304,6 +316,9 @@ func (e StdEng) Exp(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Exp failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Exp(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -376,6 +391,9 @@ func (e StdEng) Tanh(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, floatcmplxTypes); err != nil {
 		err = errors.Wrapf(err, "Tanh failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Tanh(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -450,6 +468,9 @@ func (e StdEng) Log(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Log failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -522,6 +543,9 @@ func (e StdEng) Log2(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, floatTypes); err != nil {
 		err = errors.Wrapf(err, "Log2 failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log2(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -596,6 +620,9 @@ func (e StdEng) Log10(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Log10 failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log10(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -668,6 +695,9 @@ func (e StdEng) Sqrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, floatcmplxTypes); err != nil {
 		err = errors.Wrapf(err, "Sqrt failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sqrt(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -742,6 +772,9 @@ func (e StdEng) Cbrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Cbrt failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Cbrt(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -814,6 +847,9 @@ func (e StdEng) InvSqrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, floatTypes); err != nil {
 		err = errors.Wrapf(err, "InvSqrt failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.InvSqrt(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -888,6 +924,9 @@ func (e StdEng) Abs(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		err = errors.Wrapf(err, "Abs failed")
 		return
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Abs(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -960,6 +999,9 @@ func (e StdEng) Sign(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = unaryCheck(a, signedTypes); err != nil {
 		err = errors.Wrapf(err, "Sign failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sign(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 

@@ -113,8 +113,9 @@ func (a array) Eq(other interface{}) bool {
 			{{if isParameterized . -}}
 			{{else -}}
 		case reflect.{{reflectKind .}}:
+			b := oa.{{sliceOf .}}
 			for i, v := range a.{{sliceOf .}} {
-				if oa.{{getOne .}}(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}

@@ -13,6 +13,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Add failed")
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Add(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -80,6 +83,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Sub failed")
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sub(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -149,6 +155,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mul failed")
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Mul(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -216,6 +225,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Div failed")
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Div(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -286,6 +298,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Pow failed")
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Pow(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -353,6 +368,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, numberTypes); err != nil {
 		return nil, errors.Wrapf(err, "Mod failed")
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Mod(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -426,6 +444,9 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Add failed")
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.AddScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -535,6 +556,9 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Sub failed")
 	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.SubScalar(t, s, leftTensor, opts...) })
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -643,6 +667,9 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mul failed")
 	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MulScalar(t, s, leftTensor, opts...) })
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -750,6 +777,9 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Div failed")
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.DivScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -866,6 +896,12 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Pow failed")
 	}
+	if leftTensor && isTwo(s) {
+		return e.Square(t, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.PowScalar(t, s, leftTensor, opts...) })
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -973,6 +1009,9 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Mod failed")
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.ModScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 

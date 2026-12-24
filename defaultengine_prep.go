@@ -442,3 +442,66 @@ func packOperands(dest DenseTensor, toReuse bool, operands ...*Tensor) {
 		*operand = packed
 	}
 }
+
+// slowResult returns the tensor that the result of an operation will be written to, if that is faster by calculating the
+// result in contiguous memory first: an iterator is needed to write to it, and it has enough elements. incr is true if the
+// result is added to it. Tensors with masks always need iterators.
+func slowResult(opts []FuncOpt, operands ...Tensor) (dest *Dense, incr bool) {
+	if len(opts) == 0 {
+		return nil, false
+	}
+	fo := ParseFuncOpts(opts...)
+	reuse, incr := fo.IncrReuse()
+	safe := fo.Safe()
+	returnOpOpt(fo)
+
+	var ok bool
+	switch {
+	case reuse != nil:
+		dest, ok = reuse.(*Dense)
+	case !safe:
+		dest, ok = operands[0].(*Dense)
+	}
+	if !ok || !dest.RequiresIterator() || dest.IsMasked() || !dest.IsNativelyAccessible() || dest.Shape().TotalSize() < minPacked {
+		return nil, false
+	}
+	for _, operand := range operands {
+		t, ok := operand.(*Dense)
+		if !ok || t.IsMasked() || !t.IsNativelyAccessible() || t.t != dest.t || !t.Shape().Eq(dest.Shape()) {
+			return nil, false
+		}
+	}
+	return dest, incr
+}
+
+// writeTo writes the result of op to dest, or adds it to dest if incr is true. op has to allocate its result if it is called
+// without options.
+func writeTo(dest *Dense, incr bool, op func(opts ...FuncOpt) (Tensor, error)) (Tensor, error) {
+	var opts []FuncOpt
+	if incr {
+		sum := New(Of(dest.t), WithShape(dest.Shape().Clone()...))
+		if _, err := copyDenseIter(sum, dest, nil, nil); err != nil {
+			return nil, err
+		}
+		opts = append(opts, WithIncr(sum))
+	}
+	result, err := op(opts...)
+	if result == nil {
+		return nil, err
+	}
+	if _, copyErr := copyDenseIter(dest, result.(DenseTensor), nil, nil); err == nil {
+		err = copyErr
+	}
+	return dest, err
+}
+
+// isTwo returns true if x is the number 2 as a float.
+func isTwo(x interface{}) bool {
+	switch v := x.(type) {
+	case float32:
+		return v == 2
+	case float64:
+		return v == 2
+	}
+	return false
+}
