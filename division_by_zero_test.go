@@ -239,6 +239,44 @@ func TestDivisionByZero_masked(t *testing.T) {
 		}
 	}
 
+	// divisors that are not in memory in the order of their elements
+	divisors := map[string]func() (Tensor, error){
+		"transposed": func() (Tensor, error) {
+			T := New(WithShape(3, 2), WithBacking([]int{2, 4, 0, 0, 5, 3}))
+			return T, T.T()
+		},
+		"slice": func() (Tensor, error) {
+			return New(WithShape(2, 5), WithBacking([]int{2, 0, 0, 0, 5, 4, 0, 0, 0, 3})).Slice(nil, makeRS(0, 5, 2))
+		},
+		"slice of a transposed tensor": func() (Tensor, error) {
+			T := New(WithShape(3, 3), WithBacking([]int{2, 0, 4, 0, 0, 0, 5, 0, 3}))
+			if err := T.T(); err != nil {
+				return nil, err
+			}
+			return T.Slice(makeRS(0, 3, 2))
+		},
+	}
+	for layout, divisor := range divisors { // all of them are [2 0 5; 4 0 3]
+		for name, op := range ops {
+			for _, col := range []int{0, 1} { // the zeros are in column 1
+				a := New(WithShape(2, 3), WithBacking([]int{7, 8, 9, 10, 11, 12}))
+				a.ResetMask(false)
+				for row := 0; row < 2; row++ {
+					if err := a.SetMaskAt(true, row, col); err != nil {
+						t.Fatal(err)
+					}
+				}
+				b, err := divisor()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = op(a, b, WithReuse(New(WithShape(2, 3), Of(Int)))); (err == nil) != (col == 1) {
+					t.Errorf("%v by a divisor that is a %v, with column %d masked: %v", name, layout, col, err)
+				}
+			}
+		}
+	}
+
 	// scalars
 	for name, op := range ops {
 		if _, err := op(New(WithBacking([]int{1, 2}, []bool{true, true})), 0); err != nil {

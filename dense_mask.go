@@ -58,22 +58,13 @@ func isMasked(t Tensor) bool {
 	return ok && mt.IsMasked()
 }
 
-// maskResult prepares the mask of the result of an elementwise operation. It returns a function to call with the result, or
-// nil if no masks are involved.
-//
-// Like in NumPy, an element of the result is masked if it is masked in any of the operands. A reuse tensor gets the mask of
-// the result. An increment tensor keeps its own mask, and masked elements are not added to it.
-func maskResult(reuse DenseTensor, incr bool, operands ...Tensor) func(result Tensor, err error) {
-	if incr {
-		return nil
-	}
-	var mask []bool // in row major order
+// combinedMask returns a mask in row major order with the elements that are masked in any of the operands. It is nil if none
+// of them has a mask.
+func combinedMask(operands ...Tensor) []bool {
+	var mask []bool
 	for _, t := range operands {
-		if !isMasked(t) {
-			continue
-		}
 		d, ok := t.(DenseTensor)
-		if !ok {
+		if !ok || !isMasked(t) {
 			continue
 		}
 		operandMask := rowMajorMask(d)
@@ -85,6 +76,19 @@ func maskResult(reuse DenseTensor, incr bool, operands ...Tensor) func(result Te
 			mask[i] = mask[i] || masked
 		}
 	}
+	return mask
+}
+
+// maskResult prepares the mask of the result of an elementwise operation. It returns a function to call with the result, or
+// nil if no masks are involved.
+//
+// Like in NumPy, an element of the result is masked if it is masked in any of the operands. A reuse tensor gets the mask of
+// the result. An increment tensor keeps its own mask, and masked elements are not added to it.
+func maskResult(reuse DenseTensor, incr bool, operands ...Tensor) func(result Tensor, err error) {
+	if incr {
+		return nil
+	}
+	mask := combinedMask(operands...)
 
 	// operations skip the masked elements of the reuse tensor, so it needs the mask of the result before the operation
 	if reuse != nil && isMasked(reuse) {
@@ -147,20 +151,7 @@ func unmaskedDivisionErr(err error, divisor Tensor, operands ...Tensor) error {
 	if _, ok := err.(interface{ Indices() []int }); !ok {
 		return err
 	}
-	var mask []bool // in row major order
-	for _, t := range operands {
-		d, ok := t.(DenseTensor)
-		if !ok || !isMasked(t) {
-			continue
-		}
-		operandMask := rowMajorMask(d)
-		if mask == nil {
-			mask = make([]bool, len(operandMask))
-		}
-		for i, masked := range operandMask {
-			mask[i] = mask[i] || masked
-		}
-	}
+	mask := combinedMask(operands...)
 	if mask == nil {
 		return err
 	}
