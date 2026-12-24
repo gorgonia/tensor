@@ -456,16 +456,13 @@ func UntransposeIndex(i int, oldShape, pattern, oldStrides, newStrides []int) in
 	return TransposeIndex(i, oldShape, newPattern, oldStrides, newStrides)
 }
 
-// BroadcastStrides handles broadcasting from different shapes.
+// BroadcastStrides returns the strides to walk a tensor with srcShape as if it had destShape. Like in PyTorch, the axes are
+// matched from the last one, and the stride is 0 along the axes that are repeated.
 //
 // Deprecated: this function will be unexported
 func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) (retVal []int, err error) {
 	dims := len(destShape)
 	start := dims - len(srcShape)
-
-	if destShape.IsVector() && srcShape.IsVector() {
-		return []int{srcStrides[0]}, nil
-	}
 
 	if start < 0 {
 		//error
@@ -473,7 +470,7 @@ func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) 
 		return
 	}
 
-	retVal = BorrowInts(len(destStrides))
+	retVal = BorrowInts(dims)
 	for i := dims - 1; i >= start; i-- {
 		s := srcShape[i-start]
 		switch {
@@ -481,8 +478,8 @@ func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) 
 			retVal[i] = 0
 		case s != destShape[i]:
 			// error
-			err = errors.Errorf("Cannot broadcast from %v to %v", srcShape, destShape)
-			return
+			ReturnInts(retVal)
+			return nil, errors.Errorf("Cannot broadcast from %v to %v", srcShape, destShape)
 		default:
 			retVal[i] = srcStrides[i-start]
 		}

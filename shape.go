@@ -76,20 +76,14 @@ func (s Shape) CalcStrides() []int {
 // CalcStridesWithMask is similar to CalcStrides, except that it has an argument, masks. It is used to mask out given dimensions
 // during calculation of stride
 func (s Shape) CalcStridesWithMask(mask []bool) []int {
-	if s.IsScalarEquiv() {
+	if len(mask) != s.Dims() {
+		panic("mask length must be equal to number of shape dimensions")
+	}
+	if s.IsScalar() {
 		return nil
 	}
 
 	retVal := BorrowInts(len(s))
-	if s.IsVector() {
-		retVal[0] = 1
-		retVal = retVal[:1]
-		return retVal
-	}
-
-	if len(mask) != s.Dims() {
-		panic("mask length must be equal to number of shape dimensions")
-	}
 	acc := 1
 	for i := len(s) - 1; i >= 0; i-- {
 		if mask[i] {

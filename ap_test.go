@@ -367,14 +367,45 @@ func TestUntransposeIndex(t *testing.T) {
 }
 
 func TestBroadcastStrides(t *testing.T) {
-	ds := Shape{4, 4}
-	ss := Shape{4}
-	dst := []int{4, 1}
-	sst := []int{1}
-
-	st, err := BroadcastStrides(ds, ss, dst, sst)
-	if err != nil {
-		t.Error(err)
+	for _, tc := range []struct {
+		dest, src        Shape
+		srcStrides, want []int // no strides are wanted if the shapes do not match
+	}{
+		{Shape{4, 4}, Shape{4}, []int{1}, []int{0, 1}},
+		{Shape{2, 3}, Shape{2, 1}, []int{1, 1}, []int{1, 0}},
+		{Shape{2, 2, 3}, Shape{2, 1, 3}, []int{3, 3, 1}, []int{3, 0, 1}},
+		{Shape{3}, Shape{3}, []int{2}, []int{2}},
+		{Shape{3}, Shape{1}, []int{1}, []int{0}},
+		{Shape{1, 3}, Shape{3}, []int{1}, []int{0, 1}},
+		{Shape{3, 3}, Shape{3, 1}, []int{1, 1}, []int{1, 0}},
+		{Shape{3}, Shape{4}, []int{1}, nil},
+		{Shape{3, 1}, Shape{3}, []int{1}, nil},
+		{Shape{3}, Shape{1, 3}, []int{3, 1}, nil},
+	} {
+		got, err := BroadcastStrides(tc.dest, tc.src, tc.dest.CalcStrides(), tc.srcStrides)
+		if (err != nil) != (tc.want == nil) {
+			t.Errorf("%v from %v: error %v", tc.dest, tc.src, err)
+		}
+		assert.Equal(t, tc.want, got, "%v from %v", tc.dest, tc.src)
 	}
-	t.Log(st)
+}
+
+func TestShape_CalcStridesWithMask(t *testing.T) {
+	for _, tc := range []struct {
+		shape Shape
+		mask  []bool
+		want  []int
+	}{
+		{Shape{2, 3, 4}, []bool{true, true, true}, []int{12, 4, 1}},
+		{Shape{2, 3, 4}, []bool{true, false, true}, []int{4, 0, 1}},
+		{Shape{3}, []bool{true}, []int{1}},
+		{Shape{3}, []bool{false}, []int{0}},
+		{Shape{1, 3}, []bool{true, false}, []int{1, 0}},
+		{Shape{3, 1}, []bool{true, true}, []int{1, 1}},
+		{Shape{1, 1}, []bool{false, true}, []int{0, 1}},
+		{Shape{}, nil, nil},
+	} {
+		assert.Equal(t, tc.want, tc.shape.CalcStridesWithMask(tc.mask), "%v, mask %v", tc.shape, tc.mask)
+	}
+	assert.Panics(t, func() { Shape{3}.CalcStridesWithMask([]bool{true, false}) })
 }
