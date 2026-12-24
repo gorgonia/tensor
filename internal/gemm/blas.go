@@ -1,4 +1,4 @@
-// Package gemm multiplies matrices faster than Gonum on ARM64.
+// Package gemm multiplies matrices and vectors faster than Gonum on ARM64.
 //
 // Gonum has fast loops for AMD64 only (https://github.com/gonum/gonum/issues/1200). This package can be deleted when it has
 // them for ARM64 too. Then the default BLAS of the tensor package has to be gonum.Implementation again.
@@ -12,7 +12,7 @@ import (
 // minSide is the number of rows and columns of the result from which multiply is faster than Gonum.
 const minSide = 8
 
-// Implementation is a BLAS that does everything with Gonum, except most products of two real matrices.
+// Implementation is a BLAS that does everything with Gonum, except most products of real matrices and vectors.
 //
 // AMD64 does not have enough registers for the loops of this package, so they are slower than Gonum there. Use Default to get
 // the fastest of both.
