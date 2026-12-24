@@ -1,0 +1,33 @@
+# Looks for inputs that make the property tests fail. It is not part of the checks of a pull request, because what it finds
+# is rarely caused by the pull request that it runs for.
+name: fuzz
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [Elementwise, Views, Rearranging, Products, Reductions, Formats, Invalid]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v2
+    - name: Install Go
+      uses: actions/setup-go@v2
+      with:
+        go-version: 1.27.x
+    - name: Fuzz
+      run: go test -run '^$' -fuzz '^Fuzz${{ matrix.target }}$' -fuzztime 10m .
+    # the log has the input too, but it is easier to copy the file to testdata/fuzz
+    - name: Keep the input that failed
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ matrix.target }}
+        path: testdata/fuzz
