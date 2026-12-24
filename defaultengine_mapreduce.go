@@ -134,7 +134,7 @@ func (e StdEng) reduceAxis(a Tensor, axis int, firstFn, lastFn, defaultFn, runFn
 	default:
 		// without long runs of elements, calling the function for each of them is faster
 		inner := ProdInts(at.Shape()[axis+1:])
-		if inner >= minReducedRun {
+		if supportsUnaligned && inner >= minReducedRun {
 			size := at.Shape()[axis]
 			run := inner * int(typ.Size())
 			var from, to storage.Header
