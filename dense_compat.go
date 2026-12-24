@@ -278,41 +278,6 @@ func convToFloat64s(t *Dense) (retVal []float64) {
 	}
 }
 
-func convToFloat64(x interface{}) float64 {
-	switch xt := x.(type) {
-	case int:
-		return float64(xt)
-	case int8:
-		return float64(xt)
-	case int16:
-		return float64(xt)
-	case int32:
-		return float64(xt)
-	case int64:
-		return float64(xt)
-	case uint:
-		return float64(xt)
-	case uint8:
-		return float64(xt)
-	case uint16:
-		return float64(xt)
-	case uint32:
-		return float64(xt)
-	case uint64:
-		return float64(xt)
-	case float32:
-		return float64(xt)
-	case float64:
-		return float64(xt)
-	case complex64:
-		return float64(real(xt))
-	case complex128:
-		return real(xt)
-	default:
-		panic("Cannot convert to float64")
-	}
-}
-
 // FromMat64 converts a *"gonum/matrix/mat64".Dense into a *tensorf64.Tensor.
 func FromMat64(m *mat.Dense, opts ...FuncOpt) *Dense {
 	r, c := m.Dims()
@@ -428,16 +393,11 @@ func ToMat64(t *Dense, opts ...FuncOpt) (retVal *mat.Dense, err error) {
 	case isRowMajor:
 		data = convToFloat64s(t)
 	default:
-		it := newFlatIterator(&t.AP)
-		var next int
-		for next, err = it.Next(); err == nil; next, err = it.Next() {
-			if err = handleNoOp(err); err != nil {
-				return
-			}
-			data = append(data, convToFloat64(t.Get(next)))
+		var flat DenseTensor
+		if flat, err = rowMajorScratch(t); err != nil {
+			return
 		}
-		err = nil
-
+		data = convToFloat64s(flat.(*Dense))
 	}
 
 	retVal = mat.NewDense(r, c, data)

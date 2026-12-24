@@ -134,16 +134,19 @@ func resultMemory(a Tensor, opts ...FuncOpt) (dest DenseTensor, copied bool) {
 // preserveOperand returns the tensor to read the only tensor operand of an operation from. It is a, unless writing the
 // result would destroy elements of a before they are read. In that case, it is a copy of a.
 func preserveOperand(a Tensor, opts ...FuncOpt) Tensor {
-	dest, _ := resultMemory(a, opts...)
-	return preserveFrom(dest, a)
+	dest, copied := resultMemory(a, opts...)
+	a = preserveFrom(dest, a)
+	packOperands(dest, copied, &a)
+	return a
 }
 
 // preserveOperands is the equivalent of preserveOperand for the operands of a binary operation.
 //
 // elementwise indicates that when no iterators are needed, the operation reads both operands and writes the result
 // one element at a time, instead of copying a to the reuse tensor first.
-func preserveOperands(a, b Tensor, elementwise bool, opts ...FuncOpt) (Tensor, Tensor) {
+func preserveOperands(a, b Tensor, elementwise bool, opts ...FuncOpt) (retA, retB Tensor) {
 	dest, copied := resultMemory(a, opts...)
+	defer func() { packOperands(dest, copied, &retA, &retB) }()
 	if dest == nil {
 		return a, b
 	}
@@ -393,4 +396,49 @@ func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, e
 	}
 	ReturnTensor(result)
 	return retVal, err
+}
+
+// minPacked is the number of elements from which it is faster to copy an operand than to iterate on it.
+const minPacked = 128
+
+// packOperands replaces the operands that are not in contiguous memory, or not in the same order as the others, with copies
+// that are. An iterator takes about ten times longer for each element than an operation, and copying them does not need one.
+//
+// dest is where the result is written to, or nil if it is a new tensor. If toReuse is true, dest is a reuse tensor, which
+// gets the data order of the first operand.
+func packOperands(dest DenseTensor, toReuse bool, operands ...*Tensor) {
+	order := (*operands[0]).DataOrder()
+	if dest != nil {
+		if dest.RequiresIterator() {
+			return // an iterator is needed anyway
+		}
+		if !toReuse {
+			order = dest.DataOrder()
+		}
+	}
+	for _, operand := range operands {
+		t, ok := (*operand).(*Dense)
+		if !ok || t.IsMasked() || !t.IsNativelyAccessible() || t.Shape().TotalSize() < minPacked {
+			return
+		}
+		if DenseTensor(t) == dest && t.RequiresIterator() {
+			return
+		}
+	}
+	for _, operand := range operands {
+		t := (*operand).(*Dense)
+		if !t.RequiresIterator() && t.DataOrder().HasSameOrder(order) {
+			continue
+		}
+		opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...)} // other engines may not be able to allocate
+		if order.IsColMajor() {
+			opts = append(opts, AsFortran(nil))
+		}
+		packed := New(opts...)
+		if _, err := copyDenseIter(packed, t, nil, nil); err != nil {
+			return // the operation can still iterate on the operand
+		}
+		packed.e, packed.oe = t.e, t.oe
+		*operand = packed
+	}
 }

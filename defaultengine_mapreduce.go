@@ -265,9 +265,7 @@ func reductionOperand(a Tensor) (DenseTensor, error) {
 	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() {
 		return at, nil
 	}
-	retVal := New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))
-	storage.CopyIter(a.Dtype().Type, retVal.hdr(), at.hdr(), FlatIteratorFromDense(retVal), FlatIteratorFromDense(at))
-	return retVal, nil
+	return rowMajorScratch(at)
 }
 
 func (e StdEng) Sum(a Tensor, along ...int) (retVal Tensor, err error) {
