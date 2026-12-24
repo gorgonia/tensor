@@ -292,70 +292,13 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	all[0] = a
 	copy(all[1:], Ts)
 
-	// TODO: OPIMIZATION
-	// When (axis == 0 && a is row major and all others is row major) || (axis == last axis of A && all tensors are colmajor)
-	// just flat copy
-	//
-
-	// isOuter  is true when the axis is the outermost axis
-	// isInner is true when the axis is the inner most axis
-	isOuter := axis == 0
-	isInner := axis == (a.Shape().Dims() - 1)
-
-	// special case
-	var start, end int
+	// every tensor is copied to its part of the result along the axis
+	start := 0
 	for _, T := range all {
-		end += T.Shape()[axis]
-		slices := make([]Slice, axis+1)
-		slices[axis] = makeRS(start, end)
-
-		var v *Dense
-		if v, err = sliceDense(retVal, slices...); err != nil {
-			return nil, errors.Wrap(err, "Unable to slice DenseTensor while performing denseConcat")
+		if err = e.copyToPart(retVal, start*retVal.strides[axis], T.Shape(), retVal.strides, T); err != nil {
+			return nil, errors.Wrap(err, "Unable to concatenate")
 		}
-
-		// keep dims after slicing
-		switch {
-		case v.IsVector() && T.IsMatrix() && axis == 0:
-			v.reshape(v.shape[0], 1)
-		case T.IsRowVec() && axis == 0:
-			T.reshape(T.Shape()[1])
-		case v.Shape().IsScalarEquiv() && T.Shape().IsScalarEquiv():
-			copyArray(v.arrPtr(), T.arrPtr())
-			if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
-				copy(v.mask, mt.Mask())
-			}
-			start = end
-			continue
-		default:
-			diff := retVal.Shape().Dims() - v.Shape().Dims()
-			if diff > 0 && isOuter {
-				newShape := make(Shape, v.Shape().Dims()+diff)
-				for i := 0; i < diff; i++ {
-					newShape[i] = 1
-				}
-				copy(newShape[diff:], v.Shape())
-				v.reshape(newShape...)
-			} else if diff > 0 && isInner {
-				newShape := v.Shape().Clone()
-				newStrides := v.strides
-				for i := 0; i < diff; i++ {
-					newShape = append(newShape, 1)
-					newStrides = append(newStrides, 1)
-				}
-				v.shape = newShape
-				v.strides = newStrides
-			} else if T.Shape()[axis] == 1 {
-				if err := v.unsqueeze(axis); err != nil {
-					return nil, errors.Wrapf(err, "Unable to keep dims after slicing a shape %v on axis %d where the size is 1", T.Shape(), axis)
-				}
-			}
-		}
-
-		if err = assignArray(v, T); err != nil {
-			return nil, errors.Wrap(err, "Unable to assignArray in denseConcat")
-		}
-		start = end
+		start += T.Shape()[axis]
 	}
 
 	return retVal, nil

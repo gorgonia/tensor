@@ -64,24 +64,32 @@ func (e StdEng) StackDense(t DenseTensor, axis int, others ...DenseTensor) (retV
 	// every tensor is copied to the part of the result that has its position along the new axis
 	partShape := append(append(Shape{}, newShape[:axis]...), newShape[axis+1:]...)
 	partStrides := append(append([]int{}, newStrides[:axis]...), newStrides[axis+1:]...)
-	partOrder := o
-	if !isContiguous(partShape, partStrides, o) {
-		partOrder = MakeDataOrder(o, NonContiguous)
-	}
 	for i, T := range append([]DenseTensor{t}, others...) {
-		start := i * newStrides[axis]
-		end := start + 1
-		for d, size := range partShape {
-			end += (size - 1) * partStrides[d]
-		}
-		part := &Dense{AP: MakeAP(partShape, partStrides, partOrder, t.Info().Δ), e: e, oe: e}
-		part.array = retVal.arr().slice(start, end)
-		if masked {
-			part.mask = mask[start:end]
-		}
-		if _, err = copyDenseIter(part, T, nil, nil); err != nil {
+		if err = e.copyToPart(retVal, i*newStrides[axis], partShape, partStrides, T); err != nil {
 			return nil, errors.Wrap(err, "Unable to stack")
 		}
 	}
 	return retVal, nil
+}
+
+// copyToPart copies a tensor and its mask to the elements of dst that begin at start and have the given shape and strides.
+func (e StdEng) copyToPart(dst DenseTensor, start int, shape Shape, strides []int, src DenseTensor) error {
+	if shape.TotalSize() == 0 {
+		return nil
+	}
+	end := start + 1
+	for d, size := range shape {
+		end += (size - 1) * strides[d]
+	}
+	o := dst.DataOrder()
+	if !isContiguous(shape, strides, o) {
+		o = MakeDataOrder(o, NonContiguous)
+	}
+	part := &Dense{AP: MakeAP(shape, strides, o, dst.Info().Δ), e: e, oe: e}
+	part.array = dst.arr().slice(start, end)
+	if md, ok := dst.(MaskedTensor); ok && md.IsMasked() {
+		part.mask = md.Mask()[start:end]
+	}
+	_, err := copyDenseIter(part, src, nil, nil)
+	return err
 }
