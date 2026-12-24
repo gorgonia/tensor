@@ -85,7 +85,10 @@ func TestReuse_viewsWithGaps(t *testing.T) {
 		"Gt scalar": func(o operands, opts ...FuncOpt) (Tensor, error) {
 			return Gt(o.a, scalarOf(o.a, 4), append(opts, AsSameType())...)
 		},
-		"SoftMax": func(o operands, opts ...FuncOpt) (Tensor, error) { return SoftMax(o.a, 1, opts...) },
+		"SoftMax":     func(o operands, opts ...FuncOpt) (Tensor, error) { return SoftMax(o.a, 1, opts...) },
+		"SoftMaxB":    func(o operands, opts ...FuncOpt) (Tensor, error) { return SoftMaxB(o.a, o.b, 1, opts...) },
+		"LogSoftMax":  func(o operands, opts ...FuncOpt) (Tensor, error) { return LogSoftMax(o.a, 0, opts...) },
+		"LogSoftMaxB": func(o operands, opts ...FuncOpt) (Tensor, error) { return LogSoftMaxB(o.a, o.b, 0, opts...) },
 		"ByIndices": func(o operands, opts ...FuncOpt) (Tensor, error) {
 			return ByIndices(o.a, New(WithBacking([]int{2, 0, 2})), 0, opts...)
 		},
