@@ -100,11 +100,13 @@ func (e StdEng) selectByIdx(axis int, indices []int, a, retVal DenseTensor) {
 	typ, src, dst := a.rtype(), a.hdr(), retVal.hdr()
 
 	var dstStart int
+	size := int(typ.Size())
+	copier := storage.NewCopier(typ)
 	for o := 0; o < outer; o++ {
 		start := o * shape[axis] * inner
 		for _, idx := range indices {
 			srcStart := start + idx*inner
-			storage.CopySliced(typ, dst, dstStart, dstStart+inner, src, srcStart, srcStart+inner)
+			copier.Copy(dst.Raw[dstStart*size:(dstStart+inner)*size], src.Raw[srcStart*size:(srcStart+inner)*size])
 			dstStart += inner
 		}
 	}

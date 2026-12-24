@@ -393,6 +393,7 @@ func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches 
 		}
 	}
 
+	copier := storage.NewCopier(dt.Type)
 	f := func(t DenseTensor, it Iterator) (last int, isMasked bool, err error) {
 		var tmask []bool
 		if mt, ok := t.(MaskedTensor); ok {
@@ -409,7 +410,7 @@ func (e StdEng) doViewStackArbitrary(t, retVal DenseTensor, axisStride, batches 
 			if err != nil {
 				break
 			}
-			written += storage.CopyBytes(dt.Type, data[written:], bs[id*size:id*size+size])
+			written += copier.Copy(data[written:], bs[id*size:id*size+size])
 			if isMasked {
 				mask = append(mask, tmask[id])
 			}

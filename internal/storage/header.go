@@ -51,11 +51,28 @@ func Make(t reflect.Type, n int) []byte {
 // CopyBytes copies values of type t from src to dst, and returns the number of bytes that were copied.
 // Both have to start at the start of a value.
 func CopyBytes(t reflect.Type, dst, src []byte) int {
-	if !HasPointers(t) {
-		return copy(dst, src)
+	return NewCopier(t).Copy(dst, src)
+}
+
+// Copier copies values of one type. It checks the type once, so it is faster than CopyBytes for many small copies.
+type Copier struct {
+	t           reflect.Type
+	hasPointers bool
+}
+
+// NewCopier returns a Copier of values of type t.
+func NewCopier(t reflect.Type) Copier { return Copier{t: t, hasPointers: HasPointers(t)} }
+
+// Copy does the same as CopyBytes.
+func (c Copier) Copy(dst, src []byte) int {
+	if c.hasPointers {
+		return copyTyped(c.t, dst, src)
 	}
-	size := int(t.Size())
-	return size * reflect.Copy(typedSlice(t, dst), typedSlice(t, src))
+	return copy(dst, src)
+}
+
+func copyTyped(t reflect.Type, dst, src []byte) int {
+	return int(t.Size()) * reflect.Copy(typedSlice(t, dst), typedSlice(t, src))
 }
 
 // typedSlice returns the values of type t that are in raw, as a slice.
@@ -108,7 +125,7 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 	dstBA := dst.Raw
 	srcBA := src.Raw
 	size := int(t.Size())
-	hasPointers := HasPointers(t)
+	copier := NewCopier(t)
 
 	var idx, jdx, i, j, count int
 	var err error
@@ -127,11 +144,7 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 		}
 		i = idx * size
 		j = jdx * size
-		if hasPointers {
-			CopyBytes(t, dstBA[i:i+size], srcBA[j:j+size])
-		} else {
-			copy(dstBA[i:i+size], srcBA[j:j+size])
-		}
+		copier.Copy(dstBA[i:i+size], srcBA[j:j+size])
 		// dstBA[i : i+size] = srcBA[j : j+size]
 		count++
 	}

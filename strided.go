@@ -119,8 +119,9 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 func copyRuns(typ reflect.Type, dst, src []byte, dap, sap *AP) (copied int) {
 	size := int(typ.Size())
 	run := dap.shape[len(dap.shape)-1]
+	copier := storage.NewCopier(typ)
 	eachRun(dap, sap, func(d, s int) {
-		storage.CopyBytes(typ, dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
+		copier.Copy(dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
 		copied += run
 	})
 	return copied

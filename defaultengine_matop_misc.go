@@ -154,7 +154,7 @@ func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, 
 	sarr := src.arr()
 	darr := dest.arr()
 	typ := sarr.t.Type
-	hasPointers := storage.HasPointers(typ)
+	copier := storage.NewCopier(typ)
 
 	var destStart, srcStart int
 	for i := 0; i < outers; i++ {
@@ -209,11 +209,7 @@ func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, 
 
 				// finally we copy things.
 				for i := 0; i < len(dRange); i += len(sRange) {
-					if hasPointers {
-						storage.CopyBytes(typ, dRange[i:], sRange)
-					} else {
-						copy(dRange[i:], sRange)
-					}
+					copier.Copy(dRange[i:], sRange)
 				}
 				srcStart += stride
 				destStart += tmp
