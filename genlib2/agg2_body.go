@@ -46,7 +46,9 @@ const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types);
 
 	var reuse DenseTensor
 	{{template "prep" . -}}
-
+	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -68,7 +70,10 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 
 	var reuse DenseTensor
 	{{template "prep" . -}}
-
+	t = maskWithScalar(t, s, !safe && reuse == nil)
+	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
+	}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit,  iit Iterator
@@ -99,6 +104,9 @@ const prepUnaryRaw = `if err = unaryCheck(a, {{.TypeClassCheck | lower}}Types); 
 	var safe, toReuse, incr bool
 	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
+	}
+	if maskFn := maskResult(reuse, incr, a); maskFn != nil {
+		defer func() { maskFn(retVal, err) }()
 	}
 
 	typ := a.Dtype().Type
