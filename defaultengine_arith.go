@@ -23,7 +23,6 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -92,7 +91,6 @@ func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -161,7 +159,6 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -230,7 +227,7 @@ func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
+	defer func() { err = unmaskedDivisionErr(err, b, a, b) }()
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -299,7 +296,6 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -368,7 +364,7 @@ func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
+	defer func() { err = unmaskedDivisionErr(err, b, a, b) }()
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -766,6 +762,13 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
+	defer func() {
+		if leftTensor {
+			err = unmaskedDivisionErr(err, nil, t)
+		} else {
+			err = unmaskedDivisionErr(err, t, t)
+		}
+	}()
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator
@@ -982,6 +985,13 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
+	defer func() {
+		if leftTensor {
+			err = unmaskedDivisionErr(err, nil, t)
+		} else {
+			err = unmaskedDivisionErr(err, t, t)
+		}
+	}()
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit, iit Iterator

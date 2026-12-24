@@ -49,6 +49,9 @@ const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types);
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
+	{{if or (eq .Name "Div") (eq .Name "Mod") -}}
+	defer func() { err = unmaskedDivisionErr(err, b, a, b) }()
+	{{end -}}
 
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
@@ -74,6 +77,15 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 	if maskFn := maskResult(reuse, incr, t); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
+	{{if or (eq .Name "Div") (eq .Name "Mod") -}}
+	defer func() {
+		if leftTensor {
+			err = unmaskedDivisionErr(err, nil, t)
+		} else {
+			err = unmaskedDivisionErr(err, t, t)
+		}
+	}()
+	{{end -}}
 	a := t
 	typ := t.Dtype().Type
 	var ait, bit,  iit Iterator
