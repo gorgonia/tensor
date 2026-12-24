@@ -286,6 +286,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	if isMasked {
 		retVal.makeMask()
 	}
+	if newShape.TotalSize() == 0 {
+		return retVal, nil // there is nothing to copy
+	}
 
 	all := make([]DenseTensor, len(Ts)+1)
 	all[0] = a

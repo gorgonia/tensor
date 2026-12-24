@@ -86,16 +86,6 @@ func init() {
 			return wantElements(r, err, Shape{3}, math.Inf(1), math.Inf(-1), math.NaN())
 		},
 
-		// The new axis is missing.
-		"Stack of a single tensor": func() error {
-			r, err := Stack(0, New(WithBacking([]float64{1, 2})))
-			return wantElements(r, err, Shape{1, 2}, 1.0, 2.0)
-		},
-		"Concat of empty tensors": func() error {
-			r, err := Concat(0, New(WithShape(1, 0), Of(Float64)), New(WithShape(3, 0), Of(Float64)))
-			return wantElements(r, err, Shape{4, 0})
-		},
-
 		// The result is a scalar if the slice ends right after its only element, and a vector if it ends later.
 		"slices with a single element and a step": func() error {
 			T := matrixOf(1, 3)

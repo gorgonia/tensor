@@ -97,11 +97,9 @@ func Copy(dst, src Tensor) error {
 
 // Stack stacks a list of other Tensors. At the moment the operation only supports Tensors of the same type.
 // (*Dense can only be stacked with *Dense... etc)
+//
+// The result is always a new Tensor with one more axis, even if there is only one Tensor to stack.
 func Stack(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
-	if len(others) == 0 {
-		return t, nil
-	}
-
 	switch T := t.(type) {
 	case DenseTensor:
 		var dts []DenseTensor
@@ -110,7 +108,7 @@ func Stack(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 		}
 		return T.stackDense(axis, dts...)
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("Stack is not supported for %T", t)
 }
 
 // Materialize takes a View and copies out the data into a new allocation.

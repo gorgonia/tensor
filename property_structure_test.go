@@ -325,14 +325,8 @@ func checkRearranging(t testing.TB, data []byte) {
 	switch op {
 	case "Concat":
 		want = joined(axis, false, ms)
-		if len(want.vals) == 0 && isKnown("Concat of empty tensors") {
-			return
-		}
 		got, err, panicked = catchPanic(func() (Tensor, error) { return Concat(axis, first, others...) })
 	case "Stack":
-		if len(ms) == 1 && isKnown("Stack of a single tensor") {
-			return
-		}
 		axis = c.intn(dims + 1)
 		want = joined(axis, true, ms)
 		got, err, panicked = catchPanic(func() (Tensor, error) { return Stack(axis, first, others...) })
