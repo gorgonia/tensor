@@ -147,10 +147,12 @@ func newFlatIterator(ap *AP) *FlatIterator {
 		}
 	}
 
+	size := ap.shape.TotalSize()
 	return &FlatIterator{
 		AP:         ap,
 		track:      make([]int, len(ap.shape)),
-		size:       ap.shape.TotalSize(),
+		size:       size,
+		done:       size == 0, // there is no first element
 		veclikeDim: dim,
 
 		isScalar: ap.IsScalar(),
@@ -444,6 +446,9 @@ func (it *FlatIterator) Slice(sli Slice) (retVal []int, err error) {
 
 // Reset resets the iterator state.
 func (it *FlatIterator) Reset() {
+	if it.size == 0 {
+		return // there are no elements
+	}
 	it.done = false
 	if it.reverse {
 		for i := range it.track {
