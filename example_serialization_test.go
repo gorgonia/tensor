@@ -2,7 +2,6 @@ package tensor_test
 
 import (
 	"fmt"
-	"log"
 
 	"gorgonia.org/tensor"
 )
@@ -13,13 +12,13 @@ func ExampleDense_FBEncode() {
 
 	buf, err := a.FBEncode()
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
 	// The shape and the type are in the encoded data, so they do not have to be known
 	b := new(tensor.Dense)
 	if err = b.FBDecode(buf); err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 	fmt.Printf("%v tensor of shape %v:\n%v", b.Dtype(), b.Shape(), b)
 
@@ -35,13 +34,13 @@ func ExampleDense_PBEncode() {
 
 	buf, err := a.PBEncode()
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
 	// The shape and the type are in the encoded data, so they do not have to be known
 	b := new(tensor.Dense)
 	if err = b.PBDecode(buf); err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 	fmt.Printf("%v tensor of shape %v:\n%v", b.Dtype(), b.Shape(), b)
 
