@@ -24,9 +24,24 @@ func TestIncr_maskedElement(t *testing.T) {
 			t.Errorf("%v: %v", name, err)
 		}
 	}
-	incr := New(WithBacking([]float64{1}, []bool{true}))
-	if _, err := Add(New(WithBacking([]float64{5})), 2.0, WithIncr(incr)); err != nil || incr.Get(0) != 1.0 {
-		t.Errorf("a masked increment changed to %v (error: %v)", incr.Get(0), err)
+}
+
+// A masked element of an increment tensor keeps its value and its mask.
+func TestIncr_maskedIncrement(t *testing.T) {
+	five := func() *Dense { return New(WithBacking([]float64{5})) }
+	for name, op := range map[string]func(incr Tensor) (Tensor, error){
+		"Neg":        func(r Tensor) (Tensor, error) { return Neg(five(), WithIncr(r)) },
+		"Add":        func(r Tensor) (Tensor, error) { return Add(five(), five(), WithIncr(r)) },
+		"Add scalar": func(r Tensor) (Tensor, error) { return Add(five(), 2.0, WithIncr(r)) },
+		"Mul scalar": func(r Tensor) (Tensor, error) { return Mul(five(), 2.0, WithIncr(r)) },
+		"MaxBetween": func(r Tensor) (Tensor, error) { return MaxBetween(five(), five(), WithIncr(r)) },
+		"Gt":         func(r Tensor) (Tensor, error) { return Gt(five(), 1.0, WithIncr(r)) },
+		"Clamp":      func(r Tensor) (Tensor, error) { return Clamp(five(), 0.0, 9.0, WithIncr(r)) },
+	} {
+		incr := New(WithBacking([]float64{1}, []bool{true}))
+		if _, err := op(incr); err != nil || incr.Get(0) != 1.0 || !incr.IsMasked() {
+			t.Errorf("%v: the increment changed to %v, masked: %v (error: %v)", name, incr.Get(0), incr.IsMasked(), err)
+		}
 	}
 }
 
