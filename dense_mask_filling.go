@@ -1,7 +1,10 @@
 package tensor
 
 import (
+	"reflect"
 	"unsafe"
+
+	"gorgonia.org/tensor/internal/storage"
 )
 
 // FillValue returns the value used to fill the invalid entries of a masked array
@@ -75,6 +78,14 @@ func (t *Dense) FilledInplace(val ...interface{}) (interface{}, error) {
 		return t, nil
 	}
 
+	if t.len() == t.Shape().TotalSize() {
+		if err := t.fillMasked(fillval); err != nil {
+			return nil, err
+		}
+		return t, nil
+	}
+
+	// the elements between the ones of a view belong to other tensors
 	it := IteratorFromDense(t)
 	for i, _, err := it.NextInvalid(); err == nil; i, _, err = it.NextInvalid() {
 		if err := t.setValue(i, fillval); err != nil {
@@ -82,4 +93,60 @@ func (t *Dense) FilledInplace(val ...interface{}) (interface{}, error) {
 		}
 	}
 	return t, nil
+}
+
+// fillMasked replaces the masked elements of a tensor without gaps between its elements.
+func (t *Dense) fillMasked(val interface{}) error {
+	first := 0
+	for first < len(t.mask) && !t.mask[first] {
+		first++
+	}
+	if first == len(t.mask) {
+		return nil
+	}
+	if err := t.setValue(first, val); err != nil { // checks the type
+		return err
+	}
+
+	if t.t.Kind() == reflect.String {
+		fillWhere(t.Strings(), t.mask, first)
+		return nil
+	}
+	if !storage.HasPointers(t.t.Type) {
+		switch t.t.Size() {
+		case 1:
+			fillWhere(t.Uint8s(), t.mask, first)
+			return nil
+		case 2:
+			fillWhere(t.Uint16s(), t.mask, first)
+			return nil
+		case 4:
+			fillWhere(t.Uint32s(), t.mask, first)
+			return nil
+		case 8:
+			fillWhere(t.Uint64s(), t.mask, first)
+			return nil
+		}
+	}
+	for i := first + 1; i < len(t.mask); i++ {
+		if t.mask[i] {
+			if err := t.setValue(i, val); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// fillWhere copies the first masked element to the other ones.
+func fillWhere[T any](data []T, mask []bool, first int) {
+	x := data[first]
+	mask = mask[:len(data)]
+	for i := range data {
+		v := data[i]
+		if mask[i] {
+			v = x
+		}
+		data[i] = v
+	}
 }
