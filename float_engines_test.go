@@ -61,3 +61,41 @@ func TestFloatEngines_likeStdEng(t *testing.T) {
 		}
 	}
 }
+
+// Tensors with one element do not need an iterator, even if they are masked.
+func TestFloatEngines_masks(t *testing.T) {
+	for dt, engine := range map[Dtype]Engine{Float32: Float32Engine{}, Float64: Float64Engine{}} {
+		for _, shape := range []Shape{{1}, {1, 1}, {2, 3}} {
+			for masked := 0; masked < 8; masked++ {
+				for _, mode := range []string{"safe", "unsafe", "reuse", "incr", "reuse a", "reuse b"} {
+					run := func(e Engine) string {
+						tensor := func(first int, isMasked bool) *Dense {
+							T := New(WithShape(shape...), WithBacking(Range(dt, first, first+shape.TotalSize())), WithEngine(e))
+							if isMasked {
+								T.ResetMask()
+								T.mask[0] = true
+							}
+							return T
+						}
+						a, b, r := tensor(1, masked&1 != 0), tensor(10, masked&2 != 0), tensor(100, masked&4 != 0)
+						opts := map[string][]FuncOpt{
+							"unsafe": {UseUnsafe()}, "reuse": {WithReuse(r)}, "incr": {WithIncr(r)},
+							"reuse a": {WithReuse(a)}, "reuse b": {WithReuse(b)},
+						}
+						sum, err := Add(a, b, opts[mode]...)
+						if err != nil {
+							return "error"
+						}
+						s := fmt.Sprint(sum)
+						for _, T := range []*Dense{a, b, r} {
+							s += fmt.Sprint(T, T.IsMasked())
+						}
+						return s
+					}
+					msg := fmt.Sprintf("%T: Add of %v, %s, masked: %03b", engine, shape, mode, masked)
+					assert.Equal(t, run(StdEng{}), run(engine), msg)
+				}
+			}
+		}
+	}
+}

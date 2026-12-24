@@ -102,7 +102,8 @@ func (e Float32Engine) FMAScalar(a Tensor, x interface{}, y Tensor) (retVal Tens
 // Add performs a + b elementwise. Both a and b must have the same shape.
 // Acceptable FuncOpts are: UseUnsafe(), WithReuse(T), WithIncr(T)
 func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
-	if a.RequiresIterator() || b.RequiresIterator() || !a.DataOrder().HasSameOrder(b.DataOrder()) {
+	// masked tensors with one element do not require an iterator
+	if a.RequiresIterator() || b.RequiresIterator() || isMasked(a) || isMasked(b) || !a.DataOrder().HasSameOrder(b.DataOrder()) {
 		return e.StdEng.Add(a, b, opts...)
 	}
 	if err = binaryCheck(a, b, floatTypes); err != nil {
@@ -118,7 +119,7 @@ func (e Float32Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = e.checkThree(a, b, reuse); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-	if reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder())) {
+	if reuse != nil && (reuse.RequiresIterator() || isMasked(reuse) || !reuse.DataOrder().HasSameOrder(a.DataOrder())) {
 		return e.StdEng.Add(a, b, opts...)
 	}
 
