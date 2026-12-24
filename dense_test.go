@@ -46,8 +46,12 @@ func TestDense_Clone(t *testing.T) {
 			t.Errorf("Triangle Difference: %v  %v", q.Δ, a.Δ)
 			return false
 		}
-		if q.flag != a.flag {
-			t.Errorf("Flag difference : %v %v", q.flag, a.flag)
+		flag := q.flag
+		if _, ok := q.e.(arrayMaker); ok {
+			flag &^= ManuallyManaged // the copy is in memory that Go manages
+		}
+		if flag != a.flag {
+			t.Errorf("Flag difference : %v %v", flag, a.flag)
 			return false
 		}
 		if q.e != a.e {

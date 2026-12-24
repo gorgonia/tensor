@@ -65,6 +65,11 @@ func I(dt Dtype, r, c, k int) *Dense{
 			}
 		{{end -}}
 		{{end -}}
+		case reflect.Bool:
+			data := ret.Bools()
+			for _, v := range nexts {
+				data[v] = true
+			}
 	}
 	// TODO: create Oner interface for custom types
 	return ret

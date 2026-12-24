@@ -35,7 +35,8 @@ type CS struct {
 	array
 }
 
-// NewCSR creates a new Compressed Sparse Row matrix. The data has to be a slice or it panics.
+// NewCSR creates a new Compressed Sparse Row matrix. If there is no WithShape option, the shape is the smallest one that has
+// all the indices. It panics if the data is not a slice, or if the indices and the pointers don't match the data or the shape.
 func NewCSR(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	t := new(CS)
 	t.indices = indices
@@ -47,10 +48,12 @@ func NewCSR(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	for _, opt := range opts {
 		opt(t)
 	}
+	t.checkNew()
 	return t
 }
 
-// NewCSC creates a new Compressed Sparse Column matrix. The data has to be a slice, or it panics.
+// NewCSC creates a new Compressed Sparse Column matrix. If there is no WithShape option, the shape is the smallest one that has
+// all the indices. It panics if the data is not a slice, or if the indices and the pointers don't match the data or the shape.
 func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	t := new(CS)
 	t.indices = indices
@@ -62,7 +65,25 @@ func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	for _, opt := range opts {
 		opt(t)
 	}
+	t.checkNew()
 	return t
+}
+
+// checkNew sets the shape if it is missing, and panics if the matrix is not valid.
+func (t *CS) checkNew() {
+	if t.s == nil {
+		major, minor := MaxInt(len(t.indptr)-1, 0), 0
+		for _, i := range t.indices {
+			minor = MaxInt(minor, i+1)
+		}
+		if t.o.IsColMajor() {
+			major, minor = minor, major
+		}
+		t.s = Shape{major, minor}
+	}
+	if err := t.checkIndices(); err != nil {
+		panic(err)
+	}
 }
 
 // CSRFromCoord creates a new Compressed Sparse Row matrix given the coordinates. The values of repeated coordinates are

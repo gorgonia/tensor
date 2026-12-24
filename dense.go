@@ -311,6 +311,9 @@ func (t *Dense) Clone() interface{} {
 		retVal.e = t.e
 		retVal.oe = t.oe
 		retVal.flag = t.flag
+		if _, ok := t.e.(arrayMaker); ok {
+			retVal.flag &^= ManuallyManaged // the engine uses memory that Go manages
+		}
 		retVal.maskIsSoft = t.maskIsSoft
 		retVal.makeArray(t.Len())
 
@@ -706,6 +709,9 @@ func (t *Dense) Eq(other interface{}) bool {
 	if ot, ok := other.(*Dense); ok {
 		if ot == t {
 			return true
+		}
+		if t == nil || ot == nil {
+			return false
 		}
 		if !t.Shape().Eq(ot.Shape()) {
 			return false

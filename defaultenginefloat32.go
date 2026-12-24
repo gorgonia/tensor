@@ -45,33 +45,6 @@ func handleFuncOptsF32(expShape Shape, o DataOrder, opts ...FuncOpt) (reuse Dens
 	return
 }
 
-func prepDataVSF32(a Tensor, b interface{}, reuse Tensor) (dataA *storage.Header, dataB float32, dataReuse *storage.Header, ait, iit Iterator, useIter bool, err error) {
-	// get data
-	dataA = a.hdr()
-	switch bt := b.(type) {
-	case float32:
-		dataB = bt
-	case *float32:
-		dataB = *bt
-	default:
-		err = errors.Errorf("b is not a float32: %T", b)
-		return
-	}
-	if reuse != nil {
-		dataReuse = reuse.hdr()
-	}
-
-	if a.RequiresIterator() ||
-		(reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder()))) {
-		ait = a.Iterator()
-		if reuse != nil {
-			iit = reuse.Iterator()
-		}
-		useIter = true
-	}
-	return
-}
-
 func (e Float32Engine) checkThree(a, b Tensor, reuse Tensor) error {
 	if !a.IsNativelyAccessible() {
 		return errors.Errorf(inaccessibleData, a)
@@ -130,51 +103,34 @@ func (e Float32Engine) makeArray(arr *array, t Dtype, size int) {
 	arr.t = t
 }
 
+// FMA adds a * x to y. All of them must have the same shape.
 func (e Float32Engine) FMA(a, x, y Tensor) (retVal Tensor, err error) {
-	reuse := y
-	if err = e.checkThree(a, x, reuse); err != nil {
+	if err = e.checkThree(a, x, y); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-
-	var dataA, dataB, dataReuse *storage.Header
-	var ait, bit, iit Iterator
-	var useIter bool
-	if dataA, dataB, dataReuse, ait, bit, iit, useIter, _, err = prepDataVV(a, x, reuse); err != nil {
-		return nil, errors.Wrap(err, "Float32Engine.FMA")
-	}
-	if useIter {
-		err = execution.MulIterIncrF32(dataA.Float32s(), dataB.Float32s(), dataReuse.Float32s(), ait, bit, iit)
-		retVal = reuse
-		return
+	if !inOneLoop(a, y) || !inOneLoop(x, y) {
+		return e.StdEng.FMA(a, x, y)
 	}
 
-	vecf32.IncrMul(dataA.Float32s(), dataB.Float32s(), dataReuse.Float32s())
-	retVal = reuse
-	return
+	vecf32.IncrMul(a.hdr().Float32s(), x.hdr().Float32s(), y.hdr().Float32s())
+	return y, nil
 }
 
+// FMAScalar adds a * x to y, which must have the same shape as a.
 func (e Float32Engine) FMAScalar(a Tensor, x interface{}, y Tensor) (retVal Tensor, err error) {
-	reuse := y
-	if err = e.checkTwo(a, reuse); err != nil {
+	if err = e.checkTwo(a, y); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-
-	var ait, iit Iterator
-	var dataTensor, dataReuse *storage.Header
-	var scalar float32
-	var useIter bool
-	if dataTensor, scalar, dataReuse, ait, iit, useIter, err = prepDataVSF32(a, x, reuse); err != nil {
-		return nil, errors.Wrapf(err, opFail, "Float32Engine.FMAScalar")
+	if p, ok := x.(*float32); ok && p != nil {
+		x = *p
 	}
-	if useIter {
-		err = execution.MulIterIncrVSF32(dataTensor.Float32s(), scalar, dataReuse.Float32s(), ait, iit)
-		retVal = reuse
-		return
+	scalar, ok := x.(float32)
+	if !ok || !inOneLoop(a, y) {
+		return e.StdEng.FMAScalar(a, x, y)
 	}
 
-	execution.MulIncrVSF32(dataTensor.Float32s(), scalar, dataReuse.Float32s())
-	retVal = reuse
-	return
+	execution.MulIncrVSF32(a.hdr().Float32s(), scalar, y.hdr().Float32s())
+	return y, nil
 }
 
 // Add performs a + b elementwise. Both a and b must have the same shape.
