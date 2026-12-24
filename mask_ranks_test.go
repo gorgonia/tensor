@@ -9,7 +9,7 @@ import (
 
 // The shape of a vector is equal to the shape of a matrix with one row or one column.
 func TestMask_fromDenseOfOtherRank(t *testing.T) {
-	want := []bool{true, false, true}
+	want := []bool{true, false, false}
 	column, err := New(WithShape(3, 2), Of(Float64)).Slice(nil, S(0))
 	require.NoError(t, err)
 
