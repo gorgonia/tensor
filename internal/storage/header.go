@@ -55,20 +55,21 @@ func CopyBytes(t reflect.Type, dst, src []byte) int {
 }
 
 // Copier copies values of one type. It checks the type once, so it is faster than CopyBytes for many small copies.
+// It has to be created with NewCopier. The zero value panics, instead of hiding pointers from the garbage collector.
 type Copier struct {
-	t           reflect.Type
-	hasPointers bool
+	t         reflect.Type
+	plainData bool // there are no pointers in the values
 }
 
 // NewCopier returns a Copier of values of type t.
-func NewCopier(t reflect.Type) Copier { return Copier{t: t, hasPointers: HasPointers(t)} }
+func NewCopier(t reflect.Type) Copier { return Copier{t: t, plainData: !HasPointers(t)} }
 
 // Copy does the same as CopyBytes.
 func (c Copier) Copy(dst, src []byte) int {
-	if c.hasPointers {
-		return copyTyped(c.t, dst, src)
+	if c.plainData {
+		return copy(dst, src)
 	}
-	return copy(dst, src)
+	return copyTyped(c.t, dst, src)
 }
 
 func copyTyped(t reflect.Type, dst, src []byte) int {
@@ -109,10 +110,11 @@ func Fill(t reflect.Type, dst, src *Header) int {
 	srcBA := src.Raw
 	size := int(t.Size())
 	lenSrc := len(srcBA)
+	copier := NewCopier(t)
 
 	dstart := 0
 	for {
-		copied := CopyBytes(t, dstBA[dstart:], srcBA)
+		copied := copier.Copy(dstBA[dstart:], srcBA)
 		dstart += copied
 		if copied < lenSrc {
 			break
