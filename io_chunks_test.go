@@ -3,8 +3,12 @@ package tensor
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
+	"reflect"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -91,5 +95,101 @@ func TestReduce_runs(t *testing.T) {
 			assert.Equal(t, want, got.Data(), "%s of runs of %d elements", name, inner)
 			assert.True(t, got.Shape().Eq(Shape{outer, inner}), "%s has the shape %v", name, got.Shape())
 		}
+	}
+}
+
+// Elements that are not in row major order, or that are masked, are copied before they are written.
+func TestNpy_chunksOfLayouts(t *testing.T) {
+	const rows, cols = ioChunk/8/4 + 3, 5
+	value := func(i, j int) float64 { return float64(i*cols + j) }
+	for name, x := range layoutsOf(t, StdEng{}, rows, cols, value) {
+		for _, masked := range []bool{false, true} {
+			if masked {
+				x.ResetMask(false)
+				for i := 0; i < rows; i += 7 {
+					if err := x.SetMaskAt(true, i, i%cols); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			var buf bytes.Buffer
+			if err := x.WriteNpy(&buf); err != nil {
+				t.Fatal(err)
+			}
+			got := new(Dense)
+			// the reader returns one byte at a time
+			if err := got.ReadNpy(iotest.OneByteReader(&buf)); err != nil {
+				t.Fatal(err)
+			}
+			data := got.Data().([]float64)
+			for i := 0; i < rows; i++ {
+				for j := 0; j < cols; j++ {
+					want := value(i, j)
+					if masked && i%7 == 0 && j == i%cols {
+						want = x.FillValue().(float64)
+					}
+					if data[i*cols+j] != want {
+						t.Fatalf("%s, masked: %v: element (%d, %d) is %v, want %v", name, masked, i, j, data[i*cols+j], want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestReadNpy_readerError(t *testing.T) {
+	var buf bytes.Buffer
+	if err := New(Of(Float64), WithShape(ioChunk/4)).WriteNpy(&buf); err != nil {
+		t.Fatal(err)
+	}
+	broken := errors.New("broken")
+	saved := buf.Bytes()
+	r := io.MultiReader(bytes.NewReader(saved[:len(saved)-ioChunk/2]), iotest.ErrReader(broken))
+	x := New(WithBacking([]float64{1, 2}))
+	assert.ErrorIs(t, x.ReadNpy(r), broken)
+	assert.Equal(t, []float64{1, 2}, x.Data())
+}
+
+// Every function is only used for its own axes, however long the runs of elements are.
+func TestOptimizedReduce_functions(t *testing.T) {
+	last := func(a, b int) int { return a + 100*b }
+	between := func(a, b int) int { return a + 10*b }
+	first := func(a, b int) int { return a + b }
+	for _, inner := range []int{1, minReducedRun - 1, minReducedRun, 3 * minReducedRun} {
+		x := New(Of(Int), WithShape(2, 3, inner))
+		x.Memset(1)
+		for axis, want := range []int{2, 1 + 2*10, 100 * inner} {
+			got, err := StdEng{}.OptimizedReduce(x, axis, first, last, between, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range got.Data().([]int) {
+				if v != want {
+					t.Fatalf("axis %d with runs of %d elements: got %d, want %d", axis, inner, v, want)
+				}
+			}
+		}
+	}
+}
+
+func TestSum_runTypes(t *testing.T) {
+	for _, dt := range []Dtype{Int8, Uint16, Int32, Float32, Complex64, Complex128} {
+		x := New(Of(dt), WithShape(2, 3, 4*minReducedRun))
+		one := reflect.ValueOf(1)
+		if dt == Complex64 || dt == Complex128 {
+			one = reflect.ValueOf(complex(1, 0))
+		}
+		x.Memset(one.Convert(dt.Type).Interface())
+		want := New(Of(dt), WithShape(2, 4*minReducedRun))
+		three := reflect.ValueOf(3)
+		if dt == Complex64 || dt == Complex128 {
+			three = reflect.ValueOf(complex(3, 0))
+		}
+		want.Memset(three.Convert(dt.Type).Interface())
+		got, err := x.Sum(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assert.Equal(t, want.Data(), got.Data(), "%v", dt)
 	}
 }

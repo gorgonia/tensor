@@ -102,8 +102,9 @@ func (t *Dense) readElements(r io.Reader, bigEndian bool) error {
 // eachChunk calls fn with slices of the elements in raw, that encoding/binary can read and write.
 func eachChunk(raw []byte, dt Dtype, fn func(elements interface{}) error) error {
 	size := int(dt.Size())
-	for start := 0; start < len(raw); start += ioChunk {
-		end := start + ioChunk
+	chunk := ioChunk - ioChunk%size // elements are not split
+	for start := 0; start < len(raw); start += chunk {
+		end := start + chunk
 		if end > len(raw) {
 			end = len(raw)
 		}
