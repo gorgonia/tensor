@@ -320,3 +320,52 @@ func TestSelectByIndices_oneElement(t *testing.T) {
 		}
 	}
 }
+
+// Single elements are selected by separate loops for each size of the elements, and added by one for each type.
+func TestSelectByIndices_lastAxisTypes(t *testing.T) {
+	indices := New(WithBacking([]int{2, 0, 2, 1}))
+	for _, dt := range []Dtype{Int, Int8, Int16, Int32, Int64, Uint, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Complex64, Complex128} {
+		a := New(WithShape(2, 3), WithBacking(Range(dt, 0, 6)))
+		got, err := ByIndices(a, indices, 1)
+		if err != nil {
+			t.Fatalf("%v: %v", dt, err)
+		}
+		want := New(WithShape(2, 4), Of(dt))
+		values := New(WithBacking(Range(dt, 0, 14)))
+		for i, x := range []int{2, 0, 2, 1, 5, 3, 5, 4} {
+			want.Set(i, values.Get(x))
+		}
+		if !reflect.DeepEqual(got.Data(), want.Data()) {
+			t.Errorf("%v: want %v, got %v", dt, want.Data(), got.Data())
+		}
+
+		outGrad := New(WithShape(2, 4), WithBacking(Range(dt, 0, 8)))
+		if got, err = ByIndicesB(a, outGrad, indices, 1); err != nil {
+			t.Fatalf("%v: %v", dt, err)
+		}
+		want = New(WithShape(2, 3), Of(dt))
+		for i, x := range []int{1, 3, 2, 5, 7, 10} {
+			want.Set(i, values.Get(x))
+		}
+		if !reflect.DeepEqual(got.Data(), want.Data()) {
+			t.Errorf("%v: want the gradient %v, got %v", dt, want.Data(), got.Data())
+		}
+	}
+
+	x, y := new(int), new(int)
+	type large struct{ a, b, c int64 }
+	for _, tc := range []struct{ in, want interface{} }{
+		{[]string{"a", "b", "c"}, []string{"c", "a", "c", "b"}},
+		{[]bool{true, false, false}, []bool{false, true, false, false}},
+		{[]*int{x, y, nil}, []*int{nil, x, nil, y}},
+		{[]large{{a: 1}, {b: 2}, {c: 3}}, []large{{c: 3}, {a: 1}, {c: 3}, {b: 2}}},
+	} {
+		got, err := ByIndices(New(WithBacking(tc.in)), indices, 0)
+		if err != nil {
+			t.Fatalf("%T: %v", tc.in, err)
+		}
+		if !reflect.DeepEqual(got.Data(), tc.want) {
+			t.Errorf("%T: want %v, got %v", tc.in, tc.want, got.Data())
+		}
+	}
+}
