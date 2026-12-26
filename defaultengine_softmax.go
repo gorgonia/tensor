@@ -10,14 +10,16 @@ import (
 	"github.com/pkg/errors"
 )
 
-// if dims = 2 and axis -1 it returns the last dimension. In this case 1
-func resolveAxis(axis int, dims int) int {
-	res := axis % dims
-	if (res < 0 && dims > 0) || (res > 0 && dims < 0) {
-		return res + dims
+// resolveAxis returns the position of an axis. Negative axes count from the end: if dims = 2 and axis = -1, it returns
+// the last dimension, which is 1. If there is no such axis, it returns an error.
+func resolveAxis(axis int, dims int) (int, error) {
+	if axis < -dims || axis >= dims {
+		return 0, errors.Errorf(invalidAxis, axis, dims)
 	}
-
-	return res
+	if axis < 0 {
+		axis += dims
+	}
+	return axis, nil
 }
 
 // SoftMax performs the softmax operation on the given tensor. Currently it expects the tensor to be a Dense tensor.
@@ -51,9 +53,15 @@ func (e StdEng) LogSoftMaxB(output, grad Tensor, axis int, opts ...FuncOpt) (ret
 }
 
 func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
+	if err = checkSoftMax(x, axis); err != nil {
+		return nil, err
+	}
 	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
 		x := operands[0]
-		axis := resolveAxis(axis, x.Dims())
+		axis, err := resolveAxis(axis, x.Dims())
+		if err != nil {
+			return err
+		}
 		last := axis == x.Dims()-1
 		if result.Shape().TotalSize() == 0 {
 			return nil
@@ -79,6 +87,17 @@ func (e StdEng) softMax(x Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (r
 	}, []Tensor{x}, opts...)
 }
 
+// checkSoftMax checks the operands before the reuse tensor is changed.
+func checkSoftMax(x Tensor, axis int) error {
+	if _, err := resolveAxis(axis, x.Dims()); err != nil {
+		return err
+	}
+	if err := typeclassCheck(x.Dtype(), floatTypes); err != nil {
+		return fmt.Errorf("type %v not supported", x.Dtype())
+	}
+	return nil
+}
+
 func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !output.Shape().Eq(grad.Shape()) {
 		return nil, fmt.Errorf("output and grad shapes don't match")
@@ -87,10 +106,16 @@ func (e StdEng) softMaxB(output, grad Tensor, axis int, logSoftMax bool, opts ..
 	if !output.Dtype().Eq(grad.Dtype()) {
 		return nil, fmt.Errorf("output and grad types don't match")
 	}
+	if err = checkSoftMax(output, axis); err != nil {
+		return nil, err
+	}
 
 	return e.viaRowMajor(func(result DenseTensor, operands []DenseTensor) error {
 		output, grad := operands[0], operands[1]
-		axis := resolveAxis(axis, output.Dims())
+		axis, err := resolveAxis(axis, output.Dims())
+		if err != nil {
+			return err
+		}
 		last := axis == output.Dims()-1
 		if result.Shape().TotalSize() == 0 {
 			return nil
@@ -173,6 +198,9 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 		if _, err = copyDenseIter(reuse, result, nil, nil); err != nil {
 			return nil, err
 		}
+	}
+	if toReuse {
+		clearMask(reuse)
 	}
 	return reuse, nil
 }

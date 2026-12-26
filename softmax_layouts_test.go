@@ -137,7 +137,7 @@ func TestSoftMax_layouts(t *testing.T) {
 								if err != nil {
 									t.Fatalf("%v: %v", name, err)
 								}
-								want := along(shape, resolveAxis(axis, len(shape)), op.want, valuesA, valuesB)
+								want := along(shape, (axis+len(shape))%len(shape), op.want, valuesA, valuesB)
 								if !got.Shape().Eq(shape) || !isClose(selByIdxValues(got), want) {
 									t.Errorf("%v: want %v, got %v", name, want, selByIdxValues(got))
 								}

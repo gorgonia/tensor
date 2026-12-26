@@ -82,7 +82,10 @@ func (t *Dense) MatVecMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err err
 	// check whether retVal has the same size as the resulting matrix would be: mx1
 	fo := ParseFuncOpts(opts...)
 	defer returnOpOpt(fo)
-	if retVal, err = handleReuse(fo.Reuse(), expectedShape, fo.Safe()); err != nil {
+	if err = checkIncrTensor(fo.Incr(), t.t, expectedShape); err != nil {
+		return nil, err
+	}
+	if retVal, err = handleReuse(fo.Reuse(), t.t, expectedShape, fo.Safe()); err != nil {
 		err = errors.Wrapf(err, opFail, "MatVecMul")
 		return
 	}
@@ -100,7 +103,8 @@ func (t *Dense) MatVecMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err err
 		if err = mvm.MatVecMul(t, other, retVal); err != nil {
 			return nil, errors.Wrapf(err, opFail, "MatVecMul")
 		}
-		return handleIncr(retVal, fo.Reuse(), fo.Incr(), expectedShape)
+		clearMask(retVal)
+		return handleIncr(retVal, fo.Reuse(), fo.Incr())
 	}
 	return nil, errors.New("engine does not support MatVecMul")
 }
@@ -131,7 +135,10 @@ func (t *Dense) MatMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err error)
 
 	fo := ParseFuncOpts(opts...)
 	defer returnOpOpt(fo)
-	if retVal, err = handleReuse(fo.Reuse(), expectedShape, fo.Safe()); err != nil {
+	if err = checkIncrTensor(fo.Incr(), t.t, expectedShape); err != nil {
+		return nil, err
+	}
+	if retVal, err = handleReuse(fo.Reuse(), t.t, expectedShape, fo.Safe()); err != nil {
 		err = errors.Wrapf(err, opFail, "MatMul")
 		return
 	}
@@ -148,7 +155,8 @@ func (t *Dense) MatMul(other Tensor, opts ...FuncOpt) (retVal *Dense, err error)
 		if err = mm.MatMul(t, other, retVal); err != nil {
 			return
 		}
-		return handleIncr(retVal, fo.Reuse(), fo.Incr(), expectedShape)
+		clearMask(retVal)
+		return handleIncr(retVal, fo.Reuse(), fo.Incr())
 	}
 
 	return nil, errors.New("engine does not support MatMul")
@@ -170,7 +178,10 @@ func (t *Dense) Outer(other Tensor, opts ...FuncOpt) (retVal *Dense, err error) 
 
 	fo := ParseFuncOpts(opts...)
 	defer returnOpOpt(fo)
-	if retVal, err = handleReuse(fo.Reuse(), expectedShape, fo.Safe()); err != nil {
+	if err = checkIncrTensor(fo.Incr(), t.t, expectedShape); err != nil {
+		return nil, err
+	}
+	if retVal, err = handleReuse(fo.Reuse(), t.t, expectedShape, fo.Safe()); err != nil {
 		err = errors.Wrapf(err, opFail, "Outer")
 		return
 	}
@@ -186,13 +197,14 @@ func (t *Dense) Outer(other Tensor, opts ...FuncOpt) (retVal *Dense, err error) 
 
 	// DGER does not have any beta. So the values have to be zeroed first if the tensor is to be reused
 	if op, ok := e.(OuterProder); ok {
+		clearMask(retVal)
 		if other, err = zeroForOuter(retVal, &t, other); err != nil {
 			return nil, errors.Wrapf(err, opFail, "Outer")
 		}
 		if err = op.Outer(t, other, retVal); err != nil {
 			return nil, errors.Wrapf(err, opFail, "engine.uter")
 		}
-		return handleIncr(retVal, fo.Reuse(), fo.Incr(), expectedShape)
+		return handleIncr(retVal, fo.Reuse(), fo.Incr())
 	}
 	return nil, errors.New("engine does not support Outer")
 }
@@ -260,33 +272,16 @@ func (t *Dense) TensorMul(other Tensor, axesA, axesB []int) (retVal *Dense, err 
 	newShapeO[0] = n2
 	newShapeO[1] = n3
 
-	// we borrowClone because we don't want to touch the original Tensors
+	// both have to be in row major order, because reshaping keeps the order of the elements in memory
 	var doT, doOther *Dense
-	if doT, err = cloneWithoutGaps(t); err != nil {
-		return
-	}
-	if doOther, err = cloneWithoutGaps(other.(*Dense)); err != nil {
+	if doT, err = permutedCopy(t, newAxesA, newShapeT); err != nil {
 		return
 	}
 	defer ReturnTensor(doT)
+	if doOther, err = permutedCopy(other.(*Dense), newAxesB, newShapeO); err != nil {
+		return
+	}
 	defer ReturnTensor(doOther)
-
-	if err = doT.T(newAxesA...); err != nil {
-		return
-	}
-	doT.Transpose() // we have to materialize the transpose first or the underlying data won't be changed and the reshape that follows would be meaningless
-
-	if err = doT.Reshape(newShapeT...); err != nil {
-		return
-	}
-
-	if err = doOther.T(newAxesB...); err != nil {
-		return
-	}
-	doOther.Transpose()
-	if err = doOther.Reshape(newShapeO...); err != nil {
-		return
-	}
 
 	// the magic happens here. Dot is not used, because it treats matrices with one row or column as vectors
 	if retVal, err = doT.MatMul(doOther); err != nil {
@@ -360,12 +355,32 @@ func (t *Dense) SVD(uv, full bool) (s, u, v *Dense, err error) {
 
 /* UTILITY FUNCTIONS */
 
-// handleReuse extracts a *Dense from Tensor, and checks the shape of the reuse Tensor
-func handleReuse(reuse Tensor, expectedShape Shape, safe bool) (retVal *Dense, err error) {
+// checkIncrTensor checks the tensor that a result is added to, if there is one. It is called before anything is written.
+func checkIncrTensor(incr Tensor, expectedType Dtype, expectedShape Shape) error {
+	if incr == nil {
+		return nil
+	}
+	if _, ok := incr.(*Dense); !ok {
+		return errors.Errorf(extractionFail, "*Dense", incr)
+	}
+	if incr.Dtype() != expectedType {
+		return errors.Errorf(dtypeMismatch, expectedType, incr.Dtype())
+	}
+	if !expectedShape.Eq(incr.Shape()) {
+		return errors.Errorf(shapeMismatch, expectedShape, incr.Shape())
+	}
+	return nil
+}
+
+// handleReuse extracts a *Dense from Tensor, and checks the type and the shape of the reuse Tensor
+func handleReuse(reuse Tensor, expectedType Dtype, expectedShape Shape, safe bool) (retVal *Dense, err error) {
 	if reuse != nil {
 		if retVal, err = assertDense(reuse); err != nil {
 			err = errors.Wrapf(err, opFail, "handling reuse")
 			return
+		}
+		if retVal.t != expectedType {
+			return nil, errors.Errorf(dtypeMismatch, expectedType, retVal.t)
 		}
 		if !safe {
 			return
@@ -387,25 +402,10 @@ func handleReuse(reuse Tensor, expectedShape Shape, safe bool) (retVal *Dense, e
 }
 
 // handleIncr is the cleanup step for when there is an Tensor to increment. If the result tensor is the same as the reuse Tensor, the result tensor gets returned to the pool
-func handleIncr(res *Dense, reuse, incr Tensor, expectedShape Shape) (retVal *Dense, err error) {
+func handleIncr(res *Dense, reuse, incr Tensor) (retVal *Dense, err error) {
 	// handle increments
 	if incr != nil {
-		if !expectedShape.Eq(incr.Shape()) {
-			err = errors.Errorf(shapeMismatch, expectedShape, incr.Shape())
-			return
-		}
-		var incrD *Dense
-		var ok bool
-		if incrD, ok = incr.(*Dense); !ok {
-			err = errors.Errorf(extractionFail, "*Dense", incr)
-			return
-		}
-
-		if err = typeclassCheck(incrD.t, numberTypes); err != nil {
-			err = errors.Wrapf(err, "handleIncr only handles Number types. Got %v instead", incrD.t)
-			return
-		}
-
+		incrD := incr.(*Dense)
 		if _, err = incrD.Add(res, UseUnsafe()); err != nil {
 			return
 		}

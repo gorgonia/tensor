@@ -26,8 +26,8 @@ func MaxInt(a, b int) int {
 
 // MaxInts returns the max of a slice of ints.
 func MaxInts(is ...int) (retVal int) {
-	for _, i := range is {
-		if i > retVal {
+	for j, i := range is {
+		if j == 0 || i > retVal {
 			retVal = i
 		}
 	}
@@ -94,7 +94,7 @@ func Ltoi(shape Shape, strides []int, coords ...int) (at int, err error) {
 
 		size := shape[i]
 
-		if coord >= size {
+		if coord < 0 || coord >= size {
 			err = errors.Errorf(indexOOBAxis, coord, i, size)
 			return
 		}
@@ -115,20 +115,35 @@ func Ltoi(shape Shape, strides []int, coords ...int) (at int, err error) {
 	return at, nil
 }
 
-// Itol is Index to Location.
+// Itol is Index to Location. The strides can be in any order, as in a tensor that is col major or transposed.
 func Itol(i int, shape Shape, strides []int) (coords []int, err error) {
 	dims := len(strides)
+	coords = make([]int, dims)
+	if i < 0 || shape.TotalSize() == 0 {
+		return coords, errors.Errorf("Index %d is out of bounds for shape %v", i, shape)
+	}
 
-	for d := 0; d < dims; d++ {
-		var coord int
-		coord, i = divmod(i, strides[d])
-
-		if coord >= shape[d] {
-			err = errors.Errorf(indexOOBAxis, coord, d, shape[d])
-			// return
+	// the axes with larger strides come first
+	previous := -1
+	for n := 0; n < dims; n++ {
+		next := -1
+		for axis, stride := range strides {
+			isLeft := previous < 0 || stride < strides[previous] || (stride == strides[previous] && axis > previous)
+			if isLeft && (next < 0 || stride > strides[next]) {
+				next = axis
+			}
 		}
-
-		coords = append(coords, coord)
+		previous = next
+		if shape[next] == 1 || strides[next] == 0 {
+			continue // this axis doesn't change the index
+		}
+		coords[next], i = divmod(i, strides[next])
+		if coords[next] >= shape[next] {
+			err = errors.Errorf(indexOOBAxis, coords[next], next, shape[next])
+		}
+	}
+	if err == nil && i != 0 {
+		err = errors.Errorf("No element of shape %v and strides %v is at this index: %d is left", shape, strides, i)
 	}
 	return
 }
@@ -160,7 +175,7 @@ func UnsafePermute(pattern []int, xs ...[]int) (err error) {
 	// and that there are no axis repeated
 	seen := make(map[int]struct{})
 	for _, a := range pattern {
-		if a >= dims {
+		if a < 0 || a >= dims {
 			err = errors.Errorf(invalidAxis, a, dims)
 			return
 		}
@@ -210,7 +225,7 @@ func CheckSlice(s Slice, size int) error {
 	}
 
 	if start < 0 {
-		return errors.Errorf(invalidSliceIndex, start, 0)
+		return errors.Errorf(invalidSliceIndex, start, end)
 	}
 
 	if step == 0 && end-start > 1 {
@@ -249,6 +264,10 @@ func SliceDetails(s Slice, size int) (start, end, step int, err error) {
 		end = s.End()
 		step = s.Step()
 
+		if step < 0 {
+			err = errors.Errorf("Slices with negative steps are not supported. Got a step of %d", step)
+			return
+		}
 		if end > size {
 			end = size
 		}
@@ -268,6 +287,9 @@ func reuseDenseCheck(reuse DenseTensor, as DenseTensor) (err error) {
 
 // reuseCheckShape  checks the shape and reshapes it to be correct if the size fits but the shape doesn't.
 func reuseCheckShape(reuse DenseTensor, s Shape) (err error) {
+	if reuse.Shape().TotalSize() != s.TotalSize() {
+		return errors.Errorf(shapeMismatch, s, reuse.Shape()) // before the shape is changed
+	}
 	throw := BorrowInts(len(s))
 	copy(throw, s)
 
@@ -369,7 +391,7 @@ func Permute(pattern []int, xs ...[]int) (retVal [][]int, err error) {
 	// and that there are no axis repeated
 	seen := make(map[int]struct{})
 	for _, a := range pattern {
-		if a >= dims {
+		if a < 0 || a >= dims {
 			err = errors.Errorf(invalidAxis, a, dims)
 			return
 		}

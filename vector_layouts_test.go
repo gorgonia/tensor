@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"fmt"
+	"math/rand"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -80,5 +81,29 @@ func TestVectorLayouts(t *testing.T) {
 			t.Fatal(err)
 		}
 		assert.Equal(t, describe(want), describe(got), "transpose of %v", shape)
+	}
+}
+
+// C and F describe the memory, like the flags of numpy. The data order of a tensor stays the same until its elements are moved.
+func TestAP_contiguous(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for _, shape := range []Shape{{}, {1}, {5}, {1, 5}, {5, 1}, {3, 4}, {4, 1, 3}, {2, 3, 4}, {0, 3}} {
+		for i := 0; i < 60; i++ {
+			x := randomLayout(t, r, shape)
+			c, f := true, true
+			coords := visitedCoords(shape)
+			for i, coord := range coords {
+				index := indexIn(x, coord)
+				c = c && index == i
+				colMajor, size := 0, 1
+				for axis, at := range coord {
+					colMajor += at * size
+					size *= shape[axis]
+				}
+				f = f && index == colMajor
+			}
+			assert.Equal(t, c, x.C(), "%v, strides %v", x.Shape(), x.Strides())
+			assert.Equal(t, f, x.F(), "%v, strides %v", x.Shape(), x.Strides())
+		}
 	}
 }

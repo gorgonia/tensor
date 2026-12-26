@@ -73,10 +73,12 @@ func (t *Dense) UT() {
 // SafeT is exactly like T(), except it returns a new *Dense. The data is also copied over, unmoved.
 func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	var transform AP
+	var isNoOp bool
 	if transform, axes, err = t.AP.T(axes...); err != nil {
 		if err = handleNoOp(err); err != nil {
 			return
 		}
+		isNoOp = true
 	}
 
 	retVal = recycledDense(t.t, Shape{t.len()}, WithEngine(t.e))
@@ -85,6 +87,9 @@ func (t *Dense) SafeT(axes ...int) (retVal *Dense, err error) {
 	retVal.e = t.e
 	retVal.oe = t.oe
 	retVal.AP = transform
+	if isNoOp {
+		return // there is no transpose for the next T to undo
+	}
 	t.AP.CloneTo(&retVal.old)
 	retVal.transposeWith = axes
 
@@ -151,6 +156,9 @@ func (t *Dense) SetMaskAtIndex(v bool, i int) error {
 	if !t.IsMasked() {
 		return nil
 	}
+	if i < 0 || i >= len(t.mask) {
+		return errors.Errorf("Index %d is out of bounds for a mask of %d elements", i, len(t.mask))
+	}
 	t.mask[i] = v
 	return nil
 }
@@ -197,7 +205,10 @@ func (t *Dense) CopyTo(other *Dense) error {
 
 // Narrow narrows the tensor.
 func (t *Dense) Narrow(dim, start, length int) (View, error) {
-	dim = resolveAxis(dim, t.Dims())
+	dim, err := resolveAxis(dim, t.Dims())
+	if err != nil {
+		return nil, err
+	}
 
 	slices := make([]Slice, MinInt(dim+1, t.Dims()))
 	slices[dim] = S(start, start+length, 1)
@@ -227,6 +238,7 @@ func (t *Dense) Slice(slices ...Slice) (retVal View, err error) {
 	view.e = t.e
 	view.oe = t.oe
 	view.flag = t.flag
+	view.maskIsSoft = t.maskIsSoft
 	view.AP = newAP
 	view.setParentTensor(t)
 	t.sliceInto(ndStart, ndEnd, &view.array)
@@ -250,11 +262,15 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 	}
 
 	view.AP.zero()
+	view.old.zero()
+	view.transposeWith = nil
+	view.mask = nil
 
 	view.t = t.t
 	view.e = t.e
 	view.oe = t.oe
 	view.flag = t.flag
+	view.maskIsSoft = t.maskIsSoft
 	view.AP = newAP
 	view.setParentTensor(t)
 	t.sliceInto(ndStart, ndEnd, &view.array)
@@ -268,6 +284,7 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 }
 
 // RollAxis rolls the axis backwards until it lies in the given position.
+// If safe is true, the result is always a new tensor. Otherwise the axes of t are changed, and t is returned.
 //
 // This method was adapted from Numpy's Rollaxis. The licence for Numpy is a BSD-like licence and can be found here: https://github.com/numpy/numpy/blob/master/LICENSE.txt
 //
@@ -275,14 +292,15 @@ func (t *Dense) SliceInto(view *Dense, slices ...Slice) (retVal View, err error)
 func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) {
 	dims := t.Dims()
 
-	if !(axis >= 0 && axis < dims) {
-		err = errors.Errorf(invalidAxis, axis, dims)
+	if axis, err = resolveAxis(axis, dims); err != nil {
 		return
 	}
 
-	if !(start >= 0 && start <= dims) {
-		err = errors.Wrap(errors.Errorf(invalidAxis, axis, dims), "Start axis is wrong")
-		return
+	// start can also be the position after the last axis
+	if start != dims {
+		if start, err = resolveAxis(start, dims); err != nil {
+			return nil, errors.Wrap(err, "Start axis is wrong")
+		}
 	}
 
 	if axis < start {
@@ -290,8 +308,10 @@ func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) 
 	}
 
 	if axis == start {
-		retVal = t
-		return
+		if safe {
+			return t.Clone().(*Dense), nil
+		}
+		return t, nil
 	}
 
 	axes := BorrowInts(dims)
@@ -317,21 +337,6 @@ func (t *Dense) RollAxis(axis, start int, safe bool) (retVal *Dense, err error) 
 // returns the new index given the old index
 func (t *Dense) transposeIndex(i int, transposePat, strides []int) int {
 	oldShape, oldStrides := t.oshape(), t.ostrides()
-	if t.old.o.IsColMajor() {
-		// Itol needs the largest strides first, so the axes are visited in reverse
-		var index int
-		for d := len(oldStrides) - 1; d >= 0; d-- {
-			var coord int
-			coord, i = divmod(i, oldStrides[d])
-			for j, axis := range transposePat {
-				if axis == d {
-					index += coord * strides[j]
-				}
-			}
-		}
-		return index
-	}
-
 	oldCoord, err := Itol(i, oldShape, oldStrides)
 	if err != nil {
 		err = errors.Wrapf(err, "transposeIndex ItoL failure. i %d original shape %v. original strides %v", i, t.oshape(), t.ostrides())

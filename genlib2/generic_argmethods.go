@@ -7,22 +7,18 @@ import (
 	"text/template"
 )
 
+// The result is the first index of the largest or the smallest value. NaN counts as both, like in PyTorch and in the Max and Min methods,
+// and the comparison with it is false.
 const argMethodLoopBody = `v := a[i]
-if !set {
-	f = v
-	{{.ArgX}} = i 
+if !set || {{if isFloat .Kind}}!(v {{if eq .ArgX "max"}}<={{else}}>={{end}} f){{else}}v {{if eq .ArgX "max"}}>{{else}}<{{end}} f{{end}} {
 	set = true
-	continue
-}
-{{if isFloat .Kind -}}
-if {{mathPkg .Kind}}IsNaN(v) || {{mathPkg .Kind}}IsInf(v, {{if eq .ArgX "min"}}-{{end}}1) {
-	{{.ArgX}} = i
-	return {{.ArgX}}
-}
-{{end -}}
-if v {{if eq .ArgX "max"}}>{{else}}<{{end}} f {
-	{{.ArgX}} = i
 	f = v
+	{{.ArgX}} = i
+	{{if isFloat .Kind -}}
+	if v != v {
+		return i
+	}
+	{{end -}}
 }
 `
 

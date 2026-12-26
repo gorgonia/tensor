@@ -571,12 +571,14 @@ func MatMul(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		return
 	}
 
-	switch at := a.(type) {
-	case *Dense:
-		bt := b.(*Dense)
-		return at.MatMul(bt, opts...)
+	var at, bt *Dense
+	if at, err = assertDense(a); err != nil {
+		return nil, errors.Wrap(err, "MatMul failed")
 	}
-	panic("Unreachable")
+	if bt, err = assertDense(b); err != nil {
+		return nil, errors.Wrap(err, "MatMul failed")
+	}
+	return at.MatMul(bt, opts...)
 }
 
 // MatVecMul performs matrix-vector multiplication between two Tensors. `a` is expected to be a matrix, and `b` is expected to be a vector
@@ -586,12 +588,14 @@ func MatVecMul(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		return
 	}
 
-	switch at := a.(type) {
-	case *Dense:
-		bt := b.(*Dense)
-		return at.MatVecMul(bt, opts...)
+	var at, bt *Dense
+	if at, err = assertDense(a); err != nil {
+		return nil, errors.Wrap(err, "MatVecMul failed")
 	}
-	panic("Unreachable")
+	if bt, err = assertDense(b); err != nil {
+		return nil, errors.Wrap(err, "MatVecMul failed")
+	}
+	return at.MatVecMul(bt, opts...)
 }
 
 // Inner finds the inner products of two vector Tensors. Both arguments to the functions are eexpected to be vectors.
@@ -601,12 +605,14 @@ func Inner(a, b Tensor) (retVal interface{}, err error) {
 		return
 	}
 
-	switch at := a.(type) {
-	case *Dense:
-		bt := b.(*Dense)
-		return at.Inner(bt)
+	var at, bt *Dense
+	if at, err = assertDense(a); err != nil {
+		return nil, errors.Wrap(err, "Inner failed")
 	}
-	panic("Unreachable")
+	if bt, err = assertDense(b); err != nil {
+		return nil, errors.Wrap(err, "Inner failed")
+	}
+	return at.Inner(bt)
 }
 
 // Outer performs the outer product of two vector Tensors. Both arguments to the functions are expected to be vectors.
@@ -616,12 +622,14 @@ func Outer(a, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 		return
 	}
 
-	switch at := a.(type) {
-	case *Dense:
-		bt := b.(*Dense)
-		return at.Outer(bt, opts...)
+	var at, bt *Dense
+	if at, err = assertDense(a); err != nil {
+		return nil, errors.Wrap(err, "Outer failed")
 	}
-	panic("Unreachable")
+	if bt, err = assertDense(b); err != nil {
+		return nil, errors.Wrap(err, "Outer failed")
+	}
+	return at.Outer(bt, opts...)
 }
 
 // Contract performs a contraction of given tensors along given axes
@@ -631,12 +639,12 @@ func Contract(a, b Tensor, aAxes, bAxes []int) (retVal Tensor, err error) {
 		return
 	}
 
-	switch at := a.(type) {
-	case *Dense:
-		bt := b.(*Dense)
-		return at.TensorMul(bt, aAxes, bAxes)
-
-	default:
-		panic("Unreachable")
+	var at, bt *Dense
+	if at, err = assertDense(a); err != nil {
+		return nil, errors.Wrap(err, "Contract failed")
 	}
+	if bt, err = assertDense(b); err != nil {
+		return nil, errors.Wrap(err, "Contract failed")
+	}
+	return at.TensorMul(bt, aAxes, bAxes)
 }

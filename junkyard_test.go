@@ -21,6 +21,8 @@ func TestRandom(t *testing.T) {
 		if valR.Len() != size {
 			t.Errorf("Expected length to be %v. Got %v instead", size, valR.Len())
 		}
-
+		if reflect.DeepEqual(r, Random(typ, size)) {
+			t.Errorf("Expected other numbers of type %v in the second call", typ)
+		}
 	}
 }

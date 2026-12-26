@@ -28,60 +28,67 @@ var maskcmpMethods = []struct {
 
 const maskCmpMethodRaw = `// {{.Name}} sets the mask to true where the corresponding data is {{.Desc}} val
 // Any values must be the same type as the tensor
+{{if eq .Name "MaskedValues" -}}
+//
+// val2 is the relative tolerance, and val3 the absolute tolerance, which is 1e-8 by default. Like in NumPy, an element a is
+// masked if |a - val1| <= val3 + val2*|val1|.
+{{end -}}
 func (t *Dense) {{.Name}}({{if ge .NumArgs 1 -}} val1 interface{} {{end}} {{if ge .NumArgs 2 -}} , val2 interface{} {{end}}  {{if ge .NumArgs 3 -}} , val3 ...interface{}{{end}})(err error){
-	{{if .ReqFloat}}
-	if !isFloat(t.t) {
-			err = errors.Errorf("Can only do {{.Name}} with floating point types")
-			return
+	{{$numargs := .NumArgs -}}
+	{{$name := .Name -}}
+	{{$fn := .CmpFn -}}
+	{{$reqFloat := .ReqFloat -}}
+	{{$equality := or (eq .Name "MaskedEqual") (eq .Name "MaskedNotEqual") -}}
+	if err = t.checkMaskValues("{{.Name}}", {{if .ReqFloat}}floatTypes{{else if $equality}}eqTypes{{else}}ordTypes{{end}}, {{if ge .NumArgs 3}}append([]interface{}{val1, val2}, val3...)...{{else if ge .NumArgs 2}}val1, val2{{else}}val1{{end}}); err != nil {
+		return err
 	}
-	{{end}}
-	
 	if !t.IsMasked() {
-		t.makeMask()		
-	}	
-    	
-    {{$numargs := .NumArgs}}
-	{{$name := .Name}}
-    {{$fn := .CmpFn}}	
-	{{$reqFloat := .ReqFloat}}	
+		t.makeMask()
+	}
+
 	switch t.t.Kind(){
 	{{range .Kinds -}}
 	{{if isParameterized . -}}
-	{{else -}}
-	{{if or (not (isOrd .)) (and $reqFloat (isntFloat .)) -}}
+	{{else if and $reqFloat (isntFloat .) -}}
+	{{else if and (not (isOrd .)) (not $equality) -}}
 	{{else -}}
 		case reflect.{{reflectKind .}}:
 			data := t.{{sliceOf .}}
 			mask := t.mask
-			{{if ge $numargs 1 -}} x := val1.({{asType .}}) {{end}}
-			{{if ge $numargs 2 -}} y := val2.({{asType .}}){{end}}
-			{{if ge $numargs 3 -}} 
-				{{if eq $name "MaskedValues"}} 
-					delta := float64(1.0e-8)
-					if len(val3) > 0 {
-					delta = float64(val3[0].({{asType .}})) + float64(y)*math.Abs(float64(x))
-					}
-				{{else}}
-					z := val3.({{asType .}})
-				{{end}}
-			{{end}}			
+			x := val1.({{asType .}})
+			{{if ge $numargs 2 -}} y := val2.({{asType .}})
+			{{end -}}
+			{{if ge $numargs 3 -}}
+			delta := 1.0e-8
+			if len(val3) > 0 {
+				delta = float64(val3[0].({{asType .}}))
+			}
+			delta += float64(y)*math.Abs(float64(x))
+			{{end -}}
+			if t.RequiresIterator() {
+				// the elements between the ones of a view belong to other tensors
+				it := newFlatIterator(&t.AP)
+				for i, err := it.Next(); err == nil; i, err = it.Next() {
+					a := data[i]
+					mask[i] = ({{$fn}}) || (mask[i] && !t.maskIsSoft)
+				}
+				return nil
+			}
 			if t.maskIsSoft{
-					for i := range data {					
+				for i := range data {
 					a := data[i]
 					mask[i] = ({{$fn}})
 				}
 			} else {
-				for i := range data {					
-					a := data[i]					
+				for i := range data {
+					a := data[i]
 					mask[i] = mask[i] || ({{$fn}})
 				}
 			}
-						
-    {{end}}
-    {{end}}
-	{{end}}
-}
-return nil
+	{{end -}}
+	{{end -}}
+	}
+	return nil
 }
 `
 

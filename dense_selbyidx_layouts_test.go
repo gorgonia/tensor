@@ -251,7 +251,7 @@ func TestSelectByIndices_invalid(t *testing.T) {
 	}{
 		{"index too large", newT(), New(WithBacking([]int{0, 3, 1})), 1},
 		{"negative index", newT(), New(WithBacking([]int{0, -1, 1})), 1},
-		{"negative axis", newT(), valid, -1},
+		{"axis before the first", newT(), valid, -5},
 		{"axis too large", newT(), valid, 2},
 		{"masked input", masked, valid, 1},
 		{"masked indices", newT(), maskedIndices, 1},

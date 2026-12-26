@@ -1,8 +1,9 @@
 package tensor
 
 import (
+	"fmt"
 	"reflect"
-
+	"slices"
 	"sort"
 
 	"github.com/pkg/errors"
@@ -17,55 +18,6 @@ type Sparse interface {
 	Tensor
 	Densor
 	NonZeroes() int // NonZeroes returns the number of nonzero values
-}
-
-// coo is an internal representation of the Coordinate type sparse matrix.
-// It's not exported because you probably shouldn't be using it.
-// Instead, constructors for the *CS type supports using a coordinate as an input.
-type coo struct {
-	o      DataOrder
-	xs, ys []int
-	data   array
-}
-
-func (c *coo) Len() int { return c.data.Len() }
-func (c *coo) Less(i, j int) bool {
-	if c.o.IsColMajor() {
-		return c.colMajorLess(i, j)
-	}
-	return c.rowMajorLess(i, j)
-}
-func (c *coo) Swap(i, j int) {
-	c.xs[i], c.xs[j] = c.xs[j], c.xs[i]
-	c.ys[i], c.ys[j] = c.ys[j], c.ys[i]
-	c.data.swap(i, j)
-}
-
-func (c *coo) colMajorLess(i, j int) bool {
-	if c.ys[i] < c.ys[j] {
-		return true
-	}
-	if c.ys[i] == c.ys[j] {
-		// check xs
-		if c.xs[i] <= c.xs[j] {
-			return true
-		}
-	}
-	return false
-}
-
-func (c *coo) rowMajorLess(i, j int) bool {
-	if c.xs[i] < c.xs[j] {
-		return true
-	}
-
-	if c.xs[i] == c.xs[j] {
-		// check ys
-		if c.ys[i] <= c.ys[j] {
-			return true
-		}
-	}
-	return false
 }
 
 // CS is a compressed sparse data structure. It can be used to represent both CSC and CSR sparse matrices.
@@ -83,7 +35,8 @@ type CS struct {
 	array
 }
 
-// NewCSR creates a new Compressed Sparse Row matrix. The data has to be a slice or it panics.
+// NewCSR creates a new Compressed Sparse Row matrix. If there is no WithShape option, the shape is the smallest one that has
+// all the indices. It panics if the data is not a slice, or if the indices and the pointers don't match the data or the shape.
 func NewCSR(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	t := new(CS)
 	t.indices = indices
@@ -95,10 +48,12 @@ func NewCSR(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	for _, opt := range opts {
 		opt(t)
 	}
+	t.checkNew()
 	return t
 }
 
-// NewCSC creates a new Compressed Sparse Column matrix. The data has to be a slice, or it panics.
+// NewCSC creates a new Compressed Sparse Column matrix. If there is no WithShape option, the shape is the smallest one that has
+// all the indices. It panics if the data is not a slice, or if the indices and the pointers don't match the data or the shape.
 func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	t := new(CS)
 	t.indices = indices
@@ -110,75 +65,150 @@ func NewCSC(indices, indptr []int, data interface{}, opts ...ConsOpt) *CS {
 	for _, opt := range opts {
 		opt(t)
 	}
+	t.checkNew()
 	return t
 }
 
-// CSRFromCoord creates a new Compressed Sparse Row matrix given the coordinates. The data has to be a slice or it panics.
+// checkNew sets the shape if it is missing, and panics if the matrix is not valid.
+func (t *CS) checkNew() {
+	if len(t.indptr) == 0 && t.array.Len() == 0 {
+		// all rows or columns are empty
+		var major int
+		if t.s.Dims() == 2 {
+			major = t.s[0]
+			if t.o.IsColMajor() {
+				major = t.s[1]
+			}
+		}
+		t.indptr = make([]int, MaxInt(major, 0)+1)
+	}
+	if t.s == nil {
+		major, minor := MaxInt(len(t.indptr)-1, 0), 0
+		for _, i := range t.indices {
+			minor = MaxInt(minor, i+1)
+		}
+		if t.o.IsColMajor() {
+			major, minor = minor, major
+		}
+		t.s = Shape{major, minor}
+	}
+	if err := t.checkIndices(); err != nil {
+		panic(err)
+	}
+}
+
+// CSRFromCoord creates a new Compressed Sparse Row matrix given the coordinates. The values of repeated coordinates are
+// added up. The coordinates and the data are copied.
+//
+// It panics if the data is not a slice, if a coordinate is outside of the shape, or if there are repeated coordinates and
+// the data has no numbers.
 func CSRFromCoord(shape Shape, xs, ys []int, data interface{}) *CS {
-	t := new(CS)
-	t.s = shape
-	t.o = NonContiguous
-	t.array = arrayFromSlice(data)
-	t.e = StdEng{}
-
-	// coord matrix
-	cm := &coo{t.o, xs, ys, t.array}
-	sort.Sort(cm)
-
-	r := shape[0]
-	c := shape[1]
-	if r <= cm.xs[len(cm.xs)-1] || c <= MaxInts(cm.ys...) {
-		panic("Cannot create sparse matrix where provided shape is smaller than the implied shape of the data")
-	}
-
-	indptr := make([]int, r+1)
-
-	var i, j, tmp int
-	for i = 1; i < r+1; i++ {
-		for j = tmp; j < len(xs) && xs[j] < i; j++ {
-
-		}
-		tmp = j
-		indptr[i] = j
-	}
-	t.indices = ys
-	t.indptr = indptr
-	return t
+	return csFromCoord(shape, xs, ys, data, NonContiguous)
 }
 
-// CSRFromCoord creates a new Compressed Sparse Column matrix given the coordinates. The data has to be a slice or it panics.
+// CSCFromCoord creates a new Compressed Sparse Column matrix given the coordinates. The values of repeated coordinates
+// are added up. The coordinates and the data are copied.
+//
+// It panics if the data is not a slice, if a coordinate is outside of the shape, or if there are repeated coordinates and
+// the data has no numbers.
 func CSCFromCoord(shape Shape, xs, ys []int, data interface{}) *CS {
-	t := new(CS)
-	t.s = shape
-	t.o = MakeDataOrder(NonContiguous, ColMajor)
-	t.array = arrayFromSlice(data)
-	t.e = StdEng{}
+	return csFromCoord(shape, xs, ys, data, MakeDataOrder(ColMajor, NonContiguous))
+}
 
-	// coord matrix
-	cm := &coo{t.o, xs, ys, t.array}
-	sort.Sort(cm)
-
-	r := shape[0]
-	c := shape[1]
-
-	// check shape
-	if r <= MaxInts(cm.xs...) || c <= cm.ys[len(cm.ys)-1] {
-		panic("Cannot create sparse matrix where provided shape is smaller than the implied shape of the data")
+func csFromCoord(shape Shape, xs, ys []int, data interface{}, o DataOrder) *CS {
+	values := reflect.ValueOf(data)
+	if values.Kind() != reflect.Slice {
+		panic("Expected a slice")
 	}
-
-	indptr := make([]int, c+1)
-
-	var i, j, tmp int
-	for i = 1; i < c+1; i++ {
-		for j = tmp; j < len(ys) && ys[j] < i; j++ {
-
+	if shape.Dims() != 2 {
+		panic(fmt.Sprintf("Cannot create sparse matrix of shape %v: it needs two dimensions", shape))
+	}
+	if len(xs) != values.Len() || len(ys) != values.Len() {
+		panic(fmt.Sprintf("Cannot create sparse matrix with %d values from %d row and %d column coordinates", values.Len(), len(xs), len(ys)))
+	}
+	for i, x := range xs {
+		if x < 0 || ys[i] < 0 || x >= shape[0] || ys[i] >= shape[1] {
+			panic("Cannot create sparse matrix where provided shape is smaller than the implied shape of the data")
 		}
-		tmp = j
-		indptr[i] = j
 	}
-	t.indices = xs
-	t.indptr = indptr
-	return t
+
+	// major is the axis that is compressed
+	major, minor, size := xs, ys, shape[0]
+	if o.IsColMajor() {
+		major, minor, size = ys, xs, shape[1]
+	}
+	order := make([]int, len(major))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		a, b := order[i], order[j]
+		return major[a] < major[b] || major[a] == major[b] && minor[a] < minor[b]
+	})
+
+	indices := make([]int, 0, len(order))
+	indptr := make([]int, size+1)
+	sorted := reflect.MakeSlice(values.Type(), len(order), len(order))
+	last := -1
+	for _, at := range order {
+		if last >= 0 && major[last] == major[at] && minor[last] == minor[at] {
+			addValue(sorted.Index(len(indices)-1), values.Index(at))
+			continue
+		}
+		sorted.Index(len(indices)).Set(values.Index(at))
+		indices = append(indices, minor[at])
+		indptr[major[at]+1]++
+		last = at
+	}
+	for i := range indptr[1:] {
+		indptr[i+1] += indptr[i]
+	}
+
+	return &CS{
+		s:       shape.Clone(),
+		o:       o,
+		e:       StdEng{},
+		indices: indices,
+		indptr:  indptr,
+		array:   arrayFromSlice(sorted.Slice(0, len(indices)).Interface()),
+	}
+}
+
+// addValue adds v to sum. It panics if values of that type cannot be added.
+func addValue(sum, v reflect.Value) {
+	switch {
+	case sum.CanInt():
+		sum.SetInt(sum.Int() + v.Int())
+	case sum.CanUint():
+		sum.SetUint(sum.Uint() + v.Uint())
+	case sum.CanFloat():
+		sum.SetFloat(sum.Float() + v.Float())
+	case sum.CanComplex():
+		sum.SetComplex(sum.Complex() + v.Complex())
+	default:
+		panic(fmt.Sprintf("Cannot create sparse matrix of %v with repeated coordinates", sum.Type()))
+	}
+}
+
+// coords returns the row and the column of every value.
+func (t *CS) coords() (xs, ys []int) {
+	major := make([]int, 0, len(t.indices))
+	for i := 0; i < len(t.indptr)-1; i++ {
+		for j := t.indptr[i]; j < t.indptr[i+1]; j++ {
+			major = append(major, i)
+		}
+	}
+	if t.o.IsColMajor() {
+		return t.indices, major
+	}
+	return major, t.indices
+}
+
+// convert changes which axis is compressed.
+func (t *CS) convert(o DataOrder) {
+	xs, ys := t.coords()
+	converted := csFromCoord(t.s, xs, ys, t.Data(), o)
+	t.o, t.indices, t.indptr, t.array = converted.o, converted.indices, converted.indptr, converted.array
 }
 
 func (t *CS) Shape() Shape         { return t.s }
@@ -285,7 +315,7 @@ func (t *CS) Eq(other interface{}) bool {
 		if !t.s.Eq(ot.s) {
 			return false
 		}
-		if ot.o != t.o {
+		if !ot.o.HasSameOrder(t.o) {
 			return false
 		}
 		for i, ind := range t.indices {
@@ -384,18 +414,20 @@ func (t *CS) Indices() []int {
 	return retVal
 }
 
+// AsCSR converts the matrix to a Compressed Sparse Row matrix, if it is not one already.
 func (t *CS) AsCSR() {
 	if t.o.IsRowMajor() {
 		return
 	}
-	t.o.toggleColMajor()
+	t.convert(NonContiguous)
 }
 
+// AsCSC converts the matrix to a Compressed Sparse Column matrix, if it is not one already.
 func (t *CS) AsCSC() {
 	if t.o.IsColMajor() {
 		return
 	}
-	t.o.toggleColMajor()
+	t.convert(MakeDataOrder(ColMajor, NonContiguous))
 }
 
 func (t *CS) IsNativelyAccessible() bool { return t.f.nativelyAccessible() }
@@ -404,3 +436,105 @@ func (t *CS) IsManuallyManaged() bool    { return t.f.manuallyManaged() }
 func (t *CS) arr() array                     { return t.array }
 func (t *CS) arrPtr() *array                 { return &t.array }
 func (t *CS) standardEngine() standardEngine { return nil }
+
+// tensorOp is an operation on one tensor.
+type tensorOp func(a Tensor, opts ...FuncOpt) (Tensor, error)
+
+var errSparseDest = errors.New("Cannot write the result to a sparse matrix, because it can have other nonzero elements")
+
+// sparseUnary does an operation on a sparse matrix. keepsZeros indicates that the operation leaves zeros as they are. Then
+// it is only done on the other values, and the result is sparse too, unless it is written to a dense tensor.
+func sparseUnary(a *CS, keepsZeros bool, op tensorOp, opts ...FuncOpt) (Tensor, error) {
+	reuse, unsafe := destinationOf(opts...)
+	if !keepsZeros || reuse {
+		if unsafe {
+			return nil, errSparseDest
+		}
+		return op(a.Dense(), opts...)
+	}
+	if !unsafe {
+		a = a.Clone().(*CS)
+	}
+	if _, err := op(a.values(), UseUnsafe()); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// sparseBinary is the equivalent of sparseUnary for an operation on two tensors, of which at least one is sparse.
+// keepsZeros indicates that the result is zero where both operands are.
+func sparseBinary(a, b Tensor, keepsZeros bool, op func(a, b Tensor, opts ...FuncOpt) (Tensor, error), opts ...FuncOpt) (Tensor, error) {
+	as, aOK := a.(*CS)
+	bs, bOK := b.(*CS)
+	reuse, unsafe := destinationOf(opts...)
+	if aOK && bOK && keepsZeros && !reuse {
+		dest := as
+		if !as.sameLayout(bs) {
+			if dest, bs = withAllCoords(as, bs); unsafe && !as.sameLayout(dest) {
+				return nil, errSparseDest
+			}
+		}
+		if unsafe {
+			dest = as
+		} else if dest == as {
+			dest = as.Clone().(*CS)
+		}
+		if _, err := op(dest.values(), bs.values(), UseUnsafe()); err != nil {
+			return nil, err
+		}
+		return dest, nil
+	}
+	if aOK {
+		if unsafe {
+			return nil, errSparseDest
+		}
+		a = as.Dense()
+	}
+	if bOK {
+		b = bs.Dense()
+	}
+	return op(a, b, opts...)
+}
+
+// destinationOf returns whether the result is written to another tensor, or to the first operand.
+func destinationOf(opts ...FuncOpt) (reuse, unsafe bool) {
+	if len(opts) == 0 {
+		return false, false
+	}
+	fo := ParseFuncOpts(opts...)
+	defer returnOpOpt(fo)
+	t, _ := fo.IncrReuse()
+	return t != nil, t == nil && !fo.Safe()
+}
+
+func isSparse(t Tensor) bool {
+	_, ok := t.(*CS)
+	return ok
+}
+
+// values returns a vector of the values. It shares the memory of the matrix.
+func (t *CS) values() *Dense {
+	return New(WithShape(t.array.Len()), WithBacking(t.Data()))
+}
+
+// sameLayout returns true if the values of both matrices are at the same coordinates, in the same order.
+func (t *CS) sameLayout(other *CS) bool {
+	return t.o.HasSameOrder(other.o) && slices.Equal(t.indices, other.indices) && slices.Equal(t.indptr, other.indptr)
+}
+
+// withAllCoords returns copies of both matrices that have the same layout, with values at all the coordinates of either.
+func withAllCoords(a, b *CS) (*CS, *CS) {
+	xs, ys := a.coords()
+	bxs, bys := b.coords()
+	xs, ys = slices.Concat(xs, bxs), slices.Concat(ys, bys)
+
+	padded := func(t *CS, before int) *CS {
+		values := reflect.ValueOf(t.Data())
+		all := reflect.MakeSlice(values.Type(), len(xs), len(xs))
+		reflect.Copy(all.Slice(before, len(xs)), values)
+		retVal := csFromCoord(t.s, xs, ys, all.Interface(), a.o)
+		retVal.e = t.e
+		return retVal
+	}
+	return padded(a, 0), padded(b, len(a.indices))
+}

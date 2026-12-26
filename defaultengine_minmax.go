@@ -16,6 +16,9 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MinBetween failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.MinBetween, opts...)
+	}
 	if dest, incr := slowResult(opts, a, b); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MinBetween(a, b, opts...) })
 	}
@@ -91,6 +94,9 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "MaxBetween failed")
+	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.MaxBetween, opts...)
 	}
 	if dest, incr := slowResult(opts, a, b); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MaxBetween(a, b, opts...) })
@@ -171,6 +177,11 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "MinBetween failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.MinBetweenScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	if dest, incr := slowResult(opts, t); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MinBetweenScalar(t, s, leftTensor, opts...) })
@@ -282,6 +293,11 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "MaxBetween failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.MaxBetweenScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	if dest, incr := slowResult(opts, t); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MaxBetweenScalar(t, s, leftTensor, opts...) })

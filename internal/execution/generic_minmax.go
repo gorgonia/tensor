@@ -3,692 +3,484 @@
 package execution
 
 func VecMinI(a, b []int) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVI(a int, b []int) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSI(a []int, b int) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxI(a, b []int) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVI(a int, b []int) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSI(a []int, b int) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinI8(a, b []int8) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVI8(a int8, b []int8) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSI8(a []int8, b int8) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxI8(a, b []int8) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVI8(a int8, b []int8) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSI8(a []int8, b int8) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinI16(a, b []int16) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVI16(a int16, b []int16) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSI16(a []int16, b int16) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxI16(a, b []int16) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVI16(a int16, b []int16) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSI16(a []int16, b int16) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinI32(a, b []int32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVI32(a int32, b []int32) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSI32(a []int32, b int32) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxI32(a, b []int32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVI32(a int32, b []int32) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSI32(a []int32, b int32) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinI64(a, b []int64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVI64(a int64, b []int64) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSI64(a []int64, b int64) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxI64(a, b []int64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVI64(a int64, b []int64) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSI64(a []int64, b int64) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinU(a, b []uint) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVU(a uint, b []uint) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSU(a []uint, b uint) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxU(a, b []uint) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVU(a uint, b []uint) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSU(a []uint, b uint) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinU8(a, b []uint8) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVU8(a uint8, b []uint8) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSU8(a []uint8, b uint8) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxU8(a, b []uint8) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVU8(a uint8, b []uint8) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSU8(a []uint8, b uint8) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinU16(a, b []uint16) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVU16(a uint16, b []uint16) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSU16(a []uint16, b uint16) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxU16(a, b []uint16) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVU16(a uint16, b []uint16) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSU16(a []uint16, b uint16) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinU32(a, b []uint32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVU32(a uint32, b []uint32) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSU32(a []uint32, b uint32) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxU32(a, b []uint32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVU32(a uint32, b []uint32) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSU32(a []uint32, b uint32) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinU64(a, b []uint64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVU64(a uint64, b []uint64) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSU64(a []uint64, b uint64) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxU64(a, b []uint64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVU64(a uint64, b []uint64) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSU64(a []uint64, b uint64) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinF32(a, b []float32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVF32(a float32, b []float32) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSF32(a []float32, b float32) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxF32(a, b []float32) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVF32(a float32, b []float32) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSF32(a []float32, b float32) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinF64(a, b []float64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVF64(a float64, b []float64) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSF64(a []float64, b float64) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxF64(a, b []float64) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVF64(a float64, b []float64) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSF64(a []float64, b float64) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func VecMinStr(a, b []string) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv < v {
-			a[i] = bv
-		}
+		a[i] = min(v, b[i])
 	}
 }
 
 func MinSVStr(a string, b []string) {
-	for i := range b {
-		if a < b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = min(a, v)
 	}
 }
 
 func MinVSStr(a []string, b string) {
-	for i := range a {
-		if b < a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = min(v, b)
 	}
 }
 
 func VecMaxStr(a, b []string) {
-	a = a[:]
 	b = b[:len(a)]
 	for i, v := range a {
-		bv := b[i]
-		if bv > v {
-			a[i] = bv
-		}
+		a[i] = max(v, b[i])
 	}
 }
 
 func MaxSVStr(a string, b []string) {
-	for i := range b {
-		if a > b[i] {
-			b[i] = a
-		}
+	for i, v := range b {
+		b[i] = max(a, v)
 	}
 }
 
 func MaxVSStr(a []string, b string) {
-	for i := range a {
-		if b > a[i] {
-			a[i] = b
-		}
+	for i, v := range a {
+		a[i] = max(v, b)
 	}
 }
 func MinI(a, b int) (c int) {
@@ -822,27 +614,27 @@ func MaxU64(a, b uint64) (c uint64) {
 	return b
 }
 func MinF32(a, b float32) (c float32) {
-	if a < b {
+	if a < b || a != a {
 		return a
 	}
 	return b
 }
 
 func MaxF32(a, b float32) (c float32) {
-	if a > b {
+	if a > b || a != a {
 		return a
 	}
 	return b
 }
 func MinF64(a, b float64) (c float64) {
-	if a < b {
+	if a < b || a != a {
 		return a
 	}
 	return b
 }
 
 func MaxF64(a, b float64) (c float64) {
-	if a > b {
+	if a > b || a != a {
 		return a
 	}
 	return b
@@ -1969,7 +1761,7 @@ func MinIterSVF32(a float32, b []float32, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a < b[i] {
+			if a < b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -1986,7 +1778,7 @@ func MinIterVSF32(a []float32, b float32, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b < a[i] {
+			if b < a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2007,7 +1799,7 @@ func VecMinIterF32(a, b []float32, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] < a[i] {
+			if b[j] < a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2024,7 +1816,7 @@ func MaxIterSVF32(a float32, b []float32, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a > b[i] {
+			if a > b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2041,7 +1833,7 @@ func MaxIterVSF32(a []float32, b float32, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b > a[i] {
+			if b > a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2062,7 +1854,7 @@ func VecMaxIterF32(a, b []float32, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] > a[i] {
+			if b[j] > a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2079,7 +1871,7 @@ func MinIterSVF64(a float64, b []float64, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a < b[i] {
+			if a < b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2096,7 +1888,7 @@ func MinIterVSF64(a []float64, b float64, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b < a[i] {
+			if b < a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2117,7 +1909,7 @@ func VecMinIterF64(a, b []float64, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] < a[i] {
+			if b[j] < a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}
@@ -2134,7 +1926,7 @@ func MaxIterSVF64(a float64, b []float64, bit Iterator) (err error) {
 			break
 		}
 		if validi {
-			if a > b[i] {
+			if a > b[i] || a != a {
 				b[i] = a
 			}
 		}
@@ -2151,7 +1943,7 @@ func MaxIterVSF64(a []float64, b float64, ait Iterator) (err error) {
 			break
 		}
 		if validi {
-			if b > a[i] {
+			if b > a[i] || b != b {
 				a[i] = b
 			}
 		}
@@ -2172,7 +1964,7 @@ func VecMaxIterF64(a, b []float64, ait, bit Iterator) (err error) {
 			break
 		}
 		if validi && validj {
-			if b[j] > a[i] {
+			if b[j] > a[i] || b[j] != b[j] {
 				a[i] = b[j]
 			}
 		}

@@ -70,97 +70,86 @@ func Ones(dt Dtype, shape ...int) *Dense {
 // 		⎣0  0  1  0⎦
 func I(dt Dtype, r, c, k int) *Dense {
 	ret := New(Of(dt), WithShape(r, c))
-	i := k
-	if k < 0 {
-		i = (-k) * c
-	}
-
-	var s *Dense
-	var err error
-	end := c - k
-	if end > r {
-		s, err = sliceDense(ret, nil)
-	} else {
-		s, err = sliceDense(ret, rs{0, end, 1})
-	}
-
-	if err != nil {
-		panic(err)
-	}
 	var nexts []int
-	iter := newFlatIterator(&s.AP)
-	nexts, err = iter.Slice(rs{i, s.Size(), c + 1})
+	for i := MaxInt(0, -k); i < r && i+k < c; i++ {
+		nexts = append(nexts, i*c+i+k)
+	}
 
-	switch s.t.Kind() {
+	switch ret.t.Kind() {
 	case reflect.Int:
-		data := s.Ints()
+		data := ret.Ints()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Int8:
-		data := s.Int8s()
+		data := ret.Int8s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Int16:
-		data := s.Int16s()
+		data := ret.Int16s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Int32:
-		data := s.Int32s()
+		data := ret.Int32s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Int64:
-		data := s.Int64s()
+		data := ret.Int64s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Uint:
-		data := s.Uints()
+		data := ret.Uints()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Uint8:
-		data := s.Uint8s()
+		data := ret.Uint8s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Uint16:
-		data := s.Uint16s()
+		data := ret.Uint16s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Uint32:
-		data := s.Uint32s()
+		data := ret.Uint32s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Uint64:
-		data := s.Uint64s()
+		data := ret.Uint64s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Float32:
-		data := s.Float32s()
+		data := ret.Float32s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Float64:
-		data := s.Float64s()
+		data := ret.Float64s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Complex64:
-		data := s.Complex64s()
+		data := ret.Complex64s()
 		for _, v := range nexts {
 			data[v] = 1
 		}
 	case reflect.Complex128:
-		data := s.Complex128s()
+		data := ret.Complex128s()
 		for _, v := range nexts {
 			data[v] = 1
+		}
+	case reflect.Bool:
+		data := ret.Bools()
+		for _, v := range nexts {
+			data[v] = true
 		}
 	}
 	// TODO: create Oner interface for custom types

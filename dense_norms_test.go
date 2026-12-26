@@ -3,10 +3,13 @@ package tensor
 import (
 	"fmt"
 	"math"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func testNormVal(T *Dense, ord NormOrder, want float64) error {
@@ -46,8 +49,7 @@ func TestTensor_Norm(t *testing.T) {
 
 	corrects = map[NormOrder]float64{
 		UnorderedNorm(): math.Pow(30, 0.5),               // Unordered
-		FrobeniusNorm(): math.NaN(),                      // Frobenius
-		NuclearNorm():   math.NaN(),                      // Nuclear
+		FrobeniusNorm(): math.Pow(30, 0.5),               // Frobenius
 		InfNorm():       4,                               // Inf
 		NegInfNorm():    1,                               // -Inf
 		Norm(0):         4,                               // 0
@@ -268,4 +270,49 @@ func TestTensor_Norm_Axis(t *testing.T) {
 		}
 	}
 
+}
+
+// The Frobenius norm of vectors is the one of order 2, like in PyTorch. There is no nuclear norm of vectors.
+func TestTensor_Norm_frobeniusAlongAxis(t *testing.T) {
+	for _, dt := range []Dtype{Float64, Float32} {
+		T := New(WithShape(2, 3), WithBacking(Range(dt, 0, 6)))
+		for axis := 0; axis < 2; axis++ {
+			want, err := T.Norm(Norm(2), axis)
+			require.NoError(t, err)
+			got, err := T.Norm(FrobeniusNorm(), axis)
+			require.NoError(t, err)
+			assert.Equal(t, want.Data(), got.Data())
+			_, err = T.Norm(NuclearNorm(), axis)
+			assert.Error(t, err)
+		}
+	}
+}
+
+// Run with the race detector. The shape of the tensor changed while its norm was calculated.
+func TestTensor_Norm_concurrent(t *testing.T) {
+	T := New(WithShape(20, 30), WithBacking(Range(Float64, 0, 600)))
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 50; j++ {
+				if _, err := T.Norm(UnorderedNorm()); err != nil || !T.Shape().Eq(Shape{20, 30}) {
+					t.Errorf("the shape is %v, error %v", T.Shape(), err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestDense_ReadCSV_empty(t *testing.T) {
+	for _, in := range []string{"", "\n", "\n\n"} {
+		T := New(FromScalar(1.0))
+		require.NoError(t, T.ReadCSV(strings.NewReader(in), As(Int)))
+		assert.Equal(t, Shape{0, 0}, T.Shape())
+		assert.Equal(t, Int, T.Dtype())
+		assert.Equal(t, []int{}, T.Data())
+	}
 }

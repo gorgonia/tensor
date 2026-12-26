@@ -16,7 +16,7 @@ const checkNativeiterable = `func checkNativeIterable(t *Dense, dims int, dt Dty
 		return errors.Errorf("Cannot convert *Dense to native iterator. Expected number of dimension: %d, T has got %d dimensions (Shape: %v)", dims, t.Dims(), t.Shape())
 	}
 
-	if t.F() || t.RequiresIterator() {
+	if !t.C() || t.RequiresIterator() {
 		return errors.Errorf("Not yet implemented: native matrix for colmajor or unpacked matrices")
 	}
 
@@ -56,11 +56,7 @@ func Matrix{{short .}}(t *Dense) (retVal [][]{{asType .}}, err error) {
 	retVal = make([][]{{asType .}}, rows)
 	for i := range retVal {
 		start := i * rowStride
-		retVal[i] = make([]{{asType .}}, 0)
-		hdr := (*reflect.SliceHeader)(unsafe.Pointer(&retVal[i]))
-		hdr.Data = uintptr(unsafe.Pointer(&data[start]))
-		hdr.Cap = cols
-		hdr.Len = cols
+		retVal[i] = data[start : start+cols : start+cols]
 	}
 	return
 }
@@ -85,12 +81,8 @@ func Tensor3{{short .}}(t *Dense) (retVal [][][]{{asType .}}, err error) {
 	for i := range retVal {
 		retVal[i] = make([][]{{asType .}}, rows)
 		for j := range retVal[i] {
-			retVal[i][j] = make([]{{asType .}}, 0)
 			start := i*layerStride + j*rowStride
-			hdr := (*reflect.SliceHeader)(unsafe.Pointer(&retVal[i][j]))
-			hdr.Data = uintptr(unsafe.Pointer(&data[start]))
-			hdr.Cap = cols
-			hdr.Len = cols
+			retVal[i][j] = data[start : start+cols : start+cols]
 		}
 	}
 	return

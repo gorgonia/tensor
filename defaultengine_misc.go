@@ -9,6 +9,11 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 	if err = unaryCheck(a, nonComplexNumberTypes); err != nil {
 		return nil, errors.Wrap(err, "Clamp failed")
 	}
+	if m, ok := a.(*CS); ok {
+		return sparseUnary(m, false, func(a Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.Clamp(a, min, max, opts...)
+		}, opts...)
+	}
 	if dest, incr := slowResult(opts, a); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Clamp(a, min, max, opts...) })
 	}
@@ -16,7 +21,7 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), false, opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if maskFn := maskResult(reuse, incr, a); maskFn != nil {

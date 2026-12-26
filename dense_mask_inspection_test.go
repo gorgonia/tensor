@@ -19,13 +19,15 @@ func TestMaskedInspection(t *testing.T) {
 		T.mask[i] = true
 	}
 	assert.True(T.MaskedAny().(bool))
-	assert.True(T.MaskedAny(0).(bool))
+	assert.Equal([]bool{true, false}, T.MaskedAny(0).(*Dense).Bools()[:2])
+	assert.Equal([]bool{true}, T.MaskedAny(1).(*Dense).Bools())
 	assert.False(T.MaskedAll().(bool))
-	assert.False(T.MaskedAll(0).(bool))
+	assert.Equal([]bool{false}, T.MaskedAll(1).(*Dense).Bools())
 	assert.Equal(6, T.MaskedCount())
-	assert.Equal(6, T.MaskedCount(0))
+	assert.Equal(Shape{12}, T.MaskedCount(0).(*Dense).Shape())
+	assert.Equal([]int{6}, T.MaskedCount(1).(*Dense).Ints())
 	assert.Equal(6, T.NonMaskedCount())
-	assert.Equal(6, T.NonMaskedCount(0))
+	assert.Equal([]int{6}, T.NonMaskedCount(1).(*Dense).Ints())
 
 	//contiguous mask case
 	/*equivalent python code

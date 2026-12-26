@@ -42,6 +42,9 @@ const minmaxPrepRaw = `var safe, incr bool
 const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types); err != nil {
 		return nil, errors.Wrapf(err, "{{.Name}} failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, {{or (eq .Name "Add") (eq .Name "Sub") (eq .Name "Mul")}}, e.{{if or (eq .Name "Eq") (eq .Name "Ne")}}El{{end}}{{.Name}}, opts...)
+	}
 	{{if not (eq .Name "Gt" "Gte" "Lt" "Lte" "Eq" "Ne") -}}
 	if dest, incr := slowResult(opts, a, b); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.{{.Name}}(a, b, opts...) })
@@ -73,6 +76,11 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "{{.Name}} failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, {{if eq .Name "Mul"}}true{{else if or (eq .Name "Div") (eq .Name "Mod")}}leftTensor{{else}}false{{end}}, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.{{.Name}}Scalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	{{if eq .Name "Pow" -}}
 	if leftTensor && isTwo(s) {
@@ -124,6 +132,9 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 const prepUnaryRaw = `if err = unaryCheck(a, {{.TypeClassCheck | lower}}Types); err != nil {
 		err = errors.Wrapf(err, "{{.Name}} failed")
 		return
+	}
+	if m, ok := a.(*CS); ok {
+		return sparseUnary(m, {{keepsZeros .Name}}, e.{{.Name}}, opts...)
 	}
 	if dest, incr := slowResult(opts, a); dest != nil {
 		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.{{.Name}}(a, opts...) })

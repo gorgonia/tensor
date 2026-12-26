@@ -310,7 +310,17 @@ var div0panics = [...]reflect.Kind{
 	reflect.Uint64,
 }
 
+// keepsZeros returns true if the result of an unary operation is zero for every element that is zero.
+func keepsZeros(name string) bool {
+	switch name {
+	case "Neg", "Square", "Cube", "Tanh", "Sqrt", "Cbrt", "Abs", "Sign":
+		return true
+	}
+	return false
+}
+
 var funcs = template.FuncMap{
+	"keepsZeros":         keepsZeros,
 	"lower":              strings.ToLower,
 	"title":              strings.Title,
 	"unexport":           unexport,
@@ -487,7 +497,7 @@ func init() {
 	}
 
 	specialUnaries = []UnaryOp{
-		specialUnaryOp{unaryOp{clampBody, "Clamp", false, isNonComplexNumber, "nonComplexNumberTypes", ""}, []string{"min", "max"}},
+		specialUnaryOp{unaryOp{clampBody, "Clamp", false, isNonComplexNumber, "nonComplexNumberTypes", ""}, []string{"lower", "upper"}},
 	}
 
 	// typed operations

@@ -9,7 +9,7 @@ import (
 
 // SelectByIndices selects the values given the in `indices` tensor.
 func (e StdEng) SelectByIndices(a, indices Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
-	if err = checkSelectByIndices(a, indices, axis); err != nil {
+	if axis, err = checkSelectByIndices(a, indices, axis); err != nil {
 		return nil, err
 	}
 
@@ -58,26 +58,26 @@ func (e StdEng) SelectByIndices(a, indices Tensor, axis int, opts ...FuncOpt) (r
 			return nil, errors.Wrapf(err, opFail, "SelectByIndices")
 		}
 	}
+	if toReuse {
+		clearMask(reuse)
+	}
 	return reuse, nil
 }
 
 // checkSelectByIndices checks the operands of SelectByIndices and SelectByIndicesB.
-func checkSelectByIndices(a, indices Tensor, axis int) error {
+func checkSelectByIndices(a, indices Tensor, axis int) (int, error) {
 	for _, t := range []Tensor{a, indices} {
 		if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
-			return errors.New("Selecting by indices is not yet implemented for masked tensors")
+			return 0, errors.New("Selecting by indices is not yet implemented for masked tensors")
 		}
 	}
 	if !indices.Shape().IsVectorLike() {
-		return errors.Errorf("Expected indices to be a vector. Got %v instead", indices.Shape())
+		return 0, errors.Errorf("Expected indices to be a vector. Got %v instead", indices.Shape())
 	}
 	if indices.Dtype() != Int {
-		return errors.Errorf("Expected indices to be a vector of ints. Got %v instead", indices.Dtype())
+		return 0, errors.Errorf("Expected indices to be a vector of ints. Got %v instead", indices.Dtype())
 	}
-	if axis < 0 || axis >= a.Dims() {
-		return errors.Errorf("Cannot select by indices on axis %d. Input only has %d dims", axis, a.Dims())
-	}
-	return nil
+	return resolveAxis(axis, a.Dims())
 }
 
 // selectedIndices returns the elements of indices, which have to be valid for an axis of the given size.
@@ -121,7 +121,7 @@ func (e StdEng) selectByIdx(axis int, indices []int, a, retVal DenseTensor) {
 // SelectByIndicesB computes the gradient of the result of `SelectByIndices`. If a reuse tensor is passed in, the gradient
 // is added to it.
 func (e StdEng) SelectByIndicesB(input, outGrad, indices Tensor, axis int, opts ...FuncOpt) (retVal Tensor, err error) {
-	if err = checkSelectByIndices(input, indices, axis); err != nil {
+	if axis, err = checkSelectByIndices(input, indices, axis); err != nil {
 		return nil, err
 	}
 	if mt, ok := outGrad.(MaskedTensor); ok && mt.IsMasked() {

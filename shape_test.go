@@ -295,7 +295,8 @@ var shapeConcatTests = []struct {
 }{
 	{"standard, axis 0 ", Shape{2, 2}, 0, []Shape{{2, 2}, {2, 2}}, Shape{6, 2}, false},
 	{"standard, axis 1 ", Shape{2, 2}, 1, []Shape{{2, 2}, {2, 2}}, Shape{2, 6}, false},
-	{"standard, axis AllAxes ", Shape{2, 2}, -1, []Shape{{2, 2}, {2, 2}}, Shape{6, 2}, false},
+	{"standard, last axis", Shape{2, 2}, -1, []Shape{{2, 2}, {2, 2}}, Shape{2, 6}, false},
+	{"standard, second to last axis", Shape{2, 2}, -2, []Shape{{2, 2}, {2, 2}}, Shape{6, 2}, false},
 	{"concat to empty", Shape{2}, 0, nil, Shape{2}, false},
 
 	{"stupids: different dims", Shape{2, 2}, 0, []Shape{{2, 3, 2}}, nil, true},

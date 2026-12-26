@@ -5,8 +5,7 @@ package tensor
 import (
 	"math"
 	"reflect"
-
-	"github.com/pkg/errors"
+	"unsafe"
 )
 
 /* MaskedEqual */
@@ -14,18 +13,51 @@ import (
 // MaskedEqual sets the mask to true where the corresponding data is equal to  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedEqual", eqTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
+	case reflect.Bool:
+		data := t.Bools()
+		mask := t.mask
+		x := val1.(bool)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a == x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a == x)
+			}
+		}
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -37,12 +69,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -54,12 +93,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -71,12 +117,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -88,12 +141,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -105,12 +165,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -122,12 +189,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -139,12 +213,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -156,12 +237,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -173,12 +261,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -190,12 +285,43 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
+	case reflect.Uintptr:
+		data := t.Uintptrs()
+		mask := t.mask
+		x := val1.(uintptr)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a == x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a == x)
+			}
+		}
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -207,12 +333,19 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -224,12 +357,67 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
+	case reflect.Complex64:
+		data := t.Complex64s()
+		mask := t.mask
+		x := val1.(complex64)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a == x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a == x)
+			}
+		}
+	case reflect.Complex128:
+		data := t.Complex128s()
+		mask := t.mask
+		x := val1.(complex128)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a == x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a == x)
+			}
+		}
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -241,7 +429,30 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a == x)
 			}
 		}
-
+	case reflect.UnsafePointer:
+		data := t.UnsafePointers()
+		mask := t.mask
+		x := val1.(unsafe.Pointer)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a == x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a == x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a == x)
+			}
+		}
 	}
 	return nil
 }
@@ -251,18 +462,51 @@ func (t *Dense) MaskedEqual(val1 interface{}) (err error) {
 // MaskedNotEqual sets the mask to true where the corresponding data is not equal to  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedNotEqual", eqTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
+	case reflect.Bool:
+		data := t.Bools()
+		mask := t.mask
+		x := val1.(bool)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a != x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a != x)
+			}
+		}
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -274,12 +518,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -291,12 +542,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -308,12 +566,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -325,12 +590,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -342,12 +614,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -359,12 +638,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -376,12 +662,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -393,12 +686,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -410,12 +710,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -427,12 +734,43 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
+	case reflect.Uintptr:
+		data := t.Uintptrs()
+		mask := t.mask
+		x := val1.(uintptr)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a != x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a != x)
+			}
+		}
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -444,12 +782,19 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -461,12 +806,67 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
+	case reflect.Complex64:
+		data := t.Complex64s()
+		mask := t.mask
+		x := val1.(complex64)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a != x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a != x)
+			}
+		}
+	case reflect.Complex128:
+		data := t.Complex128s()
+		mask := t.mask
+		x := val1.(complex128)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a != x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a != x)
+			}
+		}
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -478,7 +878,30 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a != x)
 			}
 		}
-
+	case reflect.UnsafePointer:
+		data := t.UnsafePointers()
+		mask := t.mask
+		x := val1.(unsafe.Pointer)
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a != x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
+		if t.maskIsSoft {
+			for i := range data {
+				a := data[i]
+				mask[i] = (a != x)
+			}
+		} else {
+			for i := range data {
+				a := data[i]
+				mask[i] = mask[i] || (a != x)
+			}
+		}
 	}
 	return nil
 }
@@ -487,30 +910,37 @@ func (t *Dense) MaskedNotEqual(val1 interface{}) (err error) {
 
 // MaskedValues sets the mask to true where the corresponding data is  equal to  val
 // Any values must be the same type as the tensor
+//
+// val2 is the relative tolerance, and val3 the absolute tolerance, which is 1e-8 by default. Like in NumPy, an element a is
+// masked if |a - val1| <= val3 + val2*|val1|.
 func (t *Dense) MaskedValues(val1 interface{}, val2 interface{}, val3 ...interface{}) (err error) {
-
-	if !isFloat(t.t) {
-		err = errors.Errorf("Can only do MaskedValues with floating point types")
-		return
+	if err = t.checkMaskValues("MaskedValues", floatTypes, append([]interface{}{val1, val2}, val3...)...); err != nil {
+		return err
 	}
-
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
 		y := val2.(float32)
-
-		delta := float64(1.0e-8)
+		delta := 1.0e-8
 		if len(val3) > 0 {
-			delta = float64(val3[0].(float32)) + float64(y)*math.Abs(float64(x))
+			delta = float64(val3[0].(float32))
 		}
-
+		delta += float64(y) * math.Abs(float64(x))
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (math.Abs(float64(a-x)) <= delta) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -522,18 +952,25 @@ func (t *Dense) MaskedValues(val1 interface{}, val2 interface{}, val3 ...interfa
 				mask[i] = mask[i] || (math.Abs(float64(a-x)) <= delta)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
 		y := val2.(float64)
-
-		delta := float64(1.0e-8)
+		delta := 1.0e-8
 		if len(val3) > 0 {
-			delta = float64(val3[0].(float64)) + float64(y)*math.Abs(float64(x))
+			delta = float64(val3[0].(float64))
 		}
-
+		delta += float64(y) * math.Abs(float64(x))
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (math.Abs(float64(a-x)) <= delta) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -545,7 +982,6 @@ func (t *Dense) MaskedValues(val1 interface{}, val2 interface{}, val3 ...interfa
 				mask[i] = mask[i] || (math.Abs(float64(a-x)) <= delta)
 			}
 		}
-
 	}
 	return nil
 }
@@ -555,18 +991,27 @@ func (t *Dense) MaskedValues(val1 interface{}, val2 interface{}, val3 ...interfa
 // MaskedGreater sets the mask to true where the corresponding data is  greater than  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedGreater", ordTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -578,12 +1023,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -595,12 +1047,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -612,12 +1071,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -629,12 +1095,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -646,12 +1119,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -663,12 +1143,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -680,12 +1167,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -697,12 +1191,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -714,12 +1215,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -731,12 +1239,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -748,12 +1263,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -765,12 +1287,19 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a > x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -782,7 +1311,6 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a > x)
 			}
 		}
-
 	}
 	return nil
 }
@@ -792,18 +1320,27 @@ func (t *Dense) MaskedGreater(val1 interface{}) (err error) {
 // MaskedGreaterEqual sets the mask to true where the corresponding data is  greater than or equal to  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedGreaterEqual", ordTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -815,12 +1352,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -832,12 +1376,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -849,12 +1400,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -866,12 +1424,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -883,12 +1448,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -900,12 +1472,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -917,12 +1496,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -934,12 +1520,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -951,12 +1544,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -968,12 +1568,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -985,12 +1592,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1002,12 +1616,19 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a >= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1019,7 +1640,6 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a >= x)
 			}
 		}
-
 	}
 	return nil
 }
@@ -1029,18 +1649,27 @@ func (t *Dense) MaskedGreaterEqual(val1 interface{}) (err error) {
 // MaskedLess sets the mask to true where the corresponding data is  less than  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedLess(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedLess", ordTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1052,12 +1681,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1069,12 +1705,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1086,12 +1729,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1103,12 +1753,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1120,12 +1777,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1137,12 +1801,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1154,12 +1825,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1171,12 +1849,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1188,12 +1873,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1205,12 +1897,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1222,12 +1921,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1239,12 +1945,19 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a < x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1256,7 +1969,6 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a < x)
 			}
 		}
-
 	}
 	return nil
 }
@@ -1266,18 +1978,27 @@ func (t *Dense) MaskedLess(val1 interface{}) (err error) {
 // MaskedLessEqual sets the mask to true where the corresponding data is  less than or equal to  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedLessEqual", ordTypes, val1); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1289,12 +2010,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1306,12 +2034,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1323,12 +2058,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1340,12 +2082,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1357,12 +2106,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1374,12 +2130,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1391,12 +2154,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1408,12 +2178,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1425,12 +2202,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1442,12 +2226,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1459,12 +2250,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1476,12 +2274,19 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = (a <= x) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1493,7 +2298,6 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 				mask[i] = mask[i] || (a <= x)
 			}
 		}
-
 	}
 	return nil
 }
@@ -1503,19 +2307,28 @@ func (t *Dense) MaskedLessEqual(val1 interface{}) (err error) {
 // MaskedInside sets the mask to true where the corresponding data is  inside range of  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedInside", ordTypes, val1, val2); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
 		y := val2.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1527,13 +2340,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
 		y := val2.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1545,13 +2365,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
 		y := val2.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1563,13 +2390,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
 		y := val2.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1581,13 +2415,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
 		y := val2.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1599,13 +2440,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
 		y := val2.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1617,13 +2465,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
 		y := val2.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1635,13 +2490,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
 		y := val2.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1653,13 +2515,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
 		y := val2.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1671,13 +2540,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
 		y := val2.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1689,13 +2565,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
 		y := val2.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1707,13 +2590,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
 		y := val2.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1725,13 +2615,20 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
 		y := val2.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a >= x) && (a <= y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1743,7 +2640,6 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a >= x) && (a <= y))
 			}
 		}
-
 	}
 	return nil
 }
@@ -1753,19 +2649,28 @@ func (t *Dense) MaskedInside(val1 interface{}, val2 interface{}) (err error) {
 // MaskedOutside sets the mask to true where the corresponding data is  outside range of  val
 // Any values must be the same type as the tensor
 func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
-
+	if err = t.checkMaskValues("MaskedOutside", ordTypes, val1, val2); err != nil {
+		return err
+	}
 	if !t.IsMasked() {
 		t.makeMask()
 	}
 
 	switch t.t.Kind() {
-
 	case reflect.Int:
 		data := t.Ints()
 		mask := t.mask
 		x := val1.(int)
 		y := val2.(int)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1777,13 +2682,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Int8:
 		data := t.Int8s()
 		mask := t.mask
 		x := val1.(int8)
 		y := val2.(int8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1795,13 +2707,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Int16:
 		data := t.Int16s()
 		mask := t.mask
 		x := val1.(int16)
 		y := val2.(int16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1813,13 +2732,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Int32:
 		data := t.Int32s()
 		mask := t.mask
 		x := val1.(int32)
 		y := val2.(int32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1831,13 +2757,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Int64:
 		data := t.Int64s()
 		mask := t.mask
 		x := val1.(int64)
 		y := val2.(int64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1849,13 +2782,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Uint:
 		data := t.Uints()
 		mask := t.mask
 		x := val1.(uint)
 		y := val2.(uint)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1867,13 +2807,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Uint8:
 		data := t.Uint8s()
 		mask := t.mask
 		x := val1.(uint8)
 		y := val2.(uint8)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1885,13 +2832,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Uint16:
 		data := t.Uint16s()
 		mask := t.mask
 		x := val1.(uint16)
 		y := val2.(uint16)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1903,13 +2857,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Uint32:
 		data := t.Uint32s()
 		mask := t.mask
 		x := val1.(uint32)
 		y := val2.(uint32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1921,13 +2882,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Uint64:
 		data := t.Uint64s()
 		mask := t.mask
 		x := val1.(uint64)
 		y := val2.(uint64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1939,13 +2907,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Float32:
 		data := t.Float32s()
 		mask := t.mask
 		x := val1.(float32)
 		y := val2.(float32)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1957,13 +2932,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.Float64:
 		data := t.Float64s()
 		mask := t.mask
 		x := val1.(float64)
 		y := val2.(float64)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1975,13 +2957,20 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	case reflect.String:
 		data := t.Strings()
 		mask := t.mask
 		x := val1.(string)
 		y := val2.(string)
-
+		if t.RequiresIterator() {
+			// the elements between the ones of a view belong to other tensors
+			it := newFlatIterator(&t.AP)
+			for i, err := it.Next(); err == nil; i, err = it.Next() {
+				a := data[i]
+				mask[i] = ((a < x) || (a > y)) || (mask[i] && !t.maskIsSoft)
+			}
+			return nil
+		}
 		if t.maskIsSoft {
 			for i := range data {
 				a := data[i]
@@ -1993,7 +2982,6 @@ func (t *Dense) MaskedOutside(val1 interface{}, val2 interface{}) (err error) {
 				mask[i] = mask[i] || ((a < x) || (a > y))
 			}
 		}
-
 	}
 	return nil
 }

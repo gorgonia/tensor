@@ -35,6 +35,13 @@ func handleFuncOpts(expShape Shape, expType Dtype, o DataOrder, strict bool, opt
 			err = errors.Wrapf(err, "Cannot use reuse")
 			return
 		}
+		if !strict {
+			// comparisons can write to tensors of two types. It has to be checked before the reuse tensor is changed below
+			if _, err = cmpResultType(reuse, expType, incr, same); err != nil {
+				returnOpOpt(fo)
+				return
+			}
+		}
 
 		if hasGaps(reuse) {
 			returnOpOpt(fo)
@@ -294,6 +301,19 @@ func prepDataVV(a, b Tensor, reuse Tensor) (dataA, dataB, dataReuse *storage.Hea
 	return
 }
 
+// inOneLoop returns true if an operation can add its results for the elements of a to y in one loop over their memory:
+// they have the same shape and layout, no masks, and they don't share memory.
+func inOneLoop(a, y Tensor) bool {
+	ad, ok := a.(*Dense)
+	if !ok {
+		return false
+	}
+	yd, ok := y.(*Dense)
+	return ok && ad.Shape().Eq(yd.Shape()) && ad.len() == yd.len() &&
+		!ad.RequiresIterator() && !yd.RequiresIterator() && ad.DataOrder().HasSameOrder(yd.DataOrder()) &&
+		!ad.IsMasked() && !yd.IsMasked() && !sharesMemory(ad, yd)
+}
+
 func prepDataVS(a Tensor, b interface{}, reuse Tensor) (dataA, dataB, dataReuse *storage.Header, ait, iit Iterator, useIter bool, newAlloc bool, err error) {
 	// get data
 	dataA = a.hdr()
@@ -390,7 +410,11 @@ func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, e
 	if restore && mt.IsMasked() {
 		mask = append(mask, mt.Mask()...)
 	}
+	undo := maskResult(incr, true, result)
 	retVal, err := e.Add(incr, result, UseUnsafe())
+	if undo != nil {
+		undo(retVal, err)
+	}
 	if restore {
 		mt.SetMask(mask)
 	}

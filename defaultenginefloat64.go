@@ -8,70 +8,6 @@ import (
 	"gorgonia.org/vecf64"
 )
 
-func handleFuncOptsF64(expShape Shape, o DataOrder, opts ...FuncOpt) (reuse DenseTensor, safe, toReuse, incr bool, err error) {
-	fo := ParseFuncOpts(opts...)
-
-	reuseT, incr := fo.IncrReuse()
-	safe = fo.Safe()
-	toReuse = reuseT != nil
-
-	if toReuse {
-		var ok bool
-		if reuse, ok = reuseT.(DenseTensor); !ok {
-			returnOpOpt(fo)
-			err = errors.Errorf("Cannot reuse a different type of Tensor in a *Dense-Scalar operation. Reuse is of %T", reuseT)
-			return
-		}
-		if hasGaps(reuse) {
-			returnOpOpt(fo)
-			err = checkReuseWithGaps(reuse, expShape)
-			return
-		}
-
-		if reuse.len() != expShape.TotalSize() && !expShape.IsScalar() {
-			returnOpOpt(fo)
-			err = errors.Errorf(shapeMismatch, reuse.Shape(), expShape)
-			err = errors.Wrapf(err, "Cannot use reuse: shape mismatch")
-			return
-		}
-
-		if !incr && reuse != nil {
-			matchDataOrder(reuse, o)
-			// err = reuse.reshape(expShape...)
-		}
-
-	}
-	returnOpOpt(fo)
-	return
-}
-
-func prepDataVSF64(a Tensor, b interface{}, reuse Tensor) (dataA *storage.Header, dataB float64, dataReuse *storage.Header, ait, iit Iterator, useIter bool, err error) {
-	// get data
-	dataA = a.hdr()
-	switch bt := b.(type) {
-	case float64:
-		dataB = bt
-	case *float64:
-		dataB = *bt
-	default:
-		err = errors.Errorf("b is not a float64: %T", b)
-		return
-	}
-	if reuse != nil {
-		dataReuse = reuse.hdr()
-	}
-
-	if a.RequiresIterator() ||
-		(reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder()))) {
-		ait = a.Iterator()
-		if reuse != nil {
-			iit = reuse.Iterator()
-		}
-		useIter = true
-	}
-	return
-}
-
 func (e Float64Engine) checkThree(a, b Tensor, reuse Tensor) error {
 	if !a.IsNativelyAccessible() {
 		return errors.Errorf(inaccessibleData, a)
@@ -87,7 +23,10 @@ func (e Float64Engine) checkThree(a, b Tensor, reuse Tensor) error {
 	if a.Dtype() != Float64 {
 		return errors.Errorf("Expected a to be of Float64. Got %v instead", a.Dtype())
 	}
-	if a.Dtype() != b.Dtype() || (reuse != nil && b.Dtype() != reuse.Dtype()) {
+	if a.Dtype() != b.Dtype() {
+		return errors.Errorf(typeMismatch, a.Dtype(), b.Dtype())
+	}
+	if reuse != nil && b.Dtype() != reuse.Dtype() {
 		return errors.Errorf("Expected a, b and reuse to have the same Dtype. Got %v, %v and %v instead", a.Dtype(), b.Dtype(), reuse.Dtype())
 	}
 	return nil
@@ -127,70 +66,57 @@ func (e Float64Engine) makeArray(arr *array, t Dtype, size int) {
 	arr.t = t
 }
 
+// FMA adds a * x to y. All of them must have the same shape.
 func (e Float64Engine) FMA(a, x, y Tensor) (retVal Tensor, err error) {
-	reuse := y
-	if err = e.checkThree(a, x, reuse); err != nil {
+	if err = e.checkThree(a, x, y); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-
-	var dataA, dataB, dataReuse *storage.Header
-	var ait, bit, iit Iterator
-	var useIter bool
-	if dataA, dataB, dataReuse, ait, bit, iit, useIter, _, err = prepDataVV(a, x, reuse); err != nil {
-		return nil, errors.Wrap(err, "Float64Engine.FMA")
-	}
-	if useIter {
-		err = execution.MulIterIncrF64(dataA.Float64s(), dataB.Float64s(), dataReuse.Float64s(), ait, bit, iit)
-		retVal = reuse
-		return
+	if !inOneLoop(a, y) || !inOneLoop(x, y) {
+		return e.StdEng.FMA(a, x, y)
 	}
 
-	vecf64.IncrMul(dataA.Float64s(), dataB.Float64s(), dataReuse.Float64s())
-	retVal = reuse
-	return
+	vecf64.IncrMul(a.hdr().Float64s(), x.hdr().Float64s(), y.hdr().Float64s())
+	return y, nil
 }
 
+// FMAScalar adds a * x to y, which must have the same shape as a.
 func (e Float64Engine) FMAScalar(a Tensor, x interface{}, y Tensor) (retVal Tensor, err error) {
-	reuse := y
-	if err = e.checkTwo(a, reuse); err != nil {
+	if err = e.checkTwo(a, y); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-
-	var ait, iit Iterator
-	var dataTensor, dataReuse *storage.Header
-	var scalar float64
-	var useIter bool
-	if dataTensor, scalar, dataReuse, ait, iit, useIter, err = prepDataVSF64(a, x, reuse); err != nil {
-		return nil, errors.Wrapf(err, opFail, "Float64Engine.FMAScalar")
+	if p, ok := x.(*float64); ok && p != nil {
+		x = *p
 	}
-	if useIter {
-		err = execution.MulIterIncrVSF64(dataTensor.Float64s(), scalar, dataReuse.Float64s(), ait, iit)
-		retVal = reuse
-		return
+	scalar, ok := x.(float64)
+	if !ok || !inOneLoop(a, y) {
+		return e.StdEng.FMAScalar(a, x, y)
 	}
 
-	execution.MulIncrVSF64(dataTensor.Float64s(), scalar, dataReuse.Float64s())
-	retVal = reuse
-	return
+	execution.MulIncrVSF64(a.hdr().Float64s(), scalar, y.hdr().Float64s())
+	return y, nil
 }
 
 // Add performs a + b elementwise. Both a and b must have the same shape.
 // Acceptable FuncOpts are: UseUnsafe(), WithReuse(T), WithIncr(T)
 func (e Float64Engine) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
-	if a.RequiresIterator() || b.RequiresIterator() || !a.DataOrder().HasSameOrder(b.DataOrder()) {
+	// masked tensors with one element do not require an iterator
+	if a.RequiresIterator() || b.RequiresIterator() || isMasked(a) || isMasked(b) || !a.DataOrder().HasSameOrder(b.DataOrder()) {
 		return e.StdEng.Add(a, b, opts...)
+	}
+	if err = binaryCheck(a, b, floatTypes); err != nil {
+		return nil, errors.Wrap(err, "Add failed")
 	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
 	var safe, toReuse, incr bool
-	if reuse, safe, toReuse, incr, err = handleFuncOptsF64(a.Shape(), a.DataOrder(), opts...); err != nil {
+	if reuse, safe, toReuse, incr, _, err = handleFuncOpts(a.Shape(), a.Dtype(), a.DataOrder(), true, opts...); err != nil {
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if err = e.checkThree(a, b, reuse); err != nil {
 		return nil, errors.Wrap(err, "Failed checks")
 	}
-	if reuse != nil && (reuse.RequiresIterator() || !reuse.DataOrder().HasSameOrder(a.DataOrder())) {
+	if reuse != nil && (reuse.RequiresIterator() || isMasked(reuse) || !reuse.DataOrder().HasSameOrder(a.DataOrder())) {
 		return e.StdEng.Add(a, b, opts...)
 	}
 

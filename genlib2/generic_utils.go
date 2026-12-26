@@ -56,11 +56,11 @@ func Range(dt Dtype, start, end int) interface{} {
 `
 
 const randomRaw = `// Random creates an array of random numbers of the given type.
-// For complex Dtypes, the imaginary component will be 0.
+// For complex Dtypes, the imaginary component will be 0. The numbers are different in every call.
 //
-// This function is only useful in cases where the randomness is not vital. 
+// This function is only useful in cases where the randomness is not vital. It panics for types that are not numbers. 
 func Random(dt Dtype, size int) interface{} {
-	r := rand.New(rand.NewSource(1337))
+	r := rand.New(rand.NewSource(rand.Int63()))
 	switch dt.Kind() {
 	{{range .Kinds -}}
 	{{if isNumber . -}}
@@ -85,7 +85,7 @@ func Random(dt Dtype, size int) interface{} {
 	{{end -}}
 	{{end -}}
 	}
-	panic("unreachable")
+	panic("Cannot create random values of type " + dt.String())
 }
 `
 

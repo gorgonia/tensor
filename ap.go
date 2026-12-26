@@ -205,11 +205,16 @@ func (ap *AP) CloneTo(dest *AP) {
 // DataOrder returns the data order of the AP.
 func (ap *AP) DataOrder() DataOrder { return ap.o }
 
-// C returns true if the access pattern is C-contiguous array
-func (ap *AP) C() bool { return ap.o.IsRowMajor() && ap.o.IsContiguous() }
+// C returns true if the elements are in memory in row major order, without gaps between them. Like in numpy, both C and F
+// are true for vectors without gaps.
+func (ap *AP) C() bool { return ap.isContiguousIn(0) }
 
-// F returns true if the access pattern is Fortran contiguous array
-func (ap *AP) F() bool { return ap.o.IsColMajor() && ap.o.IsContiguous() }
+// F returns true if the elements are in memory in column major order, without gaps between them.
+func (ap *AP) F() bool { return ap.isContiguousIn(ColMajor) }
+
+func (ap *AP) isContiguousIn(o DataOrder) bool {
+	return ap.shape.TotalSize() <= 1 || (len(ap.strides) == len(ap.shape) && isContiguous(ap.shape, ap.strides, o))
+}
 
 // S returns the metadata of the sliced tensor.
 func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err error) {
@@ -250,7 +255,7 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 
 		var start, end, step int
 		if start, end, step, err = SliceDetails(sl, size); err != nil {
-			err = errors.Wrapf(err, "Unable to get slice details on slice %d with size %d: %v", i, sl, size)
+			err = errors.Wrapf(err, "Unable to get slice details on slice %d with size %d: %v", i, size, sl)
 			return
 		}
 
@@ -276,8 +281,9 @@ func (ap *AP) S(size int, slices ...Slice) (newAP AP, ndStart, ndEnd int, err er
 		ndStart, ndEnd = 0, 0
 	}
 
-	if ndEnd-ndStart == 1 {
-		// scalars are a special case
+	if newShape.TotalSize() == 1 {
+		// slices with one element are scalars. With a step, the slice can end after the element
+		ndEnd = ndStart + 1
 		newAP = AP{}
 		newAP.SetShape() // make it a Scalar
 		newAP.lock()
@@ -342,6 +348,17 @@ func (ap *AP) T(axes ...int) (retVal AP, a []int, err error) {
 	} else {
 		// the axes are kept, and they are returned to a pool afterwards, so they cannot be those of the caller
 		axes = append([]int(nil), axes...)
+		seen := make([]bool, dims)
+		for i, axis := range axes {
+			if axes[i], err = resolveAxis(axis, dims); err != nil {
+				return
+			}
+			if seen[axes[i]] {
+				err = errors.Errorf(repeatedAxis, axis)
+				return
+			}
+			seen[axes[i]] = true
+		}
 	}
 	a = axes
 
@@ -439,16 +456,13 @@ func UntransposeIndex(i int, oldShape, pattern, oldStrides, newStrides []int) in
 	return TransposeIndex(i, oldShape, newPattern, oldStrides, newStrides)
 }
 
-// BroadcastStrides handles broadcasting from different shapes.
+// BroadcastStrides returns the strides to walk a tensor with srcShape as if it had destShape. Like in PyTorch, the axes are
+// matched from the last one, and the stride is 0 along the axes that are repeated.
 //
 // Deprecated: this function will be unexported
 func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) (retVal []int, err error) {
 	dims := len(destShape)
 	start := dims - len(srcShape)
-
-	if destShape.IsVector() && srcShape.IsVector() {
-		return []int{srcStrides[0]}, nil
-	}
 
 	if start < 0 {
 		//error
@@ -456,7 +470,7 @@ func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) 
 		return
 	}
 
-	retVal = BorrowInts(len(destStrides))
+	retVal = BorrowInts(dims)
 	for i := dims - 1; i >= start; i-- {
 		s := srcShape[i-start]
 		switch {
@@ -464,8 +478,8 @@ func BroadcastStrides(destShape, srcShape Shape, destStrides, srcStrides []int) 
 			retVal[i] = 0
 		case s != destShape[i]:
 			// error
-			err = errors.Errorf("Cannot broadcast from %v to %v", srcShape, destShape)
-			return
+			ReturnInts(retVal)
+			return nil, errors.Errorf("Cannot broadcast from %v to %v", srcShape, destShape)
 		default:
 			retVal[i] = srcStrides[i-start]
 		}

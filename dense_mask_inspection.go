@@ -1,11 +1,17 @@
 package tensor
 
+import (
+	"reflect"
+
+	"github.com/pkg/errors"
+)
+
 type maskedReduceFn func(Tensor) interface{}
 
 // MaskedReduce applies a reduction function of type maskedReduceFn to mask, and returns
 // either an int, or another array. Negative axes count from the end. It returns -1 if the axis is out of bounds.
 func MaskedReduce(t *Dense, retType Dtype, fn maskedReduceFn, axis ...int) interface{} {
-	if len(axis) == 0 || t.IsVector() {
+	if len(axis) == 0 {
 		return fn(t)
 	}
 	ax := axis[0]
@@ -14,6 +20,9 @@ func MaskedReduce(t *Dense, retType Dtype, fn maskedReduceFn, axis ...int) inter
 	}
 	if ax < 0 || ax >= t.Dims() {
 		return -1
+	}
+	if t.Dims() == 1 {
+		return fn(t)
 	}
 
 	// the result has all the axes, except the one that is reduced
@@ -231,4 +240,23 @@ func (t *Dense) ClumpMasked() []Slice {
 // Added to match numpy function names
 func (t *Dense) ClumpUnmasked() []Slice {
 	return t.FlatNotMaskedContiguous()
+}
+
+// checkMaskValues checks that a method that masks elements by value supports the type of t, and that the values have it too.
+func (t *Dense) checkMaskValues(name string, tc *typeclass, values ...interface{}) error {
+	if !t.IsNativelyAccessible() {
+		return errors.Errorf(inaccessibleData, t)
+	}
+	if err := typeclassCheck(t.t, tc); err != nil {
+		return errors.Wrapf(err, "%s failed", name)
+	}
+	if builtin := t.t.Name() != "" && (t.t.PkgPath() == "" || t.t.Kind() == reflect.UnsafePointer); !builtin {
+		return errors.Errorf("%s failed: elements of type %v are not supported", name, t.t) // it was added with Register
+	}
+	for _, v := range values {
+		if err := scalarDtypeCheck(t, v); err != nil {
+			return errors.Wrapf(err, "%s failed", name)
+		}
+	}
+	return nil
 }

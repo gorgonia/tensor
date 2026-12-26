@@ -10,10 +10,10 @@ const checkNativeSelectable = `func checkNativeSelectable(t *Dense, axis int, dt
 	if !t.IsNativelyAccessible() {
 		return errors.New("Cannot select on non-natively accessible data")
 	}
-	if axis >= t.Shape().Dims() && !(t.IsScalar() && axis == 0) {
+	if (axis >= t.Dims() || axis < -t.Dims()) && !(t.IsScalar() && axis == 0) {
 		return errors.Errorf("Cannot select on axis %d. Shape is %v", axis, t.Shape())
 	}
-	if t.F() || t.RequiresIterator() {
+	if !t.C() || t.RequiresIterator() {
 		return errors.Errorf("Not yet implemented: native select for colmajor or unpacked matrices")
 	}
 	if t.Dtype() != dt {
@@ -22,10 +22,13 @@ const checkNativeSelectable = `func checkNativeSelectable(t *Dense, axis int, dt
 	return nil
 }
 `
-const nativeSelectRaw = `// Select{{short .}} creates a slice of flat data types. See Example of NativeSelectF64.
+const nativeSelectRaw = `// Select{{short .}} creates a slice of flat data types. Negative axes count from the end. See Example of NativeSelectF64.
 func Select{{short .}}(t *Dense, axis int) (retVal [][]{{asType .}}, err error) {
 	if err := checkNativeSelectable(t, axis, {{reflectKind .}}); err != nil {
 		return nil, err
+	}
+	if axis < 0 {
+		axis += t.Dims()
 	}
 
 	switch t.Shape().Dims() {
@@ -38,19 +41,12 @@ func Select{{short .}}(t *Dense, axis int) (retVal [][]{{asType .}}, err error) 
 		}
 		fallthrough
 	default:
-		// size := t.Shape()[axis]
 		data := t.{{sliceOf .}}
 		stride := t.Strides()[axis]
-		upper := ProdInts(t.Shape()[:axis+1])
-		retVal = make([][]{{asType .}}, 0, upper)
-		for i, r := 0, 0; r < upper; i += stride {
-			s := make([]{{asType .}}, 0)
-			hdr := (*reflect.SliceHeader)(unsafe.Pointer(&s))
-			hdr.Data = uintptr(unsafe.Pointer(&data[i]))
-			hdr.Len = stride
-			hdr.Cap = stride
-			retVal = append(retVal, s)
-			r++
+		retVal = make([][]{{asType .}}, ProdInts(t.Shape()[:axis+1]))
+		for i := range retVal {
+			start := i * stride
+			retVal[i] = data[start : start+stride : start+stride]
 		}
 		return retVal, nil
 

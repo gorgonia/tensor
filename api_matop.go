@@ -9,7 +9,10 @@ import (
 
 // Narrow narrows the tensor.
 func Narrow(t Tensor, dim, start, length int) (View, error) {
-	dim = resolveAxis(dim, t.Dims())
+	dim, err := resolveAxis(dim, t.Dims())
+	if err != nil {
+		return nil, err
+	}
 
 	slices := make([]Slice, MinInt(dim+1, t.Dims()))
 	slices[dim] = S(start, start+length, 1)
@@ -38,8 +41,14 @@ func T(t Tensor, axes ...int) (retVal Tensor, err error) {
 	switch tt := t.(type) {
 	case *Dense:
 		return tt.SafeT(axes...)
+	case *CS:
+		cloned := tt.Clone().(*CS)
+		if err = cloned.T(axes...); err != nil {
+			return nil, err
+		}
+		return cloned, nil
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("T is not supported for %T", t)
 }
 
 // Transpose performs transposition of a tensor according to its axes.
@@ -53,16 +62,15 @@ func Transpose(t Tensor, axes ...int) (retVal Tensor, err error) {
 		ret.Transpose()
 		retVal = ret
 		return
+	case *CS:
+		return T(tt, axes...) // the values of sparse matrices do not move
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("Transpose is not supported for %T", t)
 }
 
 // Concat concatenates a list of Tensors. At the moment the operation only supports Tensors of the same type
 // (*Dense can only be concatenated with a bunch of *Dense, CSCs can only be concatenated with a bunch of CSC, etc)
 func Concat(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
-	if len(others) == 0 {
-		return t, nil
-	}
 	switch T := t.(type) {
 	case *Dense:
 		ts := make([]*Dense, len(others))
@@ -75,7 +83,13 @@ func Concat(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 		}
 		return T.Concat(axis, ts...)
 	}
-	panic("Unreachable")
+	if len(others) == 0 {
+		if _, err = resolveAxis(axis, t.Dims()); err != nil {
+			return nil, err
+		}
+		return t.Clone().(Tensor), nil
+	}
+	return nil, errors.Errorf("Concat is not supported for %T", t)
 }
 
 // Copy copies a tensor to another. For *Dense views, only the relevant slots are copied.
@@ -86,22 +100,25 @@ func Copy(dst, src Tensor) error {
 		if !ok {
 			return errors.Errorf("Cannot copy from DenseTensor to %T", dst)
 		}
+		if dt.Dtype() != st.Dtype() {
+			return errors.Errorf(dtypeMismatch, dt.Dtype(), st.Dtype())
+		}
 
 		_, err := copyDenseIter(dt, st, nil, nil)
 		return err
+	case *CS:
+		return Copy(dst, st.Dense())
 	default:
 		return errors.Errorf("NYI for Copy %T", src)
 	}
-	panic("Unreachable")
 }
 
 // Stack stacks a list of other Tensors. At the moment the operation only supports Tensors of the same type.
 // (*Dense can only be stacked with *Dense... etc)
+//
+// The result is always a new Tensor with one more axis, even if there is only one Tensor to stack. Negative axes count from
+// the end of the shape of the result.
 func Stack(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
-	if len(others) == 0 {
-		return t, nil
-	}
-
 	switch T := t.(type) {
 	case DenseTensor:
 		var dts []DenseTensor
@@ -110,7 +127,7 @@ func Stack(axis int, t Tensor, others ...Tensor) (retVal Tensor, err error) {
 		}
 		return T.stackDense(axis, dts...)
 	}
-	panic("Unreachable")
+	return nil, errors.Errorf("Stack is not supported for %T", t)
 }
 
 // Materialize takes a View and copies out the data into a new allocation.

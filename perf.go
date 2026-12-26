@@ -3,13 +3,13 @@ package tensor
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"gorgonia.org/tensor/internal/storage"
 )
 
-var habbo sync.Mutex
-var usePool = true
+var poolDisabled atomic.Bool
 
 // tensorPool is a pool of *Tensor grouped by size. It's guarded by poolsClosed
 
@@ -21,18 +21,14 @@ const (
 
 // UsePool enables the use of a pool of *Tensors as provided in the package. This is the default option
 func UsePool() {
-	habbo.Lock()
-	usePool = true
-	habbo.Unlock()
+	poolDisabled.Store(false)
 }
 
 // DontUsePool makes sure the functions don't use the tensor pool provided.
 // This is useful as certain applications don't lend themselves well to use of the pool.
 // Examples of such applications would be one where many tensors of wildly different sizes are created all the time.
 func DontUsePool() {
-	habbo.Lock()
-	usePool = false
-	habbo.Unlock()
+	poolDisabled.Store(true)
 }
 
 // headerPool should ever only be used by scalarToHeader
@@ -51,8 +47,9 @@ func borrowHeader() *storage.Header {
 
 func returnHeader(hdr *storage.Header) {
 	destroyHeader(hdr)
-	if len(headerPool) < cap(headerPool) {
-		headerPool <- hdr
+	select {
+	case headerPool <- hdr:
+	default: // the pool is full
 	}
 }
 
@@ -77,7 +74,7 @@ func borrowDense() *Dense {
 
 // ReturnTensor returns a Tensor to their respective pools. USE WITH CAUTION
 func ReturnTensor(t Tensor) {
-	if !usePool {
+	if poolDisabled.Load() {
 		return
 	}
 	switch tt := t.(type) {
@@ -107,9 +104,9 @@ func ReturnTensor(t Tensor) {
 		tt.mask = nil
 		tt.maskIsSoft = false
 
-		// densePool.Put(tt)
-		if len(densePool) < cap(densePool) {
-			densePool <- tt
+		select {
+		case densePool <- tt:
+		default: // the pool is full
 		}
 	}
 }
@@ -129,6 +126,9 @@ var intsPool [maxDims + 1]sync.Pool
 // var intsPool = make(chan []int, PoolSize)
 
 /* BOOLS POOL */
+
+const pooledBools = 8 // the capacity of the slices in boolsPool
+
 var boolsPool = make(chan []bool, PoolSize)
 
 // var boolsPool [PoolSize]sync.Pool
@@ -183,17 +183,15 @@ func ReturnInts(is []int) {
 
 // BorrowBools borrows a slice of bools from the pool. USE WITH CAUTION.
 func BorrowBools(size int) []bool {
-	if size >= 8 {
+	if size > pooledBools {
 		return make([]bool, size)
 	}
 
 	select {
 	case bools := <-boolsPool:
-		return bools
+		return bools[:size]
 	default:
-		bools := make([]bool, 8)
-		bools = bools[:size]
-		return bools
+		return make([]bool, size, pooledBools)
 	}
 
 	// retVal := boolsPool[size].Get()
@@ -205,11 +203,7 @@ func BorrowBools(size int) []bool {
 
 // ReturnBools returns a slice from the pool. USE WITH CAUTION.
 func ReturnBools(is []bool) {
-	if is == nil {
-		return
-	}
-	size := cap(is)
-	if size >= 8 {
+	if cap(is) != pooledBools {
 		return
 	}
 	is = is[:cap(is)]
@@ -217,10 +211,10 @@ func ReturnBools(is []bool) {
 		is[i] = false
 	}
 
-	if len(boolsPool) < cap(boolsPool) {
-		boolsPool <- is
+	select {
+	case boolsPool <- is:
+	default: // the pool is full
 	}
-	// boolsPool[size].Put(is)
 }
 
 // var optPool = make(chan *OpOpt, PoolSize)

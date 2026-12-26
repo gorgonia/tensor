@@ -16,6 +16,9 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gt failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Gt, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -39,7 +42,6 @@ func (e StdEng) Gt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -116,6 +118,9 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Gte failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Gte, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -139,7 +144,6 @@ func (e StdEng) Gte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -216,6 +220,9 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lt failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Lt, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -239,7 +246,6 @@ func (e StdEng) Lt(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err erro
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -316,6 +322,9 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if err = binaryCheck(a, b, ordTypes); err != nil {
 		return nil, errors.Wrapf(err, "Lte failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.Lte, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -339,7 +348,6 @@ func (e StdEng) Lte(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -416,6 +424,9 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Eq failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.ElEq, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -439,7 +450,6 @@ func (e StdEng) ElEq(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -516,6 +526,9 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if err = binaryCheck(a, b, eqTypes); err != nil {
 		return nil, errors.Wrapf(err, "Ne failed")
 	}
+	if isSparse(a) || isSparse(b) {
+		return sparseBinary(a, b, false, e.ElNe, opts...)
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -539,7 +552,6 @@ func (e StdEng) ElNe(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err er
 	if maskFn := maskResult(reuse, incr, a, b); maskFn != nil {
 		defer func() { maskFn(retVal, err) }()
 	}
-
 	typ := a.Dtype().Type
 	var dataA, dataB, dataReuse *storage.Header
 	var ait, bit, iit Iterator
@@ -619,6 +631,11 @@ func (e StdEng) GtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Gt failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.GtScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 
@@ -764,6 +781,11 @@ func (e StdEng) GteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Gte failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.GteScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -907,6 +929,11 @@ func (e StdEng) LtScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Lt failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.LtScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 
@@ -1052,6 +1079,11 @@ func (e StdEng) LteScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Lte failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.LteScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -1191,6 +1223,11 @@ func (e StdEng) EqScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Eq failed")
 	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.EqScalar(t, s, leftTensor, opts...)
+		}, opts...)
+	}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -1329,6 +1366,11 @@ func (e StdEng) NeScalar(t Tensor, s interface{}, leftTensor bool, opts ...FuncO
 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "Ne failed")
+	}
+	if m, ok := t.(*CS); ok {
+		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.NeScalar(t, s, leftTensor, opts...)
+		}, opts...)
 	}
 	t = preserveOperand(t, opts...)
 

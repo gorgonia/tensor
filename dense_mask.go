@@ -79,6 +79,13 @@ func combinedMask(operands ...Tensor) []bool {
 	return mask
 }
 
+// clearMask unmasks the elements of a tensor that the result of an operation without masks was written to.
+func clearMask(t Tensor) {
+	if isMasked(t) {
+		setRowMajorMask(t, nil)
+	}
+}
+
 // maskResult prepares the mask of the result of an elementwise operation. It returns a function to call with the result, or
 // nil if no masks are involved.
 //
@@ -86,7 +93,15 @@ func combinedMask(operands ...Tensor) []bool {
 // the result. An increment tensor keeps its own mask, and masked elements are not added to it.
 func maskResult(reuse DenseTensor, incr bool, operands ...Tensor) func(result Tensor, err error) {
 	if incr {
-		return nil
+		// tensors with one element are not iterated on, so a masked element is added too, and has to be restored
+		if reuse == nil || reuse.Shape().TotalSize() != 1 {
+			return nil
+		}
+		if mask := combinedMask(append(operands, reuse)...); mask == nil || !mask[0] {
+			return nil
+		}
+		before := reuse.arrPtr().Get(0)
+		return func(Tensor, error) { reuse.Set(0, before) }
 	}
 	mask := combinedMask(operands...)
 

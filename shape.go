@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/pkg/errors"
 )
@@ -22,6 +23,29 @@ type Shape []int
 // TotalSize returns the number of elements expected in a Tensor of a certain shape
 func (s Shape) TotalSize() int {
 	return ProdInts([]int(s))
+}
+
+// checkSize returns an error if a size is negative, or if the size in bytes of a tensor with this shape does not fit in an
+// int. TotalSize wraps around in that case, to a size that can look valid.
+func (s Shape) checkSize(elementSize int) error {
+	size := elementSize
+	var empty bool
+	for _, d := range s {
+		if d < 0 {
+			return errors.Errorf("Shape %v has a negative size", s)
+		}
+		empty = empty || d == 0
+	}
+	if empty {
+		return nil
+	}
+	for _, d := range s {
+		if size > math.MaxInt/d {
+			return errors.Errorf("A tensor of shape %v is too large", s)
+		}
+		size *= d
+	}
+	return nil
 }
 
 // CalcStrides calculates the default strides for a shape
@@ -52,20 +76,14 @@ func (s Shape) CalcStrides() []int {
 // CalcStridesWithMask is similar to CalcStrides, except that it has an argument, masks. It is used to mask out given dimensions
 // during calculation of stride
 func (s Shape) CalcStridesWithMask(mask []bool) []int {
-	if s.IsScalarEquiv() {
+	if len(mask) != s.Dims() {
+		panic("mask length must be equal to number of shape dimensions")
+	}
+	if s.IsScalar() {
 		return nil
 	}
 
 	retVal := BorrowInts(len(s))
-	if s.IsVector() {
-		retVal[0] = 1
-		retVal = retVal[:1]
-		return retVal
-	}
-
-	if len(mask) != s.Dims() {
-		panic("mask length must be equal to number of shape dimensions")
-	}
 	acc := 1
 	for i := len(s) - 1; i >= 0; i-- {
 		if mask[i] {
@@ -255,7 +273,8 @@ func (s Shape) S(slices ...Slice) (retVal Shape, err error) {
 		}
 	}
 
-	if retVal.IsScalar() {
+	// like AP.S, slices with one element are scalars
+	if retVal.TotalSize() == 1 {
 		ReturnInts(retVal)
 		return ScalarShape(), nil
 	}
@@ -284,13 +303,16 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 		newShape = s.Clone()
 		newShape = append(newShape, 1)
 	default:
-		if axis >= len(s) {
-			// error
-			err = errors.Errorf(invalidAxis, axis, s.Dims())
+		if axis, err = resolveAxis(axis, s.Dims()); err != nil {
 			return
 		}
 		size = s[axis]
 		newShape = s.Clone()
+	}
+
+	if axis < 0 || axis >= len(newShape) {
+		err = errors.Errorf(invalidAxis, axis, s.Dims())
+		return
 	}
 
 	// special case to allow generic repeats
@@ -301,14 +323,28 @@ func (s Shape) Repeat(axis int, repeats ...int) (newShape Shape, finalRepeats []
 			repeats[i] = rep
 		}
 	}
+	var total int
+	for _, rep := range repeats {
+		if rep < 0 {
+			err = errors.Errorf("Cannot repeat elements %d times", rep)
+			return
+		}
+		if total > math.MaxInt-rep {
+			err = errors.Errorf("Cannot repeat elements %v times, because the result is too large", repeats)
+			return
+		}
+		total += rep
+	}
 	reps := len(repeats)
 	if reps != size {
 		err = errors.Errorf(broadcastError, size, reps)
 		return
 	}
 
-	newSize := SumInts(repeats)
-	newShape[axis] = newSize
+	newShape[axis] = total
+	if err = newShape.checkSize(1); err != nil {
+		return
+	}
 	finalRepeats = repeats
 	return
 }
@@ -325,19 +361,8 @@ func (s Shape) Concat(axis int, ss ...Shape) (newShape Shape, err error) {
 		}
 	}
 
-	// special case
-	if axis == AllAxes {
-		axis = 0
-	}
-
-	// nope... no negative indexing here.
-	if axis < 0 {
-		err = errors.Errorf(invalidAxis, axis, len(s))
-		return
-	}
-
-	if axis >= dims {
-		err = errors.Errorf(invalidAxis, axis, len(s))
+	// negative axes count from the end
+	if axis, err = resolveAxis(axis, dims); err != nil {
 		return
 	}
 

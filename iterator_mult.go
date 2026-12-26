@@ -1,338 +1,189 @@
 package tensor
 
-import (
-	"runtime"
-)
+import "slices"
 
 // MultIterator is an iterator that iterates over multiple tensors, including masked tensors.
-//  It utilizes the *AP of a Tensor to determine what the next index is.
-// This data structure is similar to Numpy's flatiter, with some standard Go based restrictions of course
-// (such as, not allowing negative indices)
+// It utilizes the *AP of a Tensor to determine what the next index is.
+//
+// The shapes of the tensors are broadcast together: an axis with one element is repeated to match the size of the other
+// tensors. An element is valid if no tensor masks it.
 type MultIterator struct {
-	*AP                // Uses AP of the largest tensor in list
-	fit0 *FlatIterator //largest fit in fitArr (by AP total size)
-	mask []bool
+	*AP // the access pattern of the largest tensor, with the shape of all tensors together
 
-	numMasked    int
+	fitArr       []*FlatIterator // one for every distinct way of accessing the tensors
+	whichBlock   []int           // the iterator of every tensor in fitArr
 	lastIndexArr []int
-	shape        Shape
-	whichBlock   []int
-	fitArr       []*FlatIterator
-	strides      []int
+	masks        [][]bool // the masks of the tensors, which are nil for the ones without a mask
+	largest      int      // the first tensor with the most elements
 
-	size    int
 	done    bool
 	reverse bool
 }
 
-func genIterator(m map[int]int, strides []int, idx int) (int, bool) {
-	key := hashIntArray(strides)
-	f, ok := m[key]
-	if !ok {
-		m[key] = idx
-		return idx, ok
-	}
-	return f, ok
-}
-
-// NewMultIterator creates a new MultIterator from a list of APs
+// NewMultIterator creates a new MultIterator from a list of APs. It panics if their shapes can't be broadcast together.
 func NewMultIterator(aps ...*AP) *MultIterator {
-	nit := len(aps)
-	if nit < 1 {
+	if len(aps) == 0 {
 		return nil
 	}
-	for _, ap := range aps {
+	var shape Shape
+	it := &MultIterator{
+		whichBlock:   make([]int, len(aps)),
+		lastIndexArr: make([]int, len(aps)),
+	}
+	for i, ap := range aps {
 		if ap == nil {
 			panic("ap is nil") //TODO: Probably remove this panic
 		}
-	}
-
-	var maxDims int
-	var maxShape = aps[0].shape
-
-	for i := range aps {
-		if aps[i].Dims() >= maxDims {
-			maxDims = aps[i].Dims()
-			if aps[i].Size() > maxShape.TotalSize() {
-				maxShape = aps[i].shape
-			}
-		}
-
-	}
-
-	it := new(MultIterator)
-
-	it.whichBlock = BorrowInts(nit)
-	it.lastIndexArr = BorrowInts(nit)
-	it.strides = BorrowInts(nit * maxDims)
-
-	shape := BorrowInts(len(maxShape))
-	copy(shape, maxShape)
-	it.shape = shape
-
-	for _, ap := range aps {
-		_, err := BroadcastStrides(shape, ap.shape, it.strides[:maxDims], ap.strides)
-		if err != nil {
+		var ok bool
+		if shape, ok = broadcastShapes(shape, ap.shape); !ok {
 			panic("can not broadcast strides")
 		}
+		if ap.shape.TotalSize() > aps[it.largest].shape.TotalSize() {
+			it.largest = i
+		}
 	}
 
-	for i := range it.strides {
-		it.strides[i] = 0
-	}
-
-	it.fitArr = make([]*FlatIterator, nit)
-
-	//TODO: Convert this make to Borrow perhaps?
-	m := make(map[int]int)
-
-	nBlocks := 0
-	offset := 0
 	for i, ap := range aps {
-		f, ok := genIterator(m, ap.strides, nBlocks)
-		if !ok {
-			offset = nBlocks * maxDims
-			apStrides, _ := BroadcastStrides(shape, ap.shape, it.strides[offset:offset+maxDims], ap.strides)
-			copy(it.strides[offset:offset+maxDims], apStrides)
-			ReturnInts(apStrides) // Borrowed in BroadcastStrides but returned here - dangerous pattern?
-			nBlocks++
+		strides := ap.strides
+		if !ap.shape.Eq(shape) || ap.shape.Dims() != shape.Dims() {
+			// the index stays the same along the axes that are repeated
+			strides = make([]int, len(shape))
+			offset := len(shape) - len(ap.shape)
+			for j, size := range ap.shape {
+				if size != 1 {
+					strides[offset+j] = ap.strides[j]
+				}
+			}
 		}
-		ap2 := MakeAP(it.shape[:maxDims], it.strides[offset:offset+maxDims], ap.o, ap.Δ)
-		it.whichBlock[i] = f
-		it.fitArr[nBlocks-1] = newFlatIterator(&ap2)
-	}
-
-	it.fitArr = it.fitArr[:nBlocks]
-	it.strides = it.strides[:nBlocks*maxDims]
-	// fill 0s with 1s
-	for i := range it.strides {
-		if it.strides[i] == 0 {
-			it.strides[i] = 1
+		block := slices.IndexFunc(it.fitArr, func(f *FlatIterator) bool { return slices.Equal(f.strides, strides) })
+		if block < 0 {
+			block = len(it.fitArr)
+			broadcast := MakeAP(shape, strides, ap.o, ap.Δ)
+			it.fitArr = append(it.fitArr, newFlatIterator(&broadcast))
 		}
+		it.whichBlock[i] = block
 	}
-
-	it.fit0 = it.fitArr[0]
-	for _, f := range it.fitArr {
-		if it.fit0.size < f.size {
-			it.fit0 = f
-			it.AP = f.AP
-		}
-	}
+	it.AP = it.fit0().AP
+	it.done = it.fit0().done
 	return it
+}
+
+// broadcastShapes returns the shape of a and b together, and false if they do not match.
+func broadcastShapes(a, b Shape) (Shape, bool) {
+	if len(a) < len(b) {
+		a, b = b, a
+	}
+	retVal := a.Clone()
+	offset := len(a) - len(b)
+	for i, size := range b {
+		switch {
+		case retVal[offset+i] == 1:
+			retVal[offset+i] = size
+		case size != 1 && size != retVal[offset+i]:
+			return nil, false
+		}
+	}
+	return retVal, true
 }
 
 // MultIteratorFromDense creates a new MultIterator from a list of dense tensors
 func MultIteratorFromDense(tts ...DenseTensor) *MultIterator {
 	aps := make([]*AP, len(tts))
-	hasMask := BorrowBools(len(tts))
-	defer ReturnBools(hasMask)
-
-	var masked = false
-	numMasked := 0
+	masks := make([][]bool, len(tts))
 	for i, tt := range tts {
 		aps[i] = tt.Info()
-		if mt, ok := tt.(MaskedTensor); ok {
-			hasMask[i] = mt.IsMasked()
-		}
-		masked = masked || hasMask[i]
-		if hasMask[i] {
-			numMasked++
+		if mt, ok := tt.(MaskedTensor); ok && mt.IsMasked() {
+			masks[i] = mt.Mask()
 		}
 	}
-
 	it := NewMultIterator(aps...)
-	runtime.SetFinalizer(it, destroyIterator)
-
-	if masked {
-		// create new mask slice if more than tensor is masked
-		if numMasked > 1 {
-			it.mask = BorrowBools(it.shape.TotalSize())
-			memsetBools(it.mask, false)
-			for i, err := it.Start(); err == nil; i, err = it.Next() {
-				for j, k := range it.lastIndexArr {
-					if hasMask[j] {
-						it.mask[i] = it.mask[i] || tts[j].(MaskedTensor).Mask()[k]
-					}
-				}
-			}
-		}
+	if it != nil {
+		it.masks = masks
 	}
-	it.numMasked = numMasked
 	return it
 }
 
-// destroyMultIterator returns any borrowed objects back to pool
-func destroyMultIterator(it *MultIterator) {
-
-	if cap(it.whichBlock) > 0 {
-		ReturnInts(it.whichBlock)
-		it.whichBlock = nil
-	}
-	if cap(it.lastIndexArr) > 0 {
-		ReturnInts(it.lastIndexArr)
-		it.lastIndexArr = nil
-	}
-	if cap(it.strides) > 0 {
-		ReturnInts(it.strides)
-		it.strides = nil
-	}
-	if it.numMasked > 1 {
-		if cap(it.mask) > 0 {
-			ReturnBools(it.mask)
-			it.mask = nil
-		}
-	}
-}
+// fit0 is the iterator of the largest tensor.
+func (it *MultIterator) fit0() *FlatIterator { return it.fitArr[it.whichBlock[it.largest]] }
 
 // SetReverse initializes iterator to run backward
 func (it *MultIterator) SetReverse() {
+	it.reverse = true
 	for _, f := range it.fitArr {
 		f.SetReverse()
 	}
+	it.done = it.fit0().done
 }
 
 // SetForward initializes iterator to run forward
 func (it *MultIterator) SetForward() {
+	it.reverse = false
 	for _, f := range it.fitArr {
 		f.SetForward()
 	}
+	it.done = it.fit0().done
 }
 
-//Start begins iteration
+// Start begins iteration
 func (it *MultIterator) Start() (int, error) {
 	it.Reset()
 	return it.Next()
 }
 
-//Done checks whether iterators are done
-func (it *MultIterator) Done() bool {
-	for _, f := range it.fitArr {
-		if !f.done {
-			it.done = false
-			return false
-		}
-	}
-	it.done = true
-	return true
-}
+// Done checks whether iterators are done
+func (it *MultIterator) Done() bool { return it.done }
 
-// Next returns the index of the next coordinate
+// Next returns the index of the next coordinate in the largest tensor. Use LastIndex for the index in the other ones.
 func (it *MultIterator) Next() (int, error) {
 	if it.done {
 		return -1, noopError{}
 	}
-	it.done = false
 	for _, f := range it.fitArr {
 		if _, err := f.Next(); err != nil {
 			return -1, err
 		}
-		it.done = it.done || f.done
 	}
+	it.done = it.fit0().done // the iterators have the same shape
 	for i, j := range it.whichBlock {
 		it.lastIndexArr[i] = it.fitArr[j].lastIndex
 	}
-	return it.fit0.lastIndex, nil
+	return it.lastIndexArr[it.largest], nil
 }
 
+// NextValidity returns the index of the next coordinate, and whether it's valid in all tensors.
 func (it *MultIterator) NextValidity() (int, bool, error) {
 	i, err := it.Next()
 	if err != nil {
 		return i, false, err
 	}
-
-	if len(it.mask) == 0 {
-		return i, true, err
+	for j, mask := range it.masks {
+		if len(mask) > 0 && mask[it.lastIndexArr[j]] {
+			return i, false, nil
+		}
 	}
-	return i, it.mask[i], err
+	return i, true, nil
 }
 
-// NextValid returns the index of the next valid coordinate
-func (it *MultIterator) NextValid() (int, int, error) {
-	var invalid = true
-	var count int
-	var mult = 1
-	if it.reverse {
-		mult = -1
-	}
-	for invalid {
-		if it.done {
-			for i, j := range it.whichBlock {
-				it.lastIndexArr[i] = it.fitArr[j].lastIndex
-			}
-			return -1, 0, noopError{}
-		}
-		for _, f := range it.fitArr {
-			f.Next()
-			it.done = it.done || f.done
-		}
-		count++
-		invalid = !it.mask[it.fit0.lastIndex]
-	}
-	return it.fit0.lastIndex, mult * count, nil
-}
+// NextValid returns the index of the next valid coordinate, and the number of increments to get to it
+func (it *MultIterator) NextValid() (int, int, error) { return nextWithValidity(it, true, it.reverse) }
 
-// NextInvalid returns the index of the next invalid coordinate
+// NextInvalid returns the index of the next invalid coordinate, and the number of increments to get to it
 func (it *MultIterator) NextInvalid() (int, int, error) {
-	var valid = true
-
-	var count = 0
-	var mult = 1
-	if it.reverse {
-		mult = -1
-	}
-	for valid {
-		if it.done {
-			for i, j := range it.whichBlock {
-				it.lastIndexArr[i] = it.fitArr[j].lastIndex
-			}
-			return -1, 0, noopError{}
-		}
-		for _, f := range it.fitArr {
-			f.Next()
-			it.done = it.done || f.done
-		}
-		count++
-		valid = !it.mask[it.fit0.lastIndex]
-	}
-	return it.fit0.lastIndex, mult * count, nil
+	return nextWithValidity(it, false, it.reverse)
 }
 
 // Coord returns the next coordinate.
 // When Next() is called, the coordinates are updated AFTER the Next() returned.
 // See example for more details.
-func (it *MultIterator) Coord() []int {
-	return it.fit0.track
-}
+func (it *MultIterator) Coord() []int { return it.fit0().track }
 
 // Reset resets the iterator state.
 func (it *MultIterator) Reset() {
 	for _, f := range it.fitArr {
 		f.Reset()
 	}
-	for i, j := range it.whichBlock {
-		it.lastIndexArr[i] = it.fitArr[j].lastIndex
-	}
-	it.done = false
+	it.done = it.fit0().done
 }
 
 // LastIndex returns index of requested iterator
-func (it *MultIterator) LastIndex(j int) int {
-	return it.lastIndexArr[j]
-}
-
-/*
-// Chan returns a channel of ints. This is useful for iterating multiple Tensors at the same time.
-func (it *FlatIterator) Chan() (retVal chan int) {
-	retVal = make(chan int)
-
-	go func() {
-		for next, err := it.Next(); err == nil; next, err = it.Next() {
-			retVal <- next
-		}
-		close(retVal)
-	}()
-
-	return
-}
-
-*/
+func (it *MultIterator) LastIndex(j int) int { return it.lastIndexArr[j] }

@@ -2,6 +2,7 @@ package tensor
 
 import (
 	"reflect"
+	"slices"
 	"sort"
 
 	"github.com/pkg/errors"
@@ -16,6 +17,15 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 		return
 	}
 
+	if m, ok := a.(*CS); ok {
+		return sparseUnary(m, false, func(a Tensor, opts ...FuncOpt) (Tensor, error) {
+			return e.Map(fn, a, opts...)
+		}, opts...)
+	}
+	// check the type of the function before the reuse tensor is changed
+	if err = e.E.Map(a.Dtype().Type, fn, new(storage.Header), false); err != nil {
+		return nil, errors.Wrapf(err, "Unable to apply function %T to tensor of %v", fn, a.Dtype())
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -62,7 +72,7 @@ func (e StdEng) Map(fn interface{}, a Tensor, opts ...FuncOpt) (retVal Tensor, e
 	} else {
 		err = e.E.Map(typ, fn, retVal.hdr(), false)
 	}
-	if err != nil {
+	if err = handleNoOp(err); err != nil {
 		return nil, errors.Wrapf(err, "Unable to apply function %v to tensor of %v", fn, typ)
 	}
 	return retVal, nil
@@ -285,7 +295,8 @@ func reductionOperand(a Tensor) (DenseTensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() {
+	// the loops use the strides of all axes, even of those with one element, which can have any stride
+	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() && slices.Equal(at.Strides(), at.Shape().CalcStrides()) {
 		return at, nil
 	}
 	return rowMajorScratch(at)

@@ -43,10 +43,20 @@ func (e StdEng) RepeatReuse(t Tensor, reuse Tensor, axis int, repeats ...int) (T
 		if !ok {
 			return nil, errors.Errorf("t is a DenseTensor but reuse is of %T", reuse)
 		}
+		if rr.Dtype() != tt.Dtype() {
+			return nil, errors.Errorf(dtypeMismatch, tt.Dtype(), rr.Dtype())
+		}
 		if !reuse.Shape().Eq(newShape) {
 			return nil, errors.Errorf("Reuse shape is %v. Expected shape is %v", reuse.Shape(), newShape)
 		}
-		return e.denseRepeat(tt, rr, newShape, newAxis, size, newRepeats)
+		retVal, err := e.denseRepeat(tt, rr, newShape, newAxis, size, newRepeats)
+		if err != nil {
+			return nil, err
+		}
+		if !isMasked(tt) {
+			clearMask(retVal)
+		}
+		return retVal, nil
 	default:
 		return nil, errors.Errorf("NYI")
 	}
@@ -56,9 +66,14 @@ func (StdEng) denseRepeatCheck(t Tensor, axis int, repeats []int) (newShape Shap
 	if newShape, newRepeats, size, err = t.Shape().Repeat(axis, repeats...); err != nil {
 		return nil, nil, -1, -1, errors.Wrap(err, "Unable to get repeated shape")
 	}
-	newAxis = axis
-	if axis == AllAxes {
+	if err = newShape.checkSize(int(t.Dtype().Size())); err != nil {
+		return nil, nil, -1, -1, err
+	}
+	switch newAxis = axis; {
+	case axis == AllAxes:
 		newAxis = 0
+	case axis < 0:
+		newAxis += t.Dims()
 	}
 
 	return
@@ -272,12 +287,18 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 		isMasked = mt.IsMasked()
 	}
 	for i, T := range Ts {
+		if T.Dtype() != a.Dtype() {
+			return nil, errors.Errorf(dtypeMismatch, a.Dtype(), T.Dtype())
+		}
 		ss[i] = T.Shape()
 		if mt, ok := T.(MaskedTensor); ok {
 			isMasked = isMasked || mt.IsMasked()
 		}
 	}
 
+	if axis, err = resolveAxis(axis, a.Dims()); err != nil {
+		return nil, err
+	}
 	var newShape Shape
 	if newShape, err = a.Shape().Concat(axis, ss...); err != nil {
 		return nil, errors.Wrap(err, "Unable to find new shape that results from concatenation")
@@ -286,6 +307,9 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	retVal := recycledDense(a.Dtype(), newShape, WithEngine(e))
 	if isMasked {
 		retVal.makeMask()
+	}
+	if newShape.TotalSize() == 0 {
+		return retVal, nil // there is nothing to copy
 	}
 
 	all := make([]DenseTensor, len(Ts)+1)

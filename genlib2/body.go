@@ -99,13 +99,8 @@ const (
 		{{.Range}}[i] = {{falseValue .Kind}}
 	}`
 
-	clampBody = `if {{.Range}}[i] < min {{if eq .Kind.String "float64"}}|| math.IsInf({{.Range}}[i], -1){{else if eq .Kind.String "float32"}}|| math32.IsInf({{.Range}}[i], -1){{end}}  {
-		{{.Range}}[i] = min
-		continue
-	}
-	if {{.Range}}[i] > max {{if eq .Kind.String "float64"}}|| math.IsInf({{.Range}}[i], 1){{else if eq .Kind.String "float32"}}|| math32.IsInf({{.Range}}[i], 1){{end}} {
-		{{.Range}}[i] = max
-	}
+	// if the limits are in the wrong order the result is the upper one, like in PyTorch. There are no branches that depend on the values
+	clampBody = `{{.Range}}[i] = min(max({{.Range}}[i], lower), upper)
 	`
 
 	ternaryIterSet = `{{.Range}}[k] = {{template "opDo" . -}}`

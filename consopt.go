@@ -66,7 +66,15 @@ func WithMask(x interface{}) ConsOpt {
 		}
 		switch tt := t.(type) {
 		case *Dense:
-			tt.MaskFromSlice(x)
+			if tt.array.Header.Raw != nil {
+				tt.MaskFromSlice(x)
+				return
+			}
+			// the number of elements isn't known yet, so New changes the length of the mask
+			if v := reflect.ValueOf(x); v.Kind() == reflect.Slice {
+				tt.mask = make([]bool, v.Len())
+				fillMask(tt.mask, x)
+			}
 		default:
 			panic("Unsupported Tensor type")
 		}
