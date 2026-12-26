@@ -12,6 +12,9 @@ import (
 // minSide is the number of rows and columns of the result from which multiply is faster than Gonum.
 const minSide = 8
 
+// minPanels is the number of products from which the loop in assembly is faster, although the matrices have to be copied for it.
+const minPanels = 256
+
 // Implementation is a BLAS that does everything with Gonum, except most products of real matrices and vectors.
 //
 // AMD64 does not have enough registers for the loops of this package, so they are slower than Gonum there. Use Default to get
@@ -20,6 +23,10 @@ type Implementation struct{ gonum.Implementation }
 
 // Sgemm calculates c = alpha * a * b + beta * c.
 func (g Implementation) Sgemm(tA, tB blas.Transpose, m, n, k int, alpha float32, a []float32, lda int, b []float32, ldb int, beta float32, c []float32, ldc int) {
+	if hasKernel && m > 0 && n > 0 && k > 0 && m*n*k >= minPanels && fits(tA, m, k, len(a), lda) && fits(tB, k, n, len(b), ldb) && fits(blas.NoTrans, m, n, len(c), ldc) {
+		multiplyPanels(m, n, k, alpha, panelSource{a, lda, tA != blas.NoTrans}, panelSource{b, ldb, tB != blas.NoTrans}, beta, c, ldc)
+		return
+	}
 	if !tryMultiply(tA, tB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc) {
 		g.Implementation.Sgemm(tA, tB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
 	}
