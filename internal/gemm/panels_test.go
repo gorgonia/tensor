@@ -4,6 +4,9 @@ import (
 	"math"
 	"math/rand"
 	"testing"
+
+	"gonum.org/v1/gonum/blas"
+	"gonum.org/v1/gonum/blas/gonum"
 )
 
 func randomFloats(r *rand.Rand, n int) []float32 {
@@ -58,5 +61,49 @@ func TestMultiplyPanels(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Sgemm has the same results as Gonum on both sides of the limits of usePanels.
+func TestSgemm_dispatch(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	random := func(n int) []float32 {
+		a := make([]float32, n)
+		for i := range a {
+			a[i] = float32(r.NormFloat64())
+		}
+		return a
+	}
+	used := make(map[bool]int)
+	for _, s := range [][3]int{{1, 1, 300}, {1, 100, 77}, {3, 40, 50}, {4, 8, 127}, {4, 8, 128}, {8, 8, 64}, {8, 11, 7}, {60, 11, 7}, {60, 11, 8},
+		{60, 12, 7}, {23, 256, 256}, {24, 256, 256}, {33, 25, 300}} {
+		m, n, k := s[0], s[1], s[2]
+		for _, tA := range []blas.Transpose{blas.NoTrans, blas.Trans} {
+			for _, tB := range []blas.Transpose{blas.NoTrans, blas.Trans} {
+				lda, ldb, ldc := k+2, n+1, n+3
+				rowsA, rowsB := m, k
+				if tA == blas.Trans {
+					lda, rowsA = m+2, k
+				}
+				if tB == blas.Trans {
+					ldb, rowsB = k+1, n
+				}
+				used[usePanels(tB != blas.NoTrans, m, n, k)]++
+				a, b, c := random(rowsA*lda), random(rowsB*ldb), random(m*ldc)
+				for _, f := range [][2]float32{{1, 0}, {1, 1}, {-0.5, 2}} {
+					want, got := append([]float32(nil), c...), append([]float32(nil), c...)
+					gonum.Implementation{}.Sgemm(tA, tB, m, n, k, f[0], a, lda, b, ldb, f[1], want, ldc)
+					Implementation{}.Sgemm(tA, tB, m, n, k, f[0], a, lda, b, ldb, f[1], got, ldc)
+					for i := range want {
+						if d := float64(want[i] - got[i]); math.Abs(d) > 1e-6*float64(k+10) {
+							t.Fatalf("%v, transposed %c %c, factors %v: element %d is %v, expected %v", s, tA, tB, f, i, got[i], want[i])
+						}
+					}
+				}
+			}
+		}
+	}
+	if hasKernel && (used[true] == 0 || used[false] == 0) {
+		t.Errorf("only one side of the limits was tested: %v", used)
 	}
 }
