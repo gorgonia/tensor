@@ -144,17 +144,6 @@ func (w *binaryWriter) w(x interface{}) {
 	if w.err != nil {
 		return
 	}
-
-	switch v := x.(type) { // int and uint have no fixed size
-	case int:
-		if x = int64(v); strconv.IntSize == 32 {
-			x = int32(v)
-		}
-	case uint:
-		if x = uint64(v); strconv.IntSize == 32 {
-			x = uint32(v)
-		}
-	}
 	w.err = binary.Write(w, binary.LittleEndian, x)
 	w.seq++
 }
@@ -181,30 +170,7 @@ func (r *binaryReader) Read(data interface{}) {
 	if r.bigEndian {
 		order = binary.BigEndian
 	}
-	switch v := data.(type) { // int and uint have no fixed size
-	case *int:
-		if strconv.IntSize == 32 {
-			var x int32
-			r.err = binary.Read(r.Reader, order, &x)
-			*v = int(x)
-		} else {
-			var x int64
-			r.err = binary.Read(r.Reader, order, &x)
-			*v = int(x)
-		}
-	case *uint:
-		if strconv.IntSize == 32 {
-			var x uint32
-			r.err = binary.Read(r.Reader, order, &x)
-			*v = uint(x)
-		} else {
-			var x uint64
-			r.err = binary.Read(r.Reader, order, &x)
-			*v = uint(x)
-		}
-	default:
-		r.err = binary.Read(r.Reader, order, data)
-	}
+	r.err = binary.Read(r.Reader, order, data)
 	r.seq++
 }
 
@@ -255,17 +221,10 @@ func (t *Dense) WriteNpy(w io.Writer) (err error) {
 	}
 	bw.w([]byte(header))
 
-	bw.seq = 0
-	fillval := t.FillValue()
-	t.forEachRowMajor(func(i int) {
-		if t.IsMasked() && t.mask[i] {
-			bw.w(fillval)
-		} else {
-			bw.w(t.Get(i))
-		}
-	})
-
-	return bw.Err()
+	if err = bw.Err(); err != nil {
+		return err
+	}
+	return t.writeElements(w)
 }
 
 // ReadNpy reads NumPy formatted files into a *Dense
@@ -345,86 +304,10 @@ func (t *Dense) readNpy(r io.Reader) (err error) {
 	}
 	t.makeArray(size)
 
-	switch t.t.Kind() {
-	case reflect.Bool:
-		data := t.Bools()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Int:
-		data := t.Ints()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Int8:
-		data := t.Int8s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Int16:
-		data := t.Int16s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Int32:
-		data := t.Int32s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Int64:
-		data := t.Int64s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Uint:
-		data := t.Uints()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Uint8:
-		data := t.Uint8s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Uint16:
-		data := t.Uint16s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Uint32:
-		data := t.Uint32s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Uint64:
-		data := t.Uint64s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Float32:
-		data := t.Float32s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Float64:
-		data := t.Float64s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Complex64:
-		data := t.Complex64s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	case reflect.Complex128:
-		data := t.Complex128s()
-		for i := 0; i < size; i++ {
-			br.Read(&data[i])
-		}
-	default:
-		return errors.Errorf("Unsupported Dtype in npy file: %v", t.t)
-	}
 	if err = br.Err(); err != nil {
+		return err
+	}
+	if err = t.readElements(r, br.bigEndian); err != nil {
 		return err
 	}
 
@@ -448,6 +331,10 @@ func (t *Dense) WriteCSV(w io.Writer, formats ...string) (err error) {
 	format := "%v"
 	if len(formats) > 0 {
 		format = formats[0]
+	}
+
+	if appendElement := t.numberFormatter(); appendElement != nil && format == "%v" {
+		return t.writeNumbersCSV(w, appendElement)
 	}
 
 	cw := csv.NewWriter(w)
@@ -807,11 +694,7 @@ func (t *Dense) FBEncode() ([]byte, error) {
 		return nil, err
 	}
 
-	fb.DenseStartDataVector(builder, len(data))
-	for i := len(data) - 1; i >= 0; i-- {
-		builder.PrependUint8(data[i])
-	}
-	databyte := builder.EndVector(len(data))
+	databyte := builder.CreateByteVector(data)
 
 	var mask flatbuffers.UOffsetT
 	if t.IsMasked() {

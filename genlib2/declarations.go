@@ -12,7 +12,7 @@ var arithSymbolTemplates = [...]string{
 	"*",
 	"/",
 	"{{mathPkg .}}Pow",
-	"{{if isFloatCmplx .}}{{mathPkg .}}Mod{{else}}%{{end}}",
+	"{{if isFloatCmplx .}}Mod{{short .}}{{else}}%{{end}}",
 }
 
 var cmpSymbolTemplates = [...]string{
@@ -31,11 +31,16 @@ var nonFloatConditionalUnarySymbolTemplates = [...]string{
 		{{.Range}}[{{.Index0}}] = -{{.Range}}[{{.Index0}}]
 	}{{end -}}`, // abs
 
-	`if {{.Range}}[{{.Index0}}] < 0 {
+	// the signs of floats are copied, because branches that depend on them are slow. Zeros and NaNs stay as they are
+	`{{if isFloat .Kind -}}
+	if v := {{.Range}}[{{.Index0}}]; v != 0 && v == v {
+		{{.Range}}[{{.Index0}}] = {{mathPkg .Kind}}Copysign(1, v)
+	} {{else -}}
+	if {{.Range}}[{{.Index0}}] < 0 {
 		{{.Range}}[{{.Index0}}] = -1
 	} else if {{.Range}}[{{.Index0}}] > 0 {
 		{{.Range}}[{{.Index0}}] = 1
-	}`, // sign
+	}{{end -}}`, // sign
 }
 
 var unconditionalNumUnarySymbolTemplates = [...]string{

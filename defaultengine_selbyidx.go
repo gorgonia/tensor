@@ -1,6 +1,8 @@
 package tensor
 
 import (
+	"reflect"
+
 	"github.com/pkg/errors"
 	"gorgonia.org/tensor/internal/storage"
 )
@@ -99,12 +101,18 @@ func (e StdEng) selectByIdx(axis int, indices []int, a, retVal DenseTensor) {
 	outer, inner := ProdInts(shape[:axis]), ProdInts(shape[axis+1:])
 	typ, src, dst := a.rtype(), a.hdr(), retVal.hdr()
 
+	if inner == 1 && selectElements(typ, dst, src, indices, outer, shape[axis]) {
+		return
+	}
+
 	var dstStart int
+	size := int(typ.Size())
+	copier := storage.NewCopier(typ)
 	for o := 0; o < outer; o++ {
 		start := o * shape[axis] * inner
 		for _, idx := range indices {
 			srcStart := start + idx*inner
-			storage.CopySliced(typ, dst, dstStart, dstStart+inner, src, srcStart, srcStart+inner)
+			copier.Copy(dst.Raw[dstStart*size:(dstStart+inner)*size], src.Raw[srcStart*size:(srcStart+inner)*size])
 			dstStart += inner
 		}
 	}
@@ -181,6 +189,10 @@ func (e StdEng) selectByIndicesB(axis int, indices []int, outGrad, retVal DenseT
 	outer, inner := ProdInts(shape[:axis]), ProdInts(shape[axis+1:])
 	typ, src, dst := retVal.rtype(), outGrad.hdr(), retVal.hdr()
 
+	if inner == 1 && addSelectedElements(typ, dst, src, indices, outer, shape[axis]) {
+		return nil
+	}
+
 	var srcStart int
 	for o := 0; o < outer; o++ {
 		start := o * shape[axis] * inner
@@ -193,4 +205,89 @@ func (e StdEng) selectByIndicesB(axis int, indices []int, outGrad, retVal DenseT
 		}
 	}
 	return nil
+}
+
+// selectElements selects single elements of each of the rows of src, which have the given size. It returns false if there
+// is no loop for the type.
+func selectElements(typ reflect.Type, dst, src *storage.Header, indices []int, rows, size int) bool {
+	if typ == String.Type {
+		selectFromRows(dst.Strings(), src.Strings(), indices, rows, size)
+		return true
+	}
+	if storage.HasPointers(typ) {
+		return false // the garbage collector has to know about copied pointers
+	}
+	switch typ.Size() {
+	case 1:
+		selectFromRows(dst.Uint8s(), src.Uint8s(), indices, rows, size)
+	case 2:
+		selectFromRows(dst.Uint16s(), src.Uint16s(), indices, rows, size)
+	case 4:
+		selectFromRows(dst.Uint32s(), src.Uint32s(), indices, rows, size)
+	case 8:
+		selectFromRows(dst.Uint64s(), src.Uint64s(), indices, rows, size)
+	case 16:
+		selectFromRows(dst.Complex128s(), src.Complex128s(), indices, rows, size)
+	default:
+		return false
+	}
+	return true
+}
+
+func selectFromRows[T any](dst, src []T, indices []int, rows, size int) {
+	n := len(indices)
+	for r := 0; r < rows; r++ {
+		to, from := dst[r*n:(r+1)*n], src[r*size:(r+1)*size]
+		for i, idx := range indices {
+			to[i] = from[idx]
+		}
+	}
+}
+
+// addSelectedElements is the reverse of selectElements: it adds the elements of src to the elements of dst that they were
+// selected from. The rows of dst have the given size. It returns false if there is no loop for the type.
+func addSelectedElements(typ reflect.Type, dst, src *storage.Header, indices []int, rows, size int) bool {
+	switch typ {
+	case Int.Type:
+		addToRows(dst.Ints(), src.Ints(), indices, rows, size)
+	case Int8.Type:
+		addToRows(dst.Int8s(), src.Int8s(), indices, rows, size)
+	case Int16.Type:
+		addToRows(dst.Int16s(), src.Int16s(), indices, rows, size)
+	case Int32.Type:
+		addToRows(dst.Int32s(), src.Int32s(), indices, rows, size)
+	case Int64.Type:
+		addToRows(dst.Int64s(), src.Int64s(), indices, rows, size)
+	case Uint.Type:
+		addToRows(dst.Uints(), src.Uints(), indices, rows, size)
+	case Uint8.Type:
+		addToRows(dst.Uint8s(), src.Uint8s(), indices, rows, size)
+	case Uint16.Type:
+		addToRows(dst.Uint16s(), src.Uint16s(), indices, rows, size)
+	case Uint32.Type:
+		addToRows(dst.Uint32s(), src.Uint32s(), indices, rows, size)
+	case Uint64.Type:
+		addToRows(dst.Uint64s(), src.Uint64s(), indices, rows, size)
+	case Float32.Type:
+		addToRows(dst.Float32s(), src.Float32s(), indices, rows, size)
+	case Float64.Type:
+		addToRows(dst.Float64s(), src.Float64s(), indices, rows, size)
+	case Complex64.Type:
+		addToRows(dst.Complex64s(), src.Complex64s(), indices, rows, size)
+	case Complex128.Type:
+		addToRows(dst.Complex128s(), src.Complex128s(), indices, rows, size)
+	default:
+		return false
+	}
+	return true
+}
+
+func addToRows[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64 | float32 | float64 | complex64 | complex128](dst, src []T, indices []int, rows, size int) {
+	n := len(indices)
+	for r := 0; r < rows; r++ {
+		to, from := dst[r*size:(r+1)*size], src[r*n:(r+1)*n]
+		for i, idx := range indices {
+			to[idx] += from[i]
+		}
+	}
 }

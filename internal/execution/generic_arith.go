@@ -84,5 +84,3 @@ func ModU8(a uint8, b uint8) uint8                  { return a % b }
 func ModU16(a uint16, b uint16) uint16              { return a % b }
 func ModU32(a uint32, b uint32) uint32              { return a % b }
 func ModU64(a uint64, b uint64) uint64              { return a % b }
-func ModF32(a float32, b float32) float32           { return math32.Mod(a, b) }
-func ModF64(a float64, b float64) float64           { return math.Mod(a, b) }

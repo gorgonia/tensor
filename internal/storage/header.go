@@ -51,11 +51,32 @@ func Make(t reflect.Type, n int) []byte {
 // CopyBytes copies values of type t from src to dst, and returns the number of bytes that were copied.
 // Both have to start at the start of a value.
 func CopyBytes(t reflect.Type, dst, src []byte) int {
-	if !HasPointers(t) {
+	return NewCopier(t).Copy(dst, src)
+}
+
+// Copier copies values of one type. It checks the type once, so it is faster than CopyBytes for many small copies.
+// It has to be created with NewCopier. The zero value panics, instead of hiding pointers from the garbage collector.
+type Copier struct {
+	t         reflect.Type
+	plainData bool // there are no pointers in the values
+}
+
+// NewCopier returns a Copier of values of type t.
+func NewCopier(t reflect.Type) Copier { return Copier{t: t, plainData: !HasPointers(t)} }
+
+// Copy does the same as CopyBytes.
+func (c Copier) Copy(dst, src []byte) int {
+	if c.plainData {
 		return copy(dst, src)
 	}
-	size := int(t.Size())
-	return size * reflect.Copy(typedSlice(t, dst), typedSlice(t, src))
+	if c.t == nil {
+		panic("Copier has no type. Create it with NewCopier")
+	}
+	return copyTyped(c.t, dst, src)
+}
+
+func copyTyped(t reflect.Type, dst, src []byte) int {
+	return int(t.Size()) * reflect.Copy(typedSlice(t, dst), typedSlice(t, src))
 }
 
 // typedSlice returns the values of type t that are in raw, as a slice.
@@ -92,10 +113,11 @@ func Fill(t reflect.Type, dst, src *Header) int {
 	srcBA := src.Raw
 	size := int(t.Size())
 	lenSrc := len(srcBA)
+	copier := NewCopier(t)
 
 	dstart := 0
 	for {
-		copied := CopyBytes(t, dstBA[dstart:], srcBA)
+		copied := copier.Copy(dstBA[dstart:], srcBA)
 		dstart += copied
 		if copied < lenSrc {
 			break
@@ -108,7 +130,7 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 	dstBA := dst.Raw
 	srcBA := src.Raw
 	size := int(t.Size())
-	hasPointers := HasPointers(t)
+	copier := NewCopier(t)
 
 	var idx, jdx, i, j, count int
 	var err error
@@ -127,12 +149,7 @@ func CopyIter(t reflect.Type, dst, src *Header, diter, siter Iterator) int {
 		}
 		i = idx * size
 		j = jdx * size
-		if hasPointers {
-			CopyBytes(t, dstBA[i:i+size], srcBA[j:j+size])
-		} else {
-			copy(dstBA[i:i+size], srcBA[j:j+size])
-		}
-		// dstBA[i : i+size] = srcBA[j : j+size]
+		copier.Copy(dstBA[i:i+size], srcBA[j:j+size])
 		count++
 	}
 	return count

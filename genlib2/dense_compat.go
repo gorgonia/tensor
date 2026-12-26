@@ -138,26 +138,6 @@ func convToFloat64s(t *Dense) (retVal []float64){
 	}
 }
 
-func convToFloat64(x interface{}) float64 {
-	switch xt := x.(type) {
-	{{range .Kinds -}}
-	{{if isNumber . -}}
-	case {{asType .}}:
-		{{if eq .String "float64 -"}}
-			return xt
-		{{else if eq .String "complex64" -}}
-			return float64(real(xt))
-		{{else if eq .String "complex128" -}}
-			return real(xt)
-		{{else -}}
-			return float64(xt)
-		{{end -}}
-	{{end -}}
-	{{end -}}
-	default:
-		panic("Cannot convert to float64")
-	}
-}
 `
 
 const compatRaw = `// FromMat64 converts a *"gonum/matrix/mat64".Dense into a *tensorf64.Tensor.
@@ -235,16 +215,11 @@ func ToMat64(t *Dense, opts ...FuncOpt) (retVal *mat.Dense, err error) {
 	case isRowMajor:
 		data = convToFloat64s(t)
 	default:
-		it := newFlatIterator(&t.AP)
-		var next int
-		for next, err = it.Next(); err == nil; next, err = it.Next() {
-			if err = handleNoOp(err); err != nil {
-				return
-			}
-			data = append(data, convToFloat64(t.Get(next)))
+		var flat DenseTensor
+		if flat, err = rowMajorScratch(t); err != nil {
+			return
 		}
-		err = nil
-		
+		data = convToFloat64s(flat.(*Dense))
 	}
 
 	retVal = mat.NewDense(r, c, data)

@@ -302,7 +302,9 @@ func SumU64(a []uint64) uint64 {
 }
 func SumF32(a []float32) float32 {
 	var retVal float32
-	a = a[:]
+	if len(a) >= minEightSums {
+		retVal, a = eightSums(a)
+	}
 	for _, v := range a {
 		retVal += v
 	}
@@ -310,7 +312,9 @@ func SumF32(a []float32) float32 {
 }
 func SumF64(a []float64) float64 {
 	var retVal float64
-	a = a[:]
+	if len(a) >= minEightSums {
+		retVal, a = eightSums(a)
+	}
 	for _, v := range a {
 		retVal += v
 	}
@@ -318,7 +322,9 @@ func SumF64(a []float64) float64 {
 }
 func SumC64(a []complex64) complex64 {
 	var retVal complex64
-	a = a[:]
+	if len(a) >= minEightSums {
+		retVal, a = eightSums(a)
+	}
 	for _, v := range a {
 		retVal += v
 	}
@@ -326,7 +332,9 @@ func SumC64(a []complex64) complex64 {
 }
 func SumC128(a []complex128) complex128 {
 	var retVal complex128
-	a = a[:]
+	if len(a) >= minEightSums {
+		retVal, a = eightSums(a)
+	}
 	for _, v := range a {
 		retVal += v
 	}

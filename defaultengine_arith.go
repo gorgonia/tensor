@@ -16,6 +16,9 @@ func (e StdEng) Add(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, true, e.Add, opts...)
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Add(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -86,6 +89,9 @@ func (e StdEng) Sub(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	}
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, true, e.Sub, opts...)
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sub(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -158,6 +164,9 @@ func (e StdEng) Mul(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, true, e.Mul, opts...)
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Mul(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -228,6 +237,9 @@ func (e StdEng) Div(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	}
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, false, e.Div, opts...)
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Div(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -301,6 +313,9 @@ func (e StdEng) Pow(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, false, e.Pow, opts...)
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Pow(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, true, opts...)
 
 	var reuse DenseTensor
@@ -371,6 +386,9 @@ func (e StdEng) Mod(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, err err
 	}
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, false, e.Mod, opts...)
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Mod(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, true, opts...)
 
@@ -449,6 +467,9 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.AddScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.AddScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -536,10 +557,15 @@ func (e StdEng) AddScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Add(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Add(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Add(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Add(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -562,6 +588,9 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.SubScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.SubScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -649,10 +678,15 @@ func (e StdEng) SubScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Sub(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Sub(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Sub(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Sub(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -675,6 +709,9 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, true, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.MulScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MulScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -762,10 +799,15 @@ func (e StdEng) MulScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Mul(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Mul(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Mul(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Mul(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -788,6 +830,9 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, leftTensor, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.DivScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.DivScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -882,10 +927,15 @@ func (e StdEng) DivScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Div(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Div(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Div(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Div(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -908,6 +958,12 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.PowScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if leftTensor && isTwo(s) {
+		return e.Square(t, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.PowScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -995,10 +1051,15 @@ func (e StdEng) PowScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Pow(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Pow(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Pow(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Pow(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)
@@ -1021,6 +1082,9 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		return sparseUnary(m, leftTensor, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.ModScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.ModScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -1115,10 +1179,15 @@ func (e StdEng) ModScalar(t Tensor, s interface{}, leftTensor bool, opts ...Func
 		retVal = a
 	default:
 		retVal = a.Clone().(Tensor)
-		if !leftTensor {
-			storage.Fill(typ, retVal.hdr(), dataA)
+		switch {
+		case leftTensor:
+			err = e.E.Mod(typ, retVal.hdr(), dataB)
+		case t.Shape().IsScalarEquiv():
+			storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+			err = e.E.Mod(typ, retVal.hdr(), dataB)
+		default:
+			err = e.E.Mod(typ, dataA, retVal.hdr())
 		}
-		err = e.E.Mod(typ, retVal.hdr(), dataB)
 	}
 	if newAlloc {
 		freeScalar(scalarHeader.Raw)

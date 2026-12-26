@@ -110,8 +110,8 @@ func BenchmarkDense_Argmax(b *testing.B) {
 	}
 }
 
-// The shapes have the same number of elements, but go from many short rows to a few long ones.
-var benchSoftMaxShapes = []Shape{{8192, 8}, {256, 256}, {8, 8192}}
+// The large shapes have the same number of elements, but go from many short rows to a few long ones.
+var benchSoftMaxShapes = []Shape{{32, 10}, {8192, 8}, {256, 256}, {8, 8192}}
 
 func BenchmarkDense_SoftMax(b *testing.B) {
 	for _, dt := range benchFloatTypes {

@@ -132,6 +132,7 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 
 	orig := a.hdr().Raw
 	it := newFlatIterator(transposeOrder(a.Info()))
+	copier := storage.NewCopier(rtype)
 	var j int
 	for i, err := it.Next(); err == nil; i, err = it.Next() {
 		srcStart := i * typeSize
@@ -139,8 +140,8 @@ func (e StdEng) denseTransposeArbitrary(a DenseTensor, expStrides []int) {
 		dstStart := j * typeSize
 		dstEnd := dstStart + typeSize
 
-		storage.CopyBytes(rtype, arbs[dstStart:dstEnd], orig[srcStart:srcEnd])
+		copier.Copy(arbs[dstStart:dstEnd], orig[srcStart:srcEnd])
 		j++
 	}
-	storage.CopyBytes(rtype, orig, arbs)
+	copier.Copy(orig, arbs)
 }

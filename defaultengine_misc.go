@@ -14,6 +14,9 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 			return e.Clamp(a, min, max, opts...)
 		}, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Clamp(a, min, max, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor

@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"unsafe"
 
 	"gorgonia.org/tensor/internal/storage"
 )
@@ -116,22 +117,10 @@ func ReturnTensor(t Tensor) {
 
 /* APLIST POOL */
 
-// Init function
-func init() {
-
-	for i := range intsPool {
-		size := i
-		intsPool[i].New = func() interface{} { return make([]int, size) }
-	}
-
-	// for i := range boolsPool {
-	// 	size := i
-	// 	boolsPool[i].New = func() interface{} { return make([]bool, size) }
-	// }
-}
-
 /* INTS POOL */
 
+// intsPool has pointers to the first elements of slices, grouped by size. Putting a slice in a sync.Pool allocates memory for its
+// header, so that would not be better than allocating a new slice.
 var intsPool [maxDims + 1]sync.Pool
 
 // var intsPool = make(chan []int, PoolSize)
@@ -158,12 +147,11 @@ func BorrowInts(size int) []int {
 	// 	ints := make([]int, size, 8)
 	// 	return ints
 	// }
-	retVal := intsPool[size].Get()
-	if retVal == nil {
-		return make([]int, size)
+	if p, ok := intsPool[size].Get().(*int); ok {
+		// log.Printf("Borrowing %p. Called by %v", p, string(debug.Stack()))
+		return unsafe.Slice(p, size)
 	}
-	// log.Printf("Borrowing %p. Called by %v", retVal, string(debug.Stack()))
-	return retVal.([]int)[:size]
+	return make([]int, size)
 }
 
 // ReturnInts returns a slice from the pool. USE WITH CAUTION.
@@ -178,7 +166,7 @@ func ReturnInts(is []int) {
 	// 	log.Printf("Called: %v", runtime.FuncForPC(pc).Name())
 	// }
 	size := cap(is)
-	if size > maxDims {
+	if size == 0 || size > maxDims {
 		return
 	}
 	is = is[:cap(is)]
@@ -190,7 +178,7 @@ func ReturnInts(is []int) {
 	// 	intsPool <- is
 	// }
 
-	intsPool[size].Put(is)
+	intsPool[size].Put(&is[0])
 }
 
 // BorrowBools borrows a slice of bools from the pool. USE WITH CAUTION.

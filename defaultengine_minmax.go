@@ -19,6 +19,9 @@ func (e StdEng) MinBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, false, e.MinBetween, opts...)
 	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MinBetween(a, b, opts...) })
+	}
 	a, b = preserveOperands(a, b, false, opts...)
 
 	var reuse DenseTensor
@@ -94,6 +97,9 @@ func (e StdEng) MaxBetween(a Tensor, b Tensor, opts ...FuncOpt) (retVal Tensor, 
 	}
 	if isSparse(a) || isSparse(b) {
 		return sparseBinary(a, b, false, e.MaxBetween, opts...)
+	}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MaxBetween(a, b, opts...) })
 	}
 	a, b = preserveOperands(a, b, false, opts...)
 
@@ -176,6 +182,9 @@ func (e StdEng) MinBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.MinBetweenScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MinBetweenScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 
@@ -289,6 +298,9 @@ func (e StdEng) MaxBetweenScalar(t Tensor, s interface{}, leftTensor bool, opts 
 		return sparseUnary(m, false, func(t Tensor, opts ...FuncOpt) (Tensor, error) {
 			return e.MaxBetweenScalar(t, s, leftTensor, opts...)
 		}, opts...)
+	}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.MaxBetweenScalar(t, s, leftTensor, opts...) })
 	}
 	t = preserveOperand(t, opts...)
 

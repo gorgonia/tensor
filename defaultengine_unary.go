@@ -15,6 +15,9 @@ func (e StdEng) Neg(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Neg, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Neg(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -90,6 +93,9 @@ func (e StdEng) Inv(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.Inv, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Inv(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -167,6 +173,9 @@ func (e StdEng) Square(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Square, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Square(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -242,6 +251,9 @@ func (e StdEng) Cube(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Cube, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Cube(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -319,6 +331,9 @@ func (e StdEng) Exp(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.Exp, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Exp(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -394,6 +409,9 @@ func (e StdEng) Tanh(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Tanh, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Tanh(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -471,6 +489,9 @@ func (e StdEng) Log(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.Log, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -546,6 +567,9 @@ func (e StdEng) Log2(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.Log2, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log2(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -623,6 +647,9 @@ func (e StdEng) Log10(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.Log10, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Log10(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -698,6 +725,9 @@ func (e StdEng) Sqrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Sqrt, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sqrt(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -775,6 +805,9 @@ func (e StdEng) Cbrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Cbrt, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Cbrt(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -850,6 +883,9 @@ func (e StdEng) InvSqrt(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, false, e.InvSqrt, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.InvSqrt(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -927,6 +963,9 @@ func (e StdEng) Abs(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Abs, opts...)
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Abs(a, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor
@@ -1002,6 +1041,9 @@ func (e StdEng) Sign(a Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	}
 	if m, ok := a.(*CS); ok {
 		return sparseUnary(m, true, e.Sign, opts...)
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Sign(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 

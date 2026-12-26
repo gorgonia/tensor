@@ -769,8 +769,22 @@ func VecModU64(a []uint64, b []uint64) (err error) {
 	return nil
 }
 
-func VecModF32(a []float32, b []float32) { vecf32.Mod(a, b) }
-func VecModF64(a []float64, b []float64) { vecf64.Mod(a, b) }
+func VecModF32(a []float32, b []float32) {
+	a = a[:]
+	b = b[:len(a)]
+	for i := range a {
+		a[i] = ModF32(a[i], b[i])
+	}
+}
+
+func VecModF64(a []float64, b []float64) {
+	a = a[:]
+	b = b[:len(a)]
+	for i := range a {
+		a[i] = ModF64(a[i], b[i])
+	}
+}
+
 func AddIncrI(a []int, b []int, incr []int) {
 	a = a[:]
 	b = b[:len(a)]
@@ -1570,8 +1584,24 @@ func ModIncrU64(a []uint64, b []uint64, incr []uint64) (err error) {
 	return nil
 }
 
-func ModIncrF32(a []float32, b []float32, incr []float32) { vecf32.IncrMod(a, b, incr) }
-func ModIncrF64(a []float64, b []float64, incr []float64) { vecf64.IncrMod(a, b, incr) }
+func ModIncrF32(a []float32, b []float32, incr []float32) {
+	a = a[:]
+	b = b[:len(a)]
+	incr = incr[:len(a)]
+	for i := range incr {
+		incr[i] += ModF32(a[i], b[i])
+	}
+}
+
+func ModIncrF64(a []float64, b []float64, incr []float64) {
+	a = a[:]
+	b = b[:len(a)]
+	incr = incr[:len(a)]
+	for i := range incr {
+		incr[i] += ModF64(a[i], b[i])
+	}
+}
+
 func AddIterI(a []int, b []int, ait Iterator, bit Iterator) (err error) {
 	var i, j int
 	var validi, validj bool
@@ -3174,7 +3204,7 @@ func ModIterF32(a []float32, b []float32, ait Iterator, bit Iterator) (err error
 			break
 		}
 		if validi && validj {
-			a[i] = math32.Mod(a[i], b[j])
+			a[i] = ModF32(a[i], b[j])
 		}
 	}
 	return
@@ -3193,7 +3223,7 @@ func ModIterF64(a []float64, b []float64, ait Iterator, bit Iterator) (err error
 			break
 		}
 		if validi && validj {
-			a[i] = math.Mod(a[i], b[j])
+			a[i] = ModF64(a[i], b[j])
 		}
 	}
 	return
@@ -5069,7 +5099,7 @@ func ModIterIncrF32(a []float32, b []float32, incr []float32, ait Iterator, bit 
 			break
 		}
 		if validi && validj && validk {
-			incr[k] += math32.Mod(a[i], b[j])
+			incr[k] += ModF32(a[i], b[j])
 		}
 	}
 	return
@@ -5092,7 +5122,7 @@ func ModIterIncrF64(a []float64, b []float64, incr []float64, ait Iterator, bit 
 			break
 		}
 		if validi && validj && validk {
-			incr[k] += math.Mod(a[i], b[j])
+			incr[k] += ModF64(a[i], b[j])
 		}
 	}
 	return
@@ -5930,7 +5960,7 @@ func ModRecvF32(a []float32, b []float32, recv []float32) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
 	for i := range recv {
-		recv[i] = math32.Mod(a[i], b[i])
+		recv[i] = ModF32(a[i], b[i])
 	}
 }
 
@@ -5938,6 +5968,6 @@ func ModRecvF64(a []float64, b []float64, recv []float64) {
 	a = a[:len(recv)]
 	b = b[:len(recv)]
 	for i := range recv {
-		recv[i] = math.Mod(a[i], b[i])
+		recv[i] = ModF64(a[i], b[i])
 	}
 }

@@ -698,6 +698,9 @@ func (t *Dense) Memset(x interface{}) error {
 		return errors.Errorf(inaccessibleData, t)
 	}
 	if t.IsMaterializable() {
+		if ok, err := fillRuns(t, func(run array) error { return run.Memset(x) }); ok {
+			return err
+		}
 		it := newFlatIterator(&t.AP)
 		return t.array.memsetIter(x, it)
 	}
@@ -765,6 +768,9 @@ func (t *Dense) Zero() {
 	}
 	if t.IsMaterializable() {
 		// the memory of a view can have elements that are not part of it
+		if ok, _ := fillRuns(t, func(run array) error { run.Zero(); return nil }); ok {
+			return
+		}
 		it := newFlatIterator(&t.AP)
 		if err := t.zeroIter(it); err != nil {
 			panic(err)

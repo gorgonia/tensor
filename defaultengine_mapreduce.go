@@ -83,8 +83,18 @@ func (e StdEng) Reduce(fn interface{}, a Tensor, axis int, defaultValue interfac
 	return e.OptimizedReduce(a, axis, fn, fn, fn, defaultValue, opts...)
 }
 
+// minReducedRun is the number of contiguous elements from which they are reduced together along the axes that are not the first
+// or last one.
+const minReducedRun = 8
+
 // OptimizedReduce is like Reduce, but with a function each for the first axis, the last axis, and the axes between them.
 func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, defaultValue interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
+	return e.reduceAxis(a, axis, firstFn, lastFn, defaultFn, defaultFn, defaultValue, opts...)
+}
+
+// reduceAxis is OptimizedReduce with another function for long runs of contiguous elements along the axes between the first
+// and the last one. runFn has to calculate the same as defaultFn, but it can be a function of slices.
+func (e StdEng) reduceAxis(a Tensor, axis int, firstFn, lastFn, defaultFn, runFn, defaultValue interface{}, opts ...FuncOpt) (retVal Tensor, err error) {
 	if !a.IsNativelyAccessible() {
 		return nil, errors.Errorf(inaccessibleData, a)
 	}
@@ -132,6 +142,19 @@ func (e StdEng) OptimizedReduce(a Tensor, axis int, firstFn, lastFn, defaultFn, 
 	case at.Dims() - 1:
 		err = e.E.ReduceLast(typ, dataA, dataResult, at.Shape()[axis], defaultValue, lastFn)
 	default:
+		// without long runs of elements, calling the function for each of them is faster
+		inner := ProdInts(at.Shape()[axis+1:])
+		if supportsUnaligned && inner >= minReducedRun {
+			size := at.Shape()[axis]
+			run := inner * int(typ.Size())
+			var from, to storage.Header
+			for i := 0; i < ProdInts(at.Shape()[:axis]) && err == nil; i++ {
+				from.Raw = dataA.Raw[i*size*run : (i+1)*size*run]
+				to.Raw = dataResult.Raw[i*run : (i+1)*run]
+				err = e.E.ReduceFirst(typ, &from, &to, inner, size, runFn)
+			}
+			break
+		}
 		err = e.E.ReduceDefault(typ, dataA, dataResult, at.Shape()[0], at.Shape()[axis], at.Strides()[0], at.Strides()[axis], result.Strides()[0], defaultFn)
 	}
 	if err != nil {
@@ -174,7 +197,7 @@ func (e StdEng) reduceMasked(op string, methods func(t reflect.Type) (interface{
 	for i, axis := range axes {
 		axis -= i // the axes before it are not there anymore
 		mask = replaceMasked(t, mask, axis, op == "Sum")
-		reduced, err := e.OptimizedReduce(t, axis, firstFn, lastFn, defaultFn, zero)
+		reduced, err := e.reduceAxis(t, axis, firstFn, lastFn, defaultFn, firstFn, zero)
 		if err != nil {
 			return nil, err
 		}
@@ -276,9 +299,7 @@ func reductionOperand(a Tensor) (DenseTensor, error) {
 	if at.DataOrder().IsRowMajor() && !at.RequiresIterator() && slices.Equal(at.Strides(), at.Shape().CalcStrides()) {
 		return at, nil
 	}
-	retVal := New(Of(a.Dtype()), WithShape(a.Shape().Clone()...))
-	storage.CopyIter(a.Dtype().Type, retVal.hdr(), at.hdr(), FlatIteratorFromDense(retVal), FlatIteratorFromDense(at))
-	return retVal, nil
+	return rowMajorScratch(at)
 }
 
 func (e StdEng) Sum(a Tensor, along ...int) (retVal Tensor, err error) {
@@ -360,7 +381,7 @@ func (e StdEng) reduce(
 		retVal = a
 		for i, axis := range axes {
 			axis -= i // the axes before it are not there anymore
-			if retVal, err = e.OptimizedReduce(retVal, axis, firstFn, lastFn, defaultFn, defaultVal); err != nil {
+			if retVal, err = e.reduceAxis(retVal, axis, firstFn, lastFn, defaultFn, firstFn, defaultVal); err != nil {
 				return
 			}
 		}
