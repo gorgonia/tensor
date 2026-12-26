@@ -1,6 +1,9 @@
 package tensor
 
-import "github.com/pkg/errors"
+import (
+	"github.com/pkg/errors"
+	"gorgonia.org/tensor/internal/storage"
+)
 
 func (e StdEng) Argmax(t Tensor, axis int) (retVal Tensor, err error) {
 
@@ -69,11 +72,8 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		t.Info().CloneTo(&newAP)
 	}
 
-	it := IteratorFromDense(t)
-	iteratorLoadAP(it, &newAP)
-
-	lastSize := it.Shape()[len(it.Shape())-1]
-	newShape := it.Shape().Clone()
+	newShape := newAP.Shape().Clone()
+	lastSize := newShape[len(newShape)-1]
 	newShape = newShape[:len(newShape)-1]
 
 	// cleanup
@@ -84,11 +84,13 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 
 	if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
 		mask := mt.Mask()
+		it := IteratorFromDense(t)
+		iteratorLoadAP(it, &newAP)
 		if indices, err = e.E.ArgmaxIterMasked(typ, dataA, mask, it, lastSize); err != nil {
 			return
 		}
 	} else {
-		if indices, err = e.E.ArgmaxIter(typ, dataA, it, lastSize); err != nil {
+		if indices, err = argOfRows(t, &newAP, func(row *storage.Header) int { return e.E.ArgmaxFlat(typ, row) }); err != nil {
 			return
 		}
 	}
@@ -163,11 +165,8 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		newAP = t.Info().Clone()
 	}
 
-	it := IteratorFromDense(t)
-	iteratorLoadAP(it, &newAP)
-
-	lastSize := it.Shape()[len(it.Shape())-1]
-	newShape := it.Shape().Clone()
+	newShape := newAP.Shape().Clone()
+	lastSize := newShape[len(newShape)-1]
 	newShape = newShape[:len(newShape)-1]
 
 	// cleanup
@@ -178,14 +177,44 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 
 	if mt, ok := t.(MaskedTensor); ok && mt.IsMasked() {
 		mask := mt.Mask()
+		it := IteratorFromDense(t)
+		iteratorLoadAP(it, &newAP)
 		if indices, err = e.E.ArgminIterMasked(typ, dataA, mask, it, lastSize); err != nil {
 			return
 		}
 	} else {
-		if indices, err = e.E.ArgminIter(typ, dataA, it, lastSize); err != nil {
+		if indices, err = argOfRows(t, &newAP, func(row *storage.Header) int { return e.E.ArgminFlat(typ, row) }); err != nil {
 			return
 		}
 	}
 
 	return New(WithShape(newShape...), WithBacking(indices)), nil
+}
+
+// argOfRows calls fn with every row of t, in the layout described by ap, and returns the results. The rows are copied to
+// contiguous memory first if they are not in it.
+func argOfRows(t DenseTensor, ap *AP, fn func(row *storage.Header) int) (indices []int, err error) {
+	rows := &Dense{array: *t.arrPtr(), e: StdEng{}, oe: StdEng{}}
+	ap.CloneTo(&rows.AP)
+	flat := DenseTensor(rows)
+	if !isRowMajor(flat) {
+		if flat, err = rowMajorScratch(rows); err != nil {
+			return nil, err
+		}
+	}
+
+	shape := ap.Shape()
+	size := shape[len(shape)-1] * int(t.rtype().Size())
+	indices = make([]int, shape[:len(shape)-1].TotalSize())
+	raw := flat.hdr().Raw
+	var row storage.Header
+	for i := range indices {
+		row.Raw = raw[i*size : (i+1)*size]
+		index := fn(&row)
+		if index == -1 {
+			return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
+		}
+		indices[i] = index
+	}
+	return indices, nil
 }

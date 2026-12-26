@@ -42,6 +42,11 @@ const minmaxPrepRaw = `var safe, incr bool
 const prepVVRaw = `if err = binaryCheck(a, b, {{.TypeClassCheck | lower}}Types); err != nil {
 		return nil, errors.Wrapf(err, "{{.Name}} failed")
 	}
+	{{if not (eq .Name "Gt" "Gte" "Lt" "Lte" "Eq" "Ne") -}}
+	if dest, incr := slowResult(opts, a, b); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.{{.Name}}(a, b, opts...) })
+	}
+	{{end -}}
 	a, b = preserveOperands(a, b, {{eq .TypeClassCheck "Number"}}, opts...)
 
 	var reuse DenseTensor
@@ -69,6 +74,16 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 	if err = scalarDtypeCheck(t, s); err != nil {
 		return nil, errors.Wrap(err, "{{.Name}} failed")
 	}
+	{{if eq .Name "Pow" -}}
+	if leftTensor && isTwo(s) {
+		return e.Square(t, opts...)
+	}
+	{{end -}}
+	{{if not (eq .Name "Gt" "Gte" "Lt" "Lte" "Eq" "Ne") -}}
+	if dest, incr := slowResult(opts, t); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.{{.Name}}Scalar(t, s, leftTensor, opts...) })
+	}
+	{{end -}}
 	t = preserveOperand(t, opts...)
 
 	var reuse DenseTensor
@@ -109,6 +124,9 @@ const prepMixedRaw = `if err = unaryCheck(t, {{.TypeClassCheck | lower}}Types); 
 const prepUnaryRaw = `if err = unaryCheck(a, {{.TypeClassCheck | lower}}Types); err != nil {
 		err = errors.Wrapf(err, "{{.Name}} failed")
 		return
+	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.{{.Name}}(a, opts...) })
 	}
 	a = preserveOperand(a, opts...)
 
@@ -226,10 +244,15 @@ const agg2BodyRaw = `if useIter {
 			err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
 		{{else -}}
 			retVal = a.Clone().(Tensor)
-			if !leftTensor {
-				storage.Fill(typ, retVal.hdr(), dataA)
+			switch {
+			case leftTensor:
+				err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
+			case t.Shape().IsScalarEquiv():
+				storage.Fill(typ, retVal.hdr(), dataA) // the result of two single elements is written to the first one
+				err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
+			default:
+				err = e.E.{{.Name}}(typ, dataA, retVal.hdr())
 			}
-			err = e.E.{{.Name}}(typ, retVal.hdr(), dataB)
 		{{end -}}
 	}
 	{{if not .VV -}}

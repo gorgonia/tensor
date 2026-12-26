@@ -540,110 +540,128 @@ func (a array) Eq(other interface{}) bool {
 
 		switch a.t.Kind() {
 		case reflect.Bool:
+			b := oa.Bools()
 			for i, v := range a.Bools() {
-				if oa.GetB(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Int:
+			b := oa.Ints()
 			for i, v := range a.Ints() {
-				if oa.GetI(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Int8:
+			b := oa.Int8s()
 			for i, v := range a.Int8s() {
-				if oa.GetI8(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Int16:
+			b := oa.Int16s()
 			for i, v := range a.Int16s() {
-				if oa.GetI16(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Int32:
+			b := oa.Int32s()
 			for i, v := range a.Int32s() {
-				if oa.GetI32(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Int64:
+			b := oa.Int64s()
 			for i, v := range a.Int64s() {
-				if oa.GetI64(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uint:
+			b := oa.Uints()
 			for i, v := range a.Uints() {
-				if oa.GetU(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uint8:
+			b := oa.Uint8s()
 			for i, v := range a.Uint8s() {
-				if oa.GetU8(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uint16:
+			b := oa.Uint16s()
 			for i, v := range a.Uint16s() {
-				if oa.GetU16(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uint32:
+			b := oa.Uint32s()
 			for i, v := range a.Uint32s() {
-				if oa.GetU32(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uint64:
+			b := oa.Uint64s()
 			for i, v := range a.Uint64s() {
-				if oa.GetU64(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Uintptr:
+			b := oa.Uintptrs()
 			for i, v := range a.Uintptrs() {
-				if oa.GetUintptr(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Float32:
+			b := oa.Float32s()
 			for i, v := range a.Float32s() {
-				if oa.GetF32(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Float64:
+			b := oa.Float64s()
 			for i, v := range a.Float64s() {
-				if oa.GetF64(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Complex64:
+			b := oa.Complex64s()
 			for i, v := range a.Complex64s() {
-				if oa.GetC64(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.Complex128:
+			b := oa.Complex128s()
 			for i, v := range a.Complex128s() {
-				if oa.GetC128(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.String:
+			b := oa.Strings()
 			for i, v := range a.Strings() {
-				if oa.GetStr(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}
 		case reflect.UnsafePointer:
+			b := oa.UnsafePointers()
 			for i, v := range a.UnsafePointers() {
-				if oa.GetUnsafePointer(i) != v {
+				if b[i] != v {
 					return false
 				}
 			}

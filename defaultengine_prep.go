@@ -134,16 +134,19 @@ func resultMemory(a Tensor, opts ...FuncOpt) (dest DenseTensor, copied bool) {
 // preserveOperand returns the tensor to read the only tensor operand of an operation from. It is a, unless writing the
 // result would destroy elements of a before they are read. In that case, it is a copy of a.
 func preserveOperand(a Tensor, opts ...FuncOpt) Tensor {
-	dest, _ := resultMemory(a, opts...)
-	return preserveFrom(dest, a)
+	dest, copied := resultMemory(a, opts...)
+	a = preserveFrom(dest, a)
+	packOperands(dest, copied, &a)
+	return a
 }
 
 // preserveOperands is the equivalent of preserveOperand for the operands of a binary operation.
 //
 // elementwise indicates that when no iterators are needed, the operation reads both operands and writes the result
 // one element at a time, instead of copying a to the reuse tensor first.
-func preserveOperands(a, b Tensor, elementwise bool, opts ...FuncOpt) (Tensor, Tensor) {
+func preserveOperands(a, b Tensor, elementwise bool, opts ...FuncOpt) (retA, retB Tensor) {
 	dest, copied := resultMemory(a, opts...)
+	defer func() { packOperands(dest, copied, &retA, &retB) }()
 	if dest == nil {
 		return a, b
 	}
@@ -393,4 +396,115 @@ func (e StdEng) addToIncr(incr DenseTensor, result Tensor, err error) (Tensor, e
 	}
 	ReturnTensor(result)
 	return retVal, err
+}
+
+// minPacked is the number of elements from which it is faster to copy an operand than to iterate on it.
+const minPacked = 128
+
+// packOperands replaces the operands that are not in contiguous memory, or not in the same order as the others, with copies
+// that are. An iterator takes about ten times longer for each element than an operation, and copying them does not need one.
+//
+// dest is where the result is written to, or nil if it is a new tensor. If toReuse is true, dest is a reuse tensor, which
+// gets the data order of the first operand.
+func packOperands(dest DenseTensor, toReuse bool, operands ...*Tensor) {
+	order := (*operands[0]).DataOrder()
+	if dest != nil {
+		if dest.RequiresIterator() {
+			return // an iterator is needed anyway
+		}
+		if !toReuse {
+			order = dest.DataOrder()
+		}
+	}
+	for _, operand := range operands {
+		t, ok := (*operand).(*Dense)
+		if !ok || t.IsMasked() || !t.IsNativelyAccessible() || t.Shape().TotalSize() < minPacked {
+			return
+		}
+		if DenseTensor(t) == dest && t.RequiresIterator() {
+			return
+		}
+	}
+	for _, operand := range operands {
+		t := (*operand).(*Dense)
+		if !t.RequiresIterator() && t.DataOrder().HasSameOrder(order) {
+			continue
+		}
+		opts := []ConsOpt{Of(t.t), WithShape(t.Shape().Clone()...)} // other engines may not be able to allocate
+		if order.IsColMajor() {
+			opts = append(opts, AsFortran(nil))
+		}
+		packed := New(opts...)
+		if _, err := copyDenseIter(packed, t, nil, nil); err != nil {
+			return // the operation can still iterate on the operand
+		}
+		packed.e, packed.oe = t.e, t.oe
+		*operand = packed
+	}
+}
+
+// slowResult returns the tensor that the result of an operation will be written to, if that is faster by calculating the
+// result in contiguous memory first: an iterator is needed to write to it, and it has enough elements. incr is true if the
+// result is added to it. Tensors with masks always need iterators.
+func slowResult(opts []FuncOpt, operands ...Tensor) (dest *Dense, incr bool) {
+	if len(opts) == 0 {
+		return nil, false
+	}
+	fo := ParseFuncOpts(opts...)
+	reuse, incr := fo.IncrReuse()
+	safe := fo.Safe()
+	returnOpOpt(fo)
+
+	var ok bool
+	switch {
+	case reuse != nil:
+		dest, ok = reuse.(*Dense)
+	case !safe:
+		dest, ok = operands[0].(*Dense)
+	}
+	if !ok || !dest.RequiresIterator() || dest.IsMasked() || !dest.IsNativelyAccessible() || dest.Shape().TotalSize() < minPacked {
+		return nil, false
+	}
+	for _, operand := range operands {
+		t, ok := operand.(*Dense)
+		if !ok || t.IsMasked() || !t.IsNativelyAccessible() || t.t != dest.t || !t.Shape().Eq(dest.Shape()) {
+			return nil, false
+		}
+	}
+	return dest, incr
+}
+
+// writeTo writes the result of op to dest, or adds it to dest if incr is true. op has to allocate its result if it is called
+// without options.
+func writeTo(dest *Dense, incr bool, op func(opts ...FuncOpt) (Tensor, error)) (Tensor, error) {
+	var opts []FuncOpt
+	if incr {
+		sum := New(Of(dest.t), WithShape(dest.Shape().Clone()...))
+		if _, err := copyDenseIter(sum, dest, nil, nil); err != nil {
+			return nil, err
+		}
+		opts = append(opts, WithIncr(sum))
+	}
+	result, err := op(opts...)
+	if result == nil {
+		return nil, err
+	}
+	if result.Dtype() != dest.t {
+		return nil, errors.Errorf(dtypeMismatch, dest.t, result.Dtype())
+	}
+	if _, copyErr := copyDenseIter(dest, result.(DenseTensor), nil, nil); err == nil {
+		err = copyErr
+	}
+	return dest, err
+}
+
+// isTwo returns true if x is the number 2 as a float.
+func isTwo(x interface{}) bool {
+	switch v := x.(type) {
+	case float32:
+		return v == 2
+	case float64:
+		return v == 2
+	}
+	return false
 }

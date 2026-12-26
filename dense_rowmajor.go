@@ -90,3 +90,16 @@ func rowMajorOperand(t Tensor, dest DenseTensor) (DenseTensor, error) {
 	}
 	return rowMajorCopy(d)
 }
+
+// rowMajorScratch is rowMajorCopy for a copy that is only read during an operation. It is always in memory of the standard
+// engine, because other engines may not be able to allocate any.
+func rowMajorScratch(t DenseTensor) (DenseTensor, error) {
+	td, err := assertDense(t)
+	if err != nil {
+		return nil, err
+	}
+	src := &Dense{AP: td.AP, array: td.array, e: StdEng{}, oe: StdEng{}}
+	// without what it was before a transpose, only this tells that the elements may be in any order
+	src.o = MakeDataOrder(src.o, NonContiguous)
+	return rowMajorCopy(src)
+}

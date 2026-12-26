@@ -41,6 +41,9 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 	if !ok || !dap.shape.Eq(sap.shape) {
 		return 0, false
 	}
+	if len(dap.shape) != len(sap.shape) {
+		return 0, false // a vector is equal to a matrix with one row or one column
+	}
 	// copying runs is only the same as copying element by element if the memory is disjoint
 	if overlaps(dst, src) {
 		return 0, false
@@ -119,8 +122,9 @@ func copyDenseStrided(dst, src DenseTensor, diter, siter Iterator) (copied int, 
 func copyRuns(typ reflect.Type, dst, src []byte, dap, sap *AP) (copied int) {
 	size := int(typ.Size())
 	run := dap.shape[len(dap.shape)-1]
+	copier := storage.NewCopier(typ)
 	eachRun(dap, sap, func(d, s int) {
-		storage.CopyBytes(typ, dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
+		copier.Copy(dst[d*size:(d+run)*size], src[s*size:(s+run)*size])
 		copied += run
 	})
 	return copied
@@ -151,6 +155,34 @@ func eachRun(dap, sap *AP, fn func(d, s int)) {
 			return
 		}
 	}
+}
+
+// minFilledRun is the number of contiguous elements from which they are filled together.
+const minFilledRun = 8
+
+// fillRuns calls fill with every run of contiguous elements of t, in any order. It returns false without calling it if the
+// runs are too short.
+func fillRuns(t *Dense, fill func(run array) error) (ok bool, err error) {
+	shape, strides := t.Shape(), t.Strides()
+	if len(shape) < 2 || len(strides) != len(shape) || shape.TotalSize() == 0 {
+		return false, nil
+	}
+	// the axis with the runs has to be the last one
+	ap := AP{shape: append(Shape(nil), shape...), strides: append([]int(nil), strides...)}
+	last := len(shape) - 1
+	for i, stride := range strides {
+		if stride == 1 && shape[i] >= minFilledRun {
+			ap.shape[i], ap.shape[last] = ap.shape[last], ap.shape[i]
+			ap.strides[i], ap.strides[last] = ap.strides[last], ap.strides[i]
+			eachRun(&ap, &ap, func(start, _ int) {
+				if err == nil {
+					err = fill(t.array.slice(start, start+shape[i]))
+				}
+			})
+			return true, err
+		}
+	}
+	return false, nil
 }
 
 // transposeOrder returns the access pattern that visits the elements of a transposed tensor in the order that they have

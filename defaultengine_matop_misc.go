@@ -1,6 +1,8 @@
 package tensor
 
 import (
+	"reflect"
+
 	"github.com/pkg/errors"
 	"gorgonia.org/tensor/internal/storage"
 )
@@ -153,9 +155,12 @@ func (e StdEng) repeatOperands(t DenseTensor, d *Dense) (src DenseTensor, dest *
 func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, stride, newStride int, repeats []int) error {
 	sarr := src.arr()
 	darr := dest.arr()
-	typ := sarr.t.Type
-	hasPointers := storage.HasPointers(typ)
+	if stride == 1 && repeatElements(darr, sarr, outers, repeats) {
+		return nil
+	}
 
+	typ := sarr.t.Type
+	copier := storage.NewCopier(typ)
 	var destStart, srcStart int
 	for i := 0; i < outers; i++ {
 		// faster shortcut for common case.
@@ -209,11 +214,7 @@ func (e StdEng) fastCopyDenseRepeat(src DenseTensor, dest *Dense, outers, size, 
 
 				// finally we copy things.
 				for i := 0; i < len(dRange); i += len(sRange) {
-					if hasPointers {
-						storage.CopyBytes(typ, dRange[i:], sRange)
-					} else {
-						copy(dRange[i:], sRange)
-					}
+					copier.Copy(dRange[i:], sRange)
 				}
 				srcStart += stride
 				destStart += tmp
@@ -291,70 +292,13 @@ func (e StdEng) denseConcat(a DenseTensor, axis int, Ts []DenseTensor) (DenseTen
 	all[0] = a
 	copy(all[1:], Ts)
 
-	// TODO: OPIMIZATION
-	// When (axis == 0 && a is row major and all others is row major) || (axis == last axis of A && all tensors are colmajor)
-	// just flat copy
-	//
-
-	// isOuter  is true when the axis is the outermost axis
-	// isInner is true when the axis is the inner most axis
-	isOuter := axis == 0
-	isInner := axis == (a.Shape().Dims() - 1)
-
-	// special case
-	var start, end int
+	// every tensor is copied to its part of the result along the axis
+	start := 0
 	for _, T := range all {
-		end += T.Shape()[axis]
-		slices := make([]Slice, axis+1)
-		slices[axis] = makeRS(start, end)
-
-		var v *Dense
-		if v, err = sliceDense(retVal, slices...); err != nil {
-			return nil, errors.Wrap(err, "Unable to slice DenseTensor while performing denseConcat")
+		if err = e.copyToPart(retVal, start*retVal.strides[axis], T.Shape(), retVal.strides, T); err != nil {
+			return nil, errors.Wrap(err, "Unable to concatenate")
 		}
-
-		// keep dims after slicing
-		switch {
-		case v.IsVector() && T.IsMatrix() && axis == 0:
-			v.reshape(v.shape[0], 1)
-		case T.IsRowVec() && axis == 0:
-			T.reshape(T.Shape()[1])
-		case v.Shape().IsScalarEquiv() && T.Shape().IsScalarEquiv():
-			copyArray(v.arrPtr(), T.arrPtr())
-			if mt, ok := T.(MaskedTensor); ok && mt.IsMasked() {
-				copy(v.mask, mt.Mask())
-			}
-			start = end
-			continue
-		default:
-			diff := retVal.Shape().Dims() - v.Shape().Dims()
-			if diff > 0 && isOuter {
-				newShape := make(Shape, v.Shape().Dims()+diff)
-				for i := 0; i < diff; i++ {
-					newShape[i] = 1
-				}
-				copy(newShape[diff:], v.Shape())
-				v.reshape(newShape...)
-			} else if diff > 0 && isInner {
-				newShape := v.Shape().Clone()
-				newStrides := v.strides
-				for i := 0; i < diff; i++ {
-					newShape = append(newShape, 1)
-					newStrides = append(newStrides, 1)
-				}
-				v.shape = newShape
-				v.strides = newStrides
-			} else if T.Shape()[axis] == 1 {
-				if err := v.unsqueeze(axis); err != nil {
-					return nil, errors.Wrapf(err, "Unable to keep dims after slicing a shape %v on axis %d where the size is 1", T.Shape(), axis)
-				}
-			}
-		}
-
-		if err = assignArray(v, T); err != nil {
-			return nil, errors.Wrap(err, "Unable to assignArray in denseConcat")
-		}
-		start = end
+		start += T.Shape()[axis]
 	}
 
 	return retVal, nil
@@ -407,4 +351,73 @@ func (e StdEng) Diag(t Tensor) (retVal Tensor, err error) {
 		result.SetMask(mask)
 	}
 	return result, nil
+}
+
+// repeatElements repeats single elements: the i-th element of each of the rows in src is written repeats[i] times to dst.
+// It returns false without writing anything if there is no loop for the type.
+func repeatElements(dst, src array, rows int, repeats []int) bool {
+	if src.t.Kind() == reflect.String {
+		repeatEach(dst.Strings(), src.Strings(), rows, repeats)
+		return true
+	}
+	if storage.HasPointers(src.t.Type) {
+		return false // the loops do not copy pointers in a way that the garbage collector sees
+	}
+	switch src.t.Size() {
+	case 1:
+		repeatEach(dst.Uint8s(), src.Uint8s(), rows, repeats)
+	case 2:
+		repeatEach(dst.Uint16s(), src.Uint16s(), rows, repeats)
+	case 4:
+		repeatEach(dst.Uint32s(), src.Uint32s(), rows, repeats)
+	case 8:
+		repeatEach(dst.Uint64s(), src.Uint64s(), rows, repeats)
+	case 16:
+		if src.t.Kind() != reflect.Complex128 {
+			return false
+		}
+		repeatEach(dst.Complex128s(), src.Complex128s(), rows, repeats)
+	default:
+		return false
+	}
+	return true
+}
+
+func repeatEach[T any](dst, src []T, rows int, repeats []int) {
+	if allTwo(repeats) {
+		repeatTwice(dst, src[:rows*len(repeats)])
+		return
+	}
+	for ; rows > 0; rows-- {
+		for i, x := range src[:len(repeats)] {
+			run := dst[:repeats[i]]
+			for j := range run {
+				run[j] = x
+			}
+			dst = dst[len(run):]
+		}
+		src = src[len(repeats):]
+	}
+}
+
+func allTwo(repeats []int) bool {
+	for _, n := range repeats {
+		if n != 2 {
+			return false
+		}
+	}
+	return true
+}
+
+// repeatTwice is repeatEach for two copies of each element, like when images are enlarged.
+func repeatTwice[T any](dst, src []T) {
+	for len(src) >= 4 && len(dst) >= 8 {
+		a, b, c, d := src[0], src[1], src[2], src[3]
+		dst[0], dst[1], dst[2], dst[3] = a, a, b, b
+		dst[4], dst[5], dst[6], dst[7] = c, c, d, d
+		src, dst = src[4:], dst[8:]
+	}
+	for i, x := range src {
+		dst[2*i], dst[2*i+1] = x, x
+	}
 }

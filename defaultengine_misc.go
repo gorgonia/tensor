@@ -9,6 +9,9 @@ func (e StdEng) Clamp(a Tensor, min, max interface{}, opts ...FuncOpt) (retVal T
 	if err = unaryCheck(a, nonComplexNumberTypes); err != nil {
 		return nil, errors.Wrap(err, "Clamp failed")
 	}
+	if dest, incr := slowResult(opts, a); dest != nil {
+		return writeTo(dest, incr, func(opts ...FuncOpt) (Tensor, error) { return e.Clamp(a, min, max, opts...) })
+	}
 	a = preserveOperand(a, opts...)
 
 	var reuse DenseTensor

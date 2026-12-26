@@ -40,7 +40,13 @@ const genericReduceRaw = `func Reduce{{short .}}(f func(a, b {{asType .}}) {{asT
 
 const genericSumRaw = `func Sum{{short .}}(a []{{asType .}}) {{asType .}}{ 
 	var retVal {{asType .}}
+	{{if isFloatCmplx . -}}
+	if len(a) >= minEightSums {
+		retVal, a = eightSums(a)
+	}
+	{{else -}}
 	a = a[:len(a)]
+	{{end -}}
 	for _, v := range a {
 		retVal += v
 	}
