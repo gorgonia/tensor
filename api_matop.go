@@ -55,6 +55,9 @@ func T(t Tensor, axes ...int) (retVal Tensor, err error) {
 func Transpose(t Tensor, axes ...int) (retVal Tensor, err error) {
 	switch tt := t.(type) {
 	case *Dense:
+		if ret, ok := transposeDirect(tt, axes); ok {
+			return ret, nil
+		}
 		var ret *Dense
 		if ret, err = tt.SafeT(axes...); err != nil {
 			return
