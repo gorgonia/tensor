@@ -13,8 +13,8 @@ require (
 	github.com/stretchr/testify v1.12.1
 	go4.org/unsafe/assume-no-moving-gc v0.0.0-20231121144256-b99613f794b6
 	gonum.org/v1/gonum v0.18.0
-	gorgonia.org/vecf32 v0.9.0
-	gorgonia.org/vecf64 v0.9.0
+	gorgonia.org/vecf32 v0.9.1-0.20261228221526-90d41cb39c88
+	gorgonia.org/vecf64 v0.9.1-0.20261228220846-cd898527cadd
 )
 
 require (
