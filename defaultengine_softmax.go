@@ -208,10 +208,18 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 // minRowsChunk is the number of elements that make it worth to start another goroutine.
 const minRowsChunk = 1024
 
+// minRowsChunkNEON is the higher per-goroutine element threshold used when the
+// ARM64 NEON SoftMax fast path is active (~10x faster per element than scalar).
+const minRowsChunkNEON = 16384
+
 // forEachRow calls fn with the index of each row. The rows are split in chunks that are processed concurrently, unless
 // there are too few elements for that.
 func forEachRow(rows, rowSize int, fn func(row int)) {
-	chunks := MinInt(runtime.GOMAXPROCS(0), MinInt(rows, rows*rowSize/minRowsChunk))
+	forEachRowThreshold(rows, rowSize, minRowsChunk, fn)
+}
+
+func forEachRowThreshold(rows, rowSize, minChunk int, fn func(row int)) {
+	chunks := MinInt(runtime.GOMAXPROCS(0), MinInt(rows, rows*rowSize/minChunk))
 	if chunks <= 1 {
 		for row := 0; row < rows; row++ {
 			fn(row)
@@ -244,7 +252,11 @@ func (e StdEng) softMaxLastDimF64(output Tensor, x Tensor, axis int, logSoftMax 
 		outerSize *= xShape[i]
 	}
 
-	forEachRow(outerSize, dimSize, func(ii int) {
+	threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 		maxInput := xArr[ii*dimSize]
 		for j := 1; j < dimSize; j++ {
 			i := ii*dimSize + j
@@ -301,7 +313,11 @@ func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, log
 	}
 
 	if logSoftMax {
-		forEachRow(outerSize, dimSize, func(ii int) {
+		threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			sum := gradArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -317,7 +333,11 @@ func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, log
 		})
 
 	} else {
-		forEachRow(outerSize, dimSize, func(ii int) {
+		threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			var sum float64
 			for j := 0; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -459,10 +479,18 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 		outerSize *= xShape[i]
 	}
 
-	forEachRow(outerSize, dimSize, func(ii int) {
-		maxInput := xArr[ii*dimSize]
+	threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+		off := ii * dimSize
+		if !logSoftMax && softMaxLastDimRowF32(outputArr[off:off+dimSize], xArr[off:off+dimSize]) {
+			return
+		}
+		maxInput := xArr[off]
 		for j := 1; j < dimSize; j++ {
-			i := ii*dimSize + j
+			i := off + j
 
 			if xArr[i] > maxInput {
 				maxInput = xArr[i]
@@ -471,7 +499,7 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 
 		sumExp := float32(0.0)
 		for j := 0; j < dimSize; j++ {
-			i := ii*dimSize + j
+			i := off + j
 			z := xArr[i] - maxInput
 			exp := math32.Exp(z)
 
@@ -491,7 +519,7 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 		}
 
 		for j := 0; j < dimSize; j++ {
-			i := ii*dimSize + j
+			i := off + j
 
 			if logSoftMax {
 				outputArr[i] -= sumExp
@@ -516,7 +544,11 @@ func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, log
 	}
 
 	if logSoftMax {
-		forEachRow(outerSize, dimSize, func(ii int) {
+		threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			sum := gradArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -531,7 +563,11 @@ func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, log
 			}
 		})
 	} else {
-		forEachRow(outerSize, dimSize, func(ii int) {
+		threshold := minRowsChunk
+	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
+		threshold = minRowsChunkNEON
+	}
+	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			var sum float32
 			for j := 0; j < dimSize; j++ {
 				i := ii*dimSize + j
