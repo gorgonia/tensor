@@ -12,20 +12,6 @@ import (
 // minSide is the number of rows and columns of the result from which multiply is faster than Gonum.
 const minSide = 8
 
-// usePanels returns whether the loop in assembly is faster, although the matrices have to be copied for it. It calculates blocks of
-// mr×nr elements, so it is not if there are too few of them. The limits were measured on an Apple M5.
-func usePanels(transB bool, m, n, k int) bool {
-	switch {
-	case !hasKernel || m < 4 || m*n < 32 || m*n*k < 4096:
-		return false
-	case n < nr && k < 8:
-		return false
-	case transB && m < 3*mr && n*k >= 1<<16:
-		return false // copying b takes longer than what is gained with a few rows of a
-	}
-	return true
-}
-
 // Implementation is a BLAS that does everything with Gonum, except most products of real matrices and vectors.
 //
 // AMD64 does not have enough registers for the loops of this package, so they are slower than Gonum there. Use Default to get
@@ -34,13 +20,21 @@ type Implementation struct{ gonum.Implementation }
 
 // Sgemm calculates c = alpha * a * b + beta * c.
 func (g Implementation) Sgemm(tA, tB blas.Transpose, m, n, k int, alpha float32, a []float32, lda int, b []float32, ldb int, beta float32, c []float32, ldc int) {
-	if usePanels(tB != blas.NoTrans, m, n, k) && fits(tA, m, k, len(a), lda) && fits(tB, k, n, len(b), ldb) && fits(blas.NoTrans, m, n, len(c), ldc) {
-		multiplyPanels(m, n, k, alpha, panelSource{a, lda, tA != blas.NoTrans}, panelSource{b, ldb, tB != blas.NoTrans}, beta, c, ldc)
+	if tryPanels(tA, tB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc) {
 		return
 	}
 	if !tryMultiply(tA, tB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc) {
 		g.Implementation.Sgemm(tA, tB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
 	}
+}
+
+// tryPanels calculates c = alpha * a * b + beta * c with the kernel in assembly, unless that is slower or the arguments are invalid.
+func tryPanels(tA, tB blas.Transpose, m, n, k int, alpha float32, a []float32, lda int, b []float32, ldb int, beta float32, c []float32, ldc int) bool {
+	if !usePanels(tB != blas.NoTrans, m, n, k) || !fits(tA, m, k, len(a), lda) || !fits(tB, k, n, len(b), ldb) || !fits(blas.NoTrans, m, n, len(c), ldc) {
+		return false
+	}
+	multiplyPanels(m, n, k, alpha, panelSource{a, lda, tA != blas.NoTrans}, panelSource{b, ldb, tB != blas.NoTrans}, beta, c, ldc)
+	return true
 }
 
 // Dgemm calculates c = alpha * a * b + beta * c.

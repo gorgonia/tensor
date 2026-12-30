@@ -2,19 +2,14 @@ package gemm_test
 
 import (
 	"math"
-	"runtime"
 	"testing"
 
-	"gonum.org/v1/gonum/blas/gonum"
 	"gorgonia.org/tensor"
 	"gorgonia.org/tensor/internal/gemm"
 )
 
 func TestDefault(t *testing.T) {
-	var want tensor.BLAS = gonum.Implementation{}
-	if runtime.GOARCH == "arm64" {
-		want = gemm.Implementation{}
-	}
+	var want tensor.BLAS = gemm.Default{}
 	if got := tensor.WhichBLAS(); got != want {
 		t.Errorf("The default BLAS is %T, want %T", got, want)
 	}

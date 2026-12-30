@@ -92,16 +92,24 @@ func TestImplementation(t *testing.T) {
 		}
 		return retVal
 	}
+	type level3 interface {
+		blas.Float32Level3
+		blas.Float64Level3
+	}
 	type args struct {
 		tA, tB                             blas.Transpose
 		m, n, k, lda, ldb, ldc, la, lb, lc int
 		alpha, beta                        float64
 	}
 	valid := args{blas.NoTrans, blas.NoTrans, 9, 10, 11, 11, 10, 10, 99, 110, 90, 1, 0}
+	large := args{blas.NoTrans, blas.NoTrans, 60, 20, 30, 30, 20, 20, 60 * 30, 30 * 20, 60 * 20, 1, 0}
 	for name, change := range map[string]func(*args){
-		"product":        func(*args) {},
-		"transposed":     func(x *args) { x.tA, x.tB, x.lda, x.ldb = blas.Trans, blas.ConjTrans, 9, 11 },
-		"strides":        func(x *args) { x.lda, x.ldb, x.ldc, x.la, x.lb, x.lc = 13, 14, 15, 13*9, 14*11, 15*9 },
+		"product":    func(*args) {},
+		"transposed": func(x *args) { x.tA, x.tB, x.lda, x.ldb = blas.Trans, blas.ConjTrans, x.m, x.k },
+		"strides": func(x *args) {
+			x.lda, x.ldb, x.ldc = x.k+2, x.n+4, x.n+5
+			x.la, x.lb, x.lc = x.lda*x.m, x.ldb*x.k, x.ldc*x.m
+		},
 		"alpha":          func(x *args) { x.alpha = 2 },
 		"beta":           func(x *args) { x.beta = 1 },
 		"few rows":       func(x *args) { x.m = 2 },
@@ -110,34 +118,35 @@ func TestImplementation(t *testing.T) {
 		"m is 0":         func(x *args) { x.m = 0 },
 		"negative m":     func(x *args) { x.m = -1 },
 		"negative k":     func(x *args) { x.k = -1 },
+		"negative n, k":  func(x *args) { x.n, x.k = -20, -20 },
 		"bad transpose":  func(x *args) { x.tA = 'x' },
-		"bad stride a":   func(x *args) { x.lda = 10 },
-		"bad stride b":   func(x *args) { x.ldb = 9 },
-		"bad stride c":   func(x *args) { x.ldc = 9 },
+		"bad stride a":   func(x *args) { x.lda = x.k - 1 },
+		"bad stride b":   func(x *args) { x.ldb = x.n - 1 },
+		"bad stride c":   func(x *args) { x.ldc = x.n - 1 },
 		"a is too short": func(x *args) { x.la-- },
 		"b is too short": func(x *args) { x.lb-- },
 		"c is too short": func(x *args) { x.lc-- },
 	} {
-		x := valid
-		change(&x)
-		a, b, c := random(x.la), random(x.lb), random(x.lc)
-		run := func(impl interface {
-			blas.Float32Level3
-			blas.Float64Level3
-		}) (d []float64, s []float32, panicked interface{}) {
-			defer func() { panicked = recover() }()
-			d, s = append(d, c...), single(c)
-			impl.Sgemm(x.tA, x.tB, x.m, x.n, x.k, float32(x.alpha), single(a), x.lda, single(b), x.ldb, float32(x.beta), s, x.ldc)
-			impl.Dgemm(x.tA, x.tB, x.m, x.n, x.k, x.alpha, a, x.lda, b, x.ldb, x.beta, d, x.ldc)
-			return
-		}
-		wantD, wantS, wantPanic := run(gonum.Implementation{})
-		gotD, gotS, gotPanic := run(Implementation{})
-		if gotPanic != wantPanic {
-			t.Errorf("%s: panic %v, want %v", name, gotPanic, wantPanic)
-		}
-		if !slices.Equal(gotD, wantD) || !slices.Equal(gotS, wantS) {
-			t.Errorf("%s: the result is not the one of Gonum", name)
+		for _, x := range []args{valid, large} {
+			change(&x)
+			a, b, c := random(x.la), random(x.lb), random(x.lc)
+			run := func(impl level3) (d []float64, s []float32, panicked interface{}) {
+				defer func() { panicked = recover() }()
+				d, s = append(d, c...), single(c)
+				impl.Sgemm(x.tA, x.tB, x.m, x.n, x.k, float32(x.alpha), single(a), x.lda, single(b), x.ldb, float32(x.beta), s, x.ldc)
+				impl.Dgemm(x.tA, x.tB, x.m, x.n, x.k, x.alpha, a, x.lda, b, x.ldb, x.beta, d, x.ldc)
+				return
+			}
+			wantD, wantS, wantPanic := run(gonum.Implementation{})
+			for _, impl := range []level3{Implementation{}, Default{}} {
+				gotD, gotS, gotPanic := run(impl)
+				if gotPanic != wantPanic {
+					t.Errorf("%T, %s, %d×%d: panic %v, want %v", impl, name, x.m, x.n, gotPanic, wantPanic)
+				}
+				if !slices.Equal(gotD, wantD) || !slices.Equal(gotS, wantS) {
+					t.Errorf("%T, %s, %d×%d: the result is not the one of Gonum", impl, name, x.m, x.n)
+				}
+			}
 		}
 	}
 }

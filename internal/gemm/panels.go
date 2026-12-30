@@ -10,9 +10,6 @@ import (
 // caches, which are copied to panels in the order in which that loop (the kernel) reads them.
 
 const (
-	mr = 8  // rows of the kernel
-	nr = 12 // columns of the kernel
-
 	kc = 256     // length of the panels. A panel of b fits in the L1 cache
 	mc = 16 * mr // most rows of a block of a, which fits in the L2 cache
 	nc = 256 * nr
@@ -144,12 +141,7 @@ func packA(dst []float32, a panelSource, i, p, h, depth int, alpha float32) {
 		for y := range r {
 			r[y] = a.Data[(i+y)*a.Stride+p:][:depth]
 		}
-		r0, r1, r2, r3, r4, r5, r6, r7 := r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
-		for l := range r0 {
-			d := (*[mr]float32)(dst[l*mr:])
-			d[0], d[1], d[2], d[3] = alpha*r0[l], alpha*r1[l], alpha*r2[l], alpha*r3[l]
-			d[4], d[5], d[6], d[7] = alpha*r4[l], alpha*r5[l], alpha*r6[l], alpha*r7[l]
-		}
+		packRows(dst, &r, alpha)
 		return
 	}
 	for y := 0; y < h; y++ {
