@@ -8,6 +8,9 @@ import (
 	"golang.org/x/sys/cpu"
 )
 
+// boundsTests has TestKernelBounds if there is one for this operating system.
+var boundsTests []func(*testing.T)
+
 // The tests of the kernel run with each of the instruction sets that this processor has.
 func TestKernels(t *testing.T) {
 	defer func(before bool) { useAVX2 = before }(useAVX2)
@@ -21,6 +24,9 @@ func TestKernels(t *testing.T) {
 				t.Skip("this processor does not have AVX2 and FMA")
 			}
 			useAVX2 = avx2
+			for _, test := range boundsTests {
+				t.Run("Bounds", test)
+			}
 			t.Run("MultiplyPanels", TestMultiplyPanels)
 			t.Run("Sgemm", TestSgemm_dispatch)
 		})
