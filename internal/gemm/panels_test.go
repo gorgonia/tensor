@@ -19,8 +19,11 @@ func randomFloats(r *rand.Rand, n int) []float32 {
 
 // The result is compared with a simple calculation, and nothing outside of the matrix may change.
 func TestMultiplyPanels(t *testing.T) {
+	// The long products are done in several rounds
+	defer func(before int) { maxShared = before }(maxShared)
+	maxShared = 1 << 15
 	r := rand.New(rand.NewSource(1))
-	sizes := [][3]int{{1, 1, 1}, {8, 12, 5}, {6, 16, 5}, {7, 11, 3}, {9, 13, 300}, {13, 33, 9}, {16, 24, 257}, {130, 1, 40}, {1, 130, 40}, {137, 101, 70}, {3, 3100, 4}, {4, 5, 0}, {200, 97, 513}, {4, 2500, 30}, {17, 301, 270}}
+	sizes := [][3]int{{1, 1, 1}, {8, 12, 5}, {6, 16, 5}, {7, 11, 3}, {9, 13, 300}, {13, 33, 9}, {16, 24, 257}, {130, 1, 40}, {1, 130, 40}, {137, 101, 70}, {3, 3100, 4}, {4, 5, 0}, {200, 97, 513}, {4, 2500, 30}, {17, 301, 270}, {70, 500, 300}, {20, 90, 1500}, {90, 70, 1100}}
 	for _, s := range sizes {
 		m, n, k := s[0], s[1], s[2]
 		for i := 0; i < 8; i++ {

@@ -13,9 +13,10 @@ const (
 	kc = 256     // length of the panels. A panel of b fits in the L1 cache
 	mc = 16 * mr // most rows of a block of a, which fits in the L2 cache
 	nc = 256 * nr
-
-	parallelFrom = 1 << 17 // number of multiplications from which on it is worth using several processors
 )
+
+// maxShared is how many elements are packed at a time for all processors to share. Only tests change it.
+var maxShared = 1 << 20
 
 // buffers holds *[]float32
 var buffers sync.Pool
@@ -45,31 +46,62 @@ func multiplyPanels(m, n, k int, alpha float32, a, b panelSource, beta float32, 
 	if k <= 0 || alpha == 0 {
 		return
 	}
-
+	tiles, panels := (m+mr-1)/mr, (n+nr-1)/nr
 	procs := 1
-	if m > mr && m*n*k >= parallelFrom {
+	if tiles*mr*panels*nr*k >= parallelFrom { // the kernel always calculates mr×nr elements
 		procs = runtime.GOMAXPROCS(0)
 	}
+	// Both ways are equally fast for square matrices
+	multiply, parts := multiplyRows, tiles
+	if n >= 2*m && panels >= min(procs, tiles) {
+		multiply, parts = multiplyColumns, panels
+	}
+	if parts == 1 {
+		procs = 1
+	}
+	multiply(procs, m, n, k, alpha, a, b, c, ldc)
+}
+
+// sharedDepth returns how much of k is done at a time, for which size×k elements are packed for all processors to share. The more that is,
+// the fewer times they have to wait for each other.
+func sharedDepth(procs, size int) int {
+	if procs == 1 {
+		return kc
+	}
+	return max(1, maxShared/(size*kc)) * kc
+}
+
+// multiplyRows adds alpha·a·b to c. The processors share the panels of b, and each one multiplies some of the rows of a with them.
+func multiplyRows(procs, m, n, k int, alpha float32, a, b panelSource, c []float32, ldc int) {
 	// Several blocks for each processor, as they may be of different speeds
 	rows := mc
 	if procs > 1 {
 		rows = min(mc, max(1, m/(4*procs*mr))*mr)
 	}
-
 	for jc := 0; jc < n; jc += nc {
 		cols := min(nc, n-jc)
 		panels := (cols + nr - 1) / nr
-		for pc := 0; pc < k; pc += kc {
-			depth := min(kc, k-pc)
-			packedB := buffer(panels * nr * depth)
-			parallel(procs, panels, max(1, panels/(2*procs)), func(from, to int) {
-				for p := from; p < to; p++ {
-					packB((*packedB)[p*nr*depth:(p+1)*nr*depth], b, pc, jc+p*nr, depth, min(nr, cols-p*nr))
+		shared := sharedDepth(procs, panels*nr)
+		for start := 0; start < k; start += shared {
+			end := min(start+shared, k)
+			packedB := buffer(panels * nr * (end - start))
+			blocks := (end - start + kc - 1) / kc
+			parallel(procs, panels*blocks, max(1, panels*blocks/(2*procs)), func(from, to int) {
+				for i := from; i < to; i++ {
+					p, pc := i%panels, start+i/panels*kc
+					depth := min(kc, end-pc)
+					packB((*packedB)[(pc-start)*panels*nr+p*nr*depth:][:nr*depth], b, pc, jc+p*nr, depth, min(nr, cols-p*nr))
 				}
 			})
 			parallel(procs, m, rows, func(from, to int) {
-				packedA := buffer((to - from + mr - 1) / mr * mr * depth)
-				block(from, to, cols, depth, alpha, a, pc, *packedA, *packedB, c[jc:], ldc)
+				packedA := buffer((to - from + mr - 1) / mr * mr * min(kc, end-start))
+				for pc := start; pc < end; pc += kc {
+					depth := min(kc, end-pc)
+					for i := from; i < to; i += mr {
+						packA((*packedA)[(i-from)*depth:][:mr*depth], a, i, pc, min(mr, to-i), depth, alpha)
+					}
+					block(from, to, cols, depth, *packedA, (*packedB)[(pc-start)*panels*nr:], c[jc:], ldc)
+				}
 				buffers.Put(packedA)
 			})
 			buffers.Put(packedB)
@@ -77,11 +109,47 @@ func multiplyPanels(m, n, k int, alpha float32, a, b panelSource, beta float32, 
 	}
 }
 
-// block multiplies rows [from, to) of a with a packed block of b.
-func block(from, to, cols, depth int, alpha float32, a panelSource, pc int, packedA, packedB, c []float32, ldc int) {
-	for i := from; i < to; i += mr {
-		packA(packedA[(i-from)*depth:][:mr*depth], a, i, pc, min(mr, to-i), depth, alpha)
+// multiplyColumns adds alpha·a·b to c. The processors share the panels of a, and each one multiplies them with some of the columns of b.
+// If there are few rows, that is faster than multiplyRows: the panels of b stay in the cache of a processor until they were multiplied with
+// all of the rows, instead of being read again by each processor for a few rows.
+func multiplyColumns(procs, m, n, k int, alpha float32, a, b panelSource, c []float32, ldc int) {
+	tiles, panels := (m+mr-1)/mr, (n+nr-1)/nr
+	size := 16
+	if procs > 1 {
+		size = min(16, max(1, panels/(4*procs)))
 	}
+	shared := sharedDepth(procs, tiles*mr)
+	for start := 0; start < k; start += shared {
+		end := min(start+shared, k)
+		packedA := buffer(tiles * mr * (end - start))
+		blocks := (end - start + kc - 1) / kc
+		parallel(procs, tiles*blocks, max(1<<14/(mr*kc)+1, tiles*blocks/(2*procs)), func(from, to int) {
+			for i := from; i < to; i++ {
+				t, pc := i%tiles, start+i/tiles*kc
+				depth := min(kc, end-pc)
+				packA((*packedA)[(pc-start)*tiles*mr+t*mr*depth:][:mr*depth], a, t*mr, pc, min(mr, m-t*mr), depth, alpha)
+			}
+		})
+		parallel(procs, panels, size, func(from, to int) {
+			packedB := buffer((to - from) * nr * min(kc, end-start))
+			cols := min(to*nr, n) - from*nr
+			for pc := start; pc < end; pc += kc {
+				depth := min(kc, end-pc)
+				for p := from; p < to; p++ {
+					packB((*packedB)[(p-from)*nr*depth:][:nr*depth], b, pc, p*nr, depth, min(nr, n-p*nr))
+				}
+				for i := 0; i < m; i += mc {
+					block(i, min(i+mc, m), cols, depth, (*packedA)[(pc-start)*tiles*mr+i*depth:], *packedB, c[from*nr:], ldc)
+				}
+			}
+			buffers.Put(packedB)
+		})
+		buffers.Put(packedA)
+	}
+}
+
+// block adds the product of the packed rows [from, to) of a and a packed block of b to c.
+func block(from, to, cols, depth int, packedA, packedB, c []float32, ldc int) {
 	var tmp [mr * nr]float32
 	for j := 0; j < cols; j += nr {
 		pb := &packedB[j*depth]

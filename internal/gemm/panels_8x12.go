@@ -7,6 +7,10 @@ const (
 	nr = 12 // columns of the kernel
 )
 
+// parallelFrom is the number of multiplications from which on it is worth using several processors. That is about half of the best value
+// for fast processors like an Apple M5, as slow ones gain more from it.
+const parallelFrom = 1 << 19
+
 // usePanels returns whether the loop in assembly is faster, although the matrices have to be copied for it. It calculates blocks of
 // mr×nr elements, so it is not if there are too few of them. The limits were measured on an Apple M5.
 func usePanels(transB bool, m, n, k int) bool {

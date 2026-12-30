@@ -2,11 +2,7 @@
 
 package gemm
 
-import (
-	"runtime"
-
-	"golang.org/x/sys/cpu"
-)
+import "golang.org/x/sys/cpu"
 
 const (
 	mr = 6  // rows of the kernel
@@ -17,6 +13,15 @@ const (
 const hasKernel = true
 
 var useAVX2 = cpu.X86.HasAVX2 && cpu.X86.HasFMA
+
+// parallelFrom is the number of multiplications from which on it is worth using several processors.
+var parallelFrom = 1 << 20
+
+func init() {
+	if !useAVX2 {
+		parallelFrom = 1 << 18
+	}
+}
 
 // kernel adds the product of a panel of a (6×k, by columns) and a panel of b (k×16, by rows) to c, of which the rows are ldc elements apart.
 func kernel(k int, a, b, c *float32, ldc int) {
@@ -34,24 +39,17 @@ func kernelAVX2(k int, a, b, c *float32, ldc int)
 func kernelSSE2(k int, a, b, c *float32, ldc int)
 
 // usePanels returns whether the kernel is faster than Gonum, although the matrices have to be copied for it. The limits were measured
-// on an Intel Core i7-1165G7 with AVX2, and on a Celeron J3455, which only has SSE.
+// on an Intel Core i7-1165G7 and a Core Ultra 7 270K Plus with AVX2, and on a Celeron J3455, which only has SSE.
 func usePanels(transB bool, m, n, k int) bool {
 	if m < 4 || n < 1 || k < 1 || m*n*k < 2048 {
 		return false
 	}
-	few, fewIfTransB, speedup := 4*mr, 8*mr, 2
-	if useAVX2 {
-		few, fewIfTransB, speedup = 2*mr, 2*mr, 4
-	}
-	if procs := runtime.GOMAXPROCS(0); procs > 1 && m*n*k >= parallelFrom {
-		// multiplyPanels only divides the rows between the processors, and Gonum divides both into blocks of 64
-		used, usedByGonum := min(procs, (m+mr-1)/mr), min(procs, (m+63)/64*((n+63)/64))
-		if m < few || used*speedup < usedByGonum {
-			return false
+	if transB {
+		// Gonum is fast if the rows of b are next to each other
+		if useAVX2 {
+			return m >= 2*mr && n >= nr
 		}
-	}
-	if transB && (m < fewIfTransB || n < nr) {
-		return false // Gonum is fast if the rows of b are next to each other
+		return m >= 4*mr && n >= 2*nr || m >= 16*mr && n >= nr
 	}
 	return true
 }
