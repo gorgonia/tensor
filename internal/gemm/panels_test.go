@@ -3,6 +3,7 @@ package gemm
 import (
 	"math"
 	"math/rand"
+	"runtime"
 	"testing"
 
 	"gonum.org/v1/gonum/blas"
@@ -19,8 +20,12 @@ func randomFloats(r *rand.Rand, n int) []float32 {
 
 // The result is compared with a simple calculation, and nothing outside of the matrix may change.
 func TestMultiplyPanels(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
+	// The long and the large products are done in several rounds
+	defer func(shared, rows int) { maxShared, maxRows = shared, rows }(maxShared, maxRows)
+	maxShared, maxRows = 1<<15, mc+2*mr
 	r := rand.New(rand.NewSource(1))
-	sizes := [][3]int{{1, 1, 1}, {8, 12, 5}, {7, 11, 3}, {9, 13, 300}, {16, 24, 257}, {130, 1, 40}, {1, 130, 40}, {137, 101, 70}, {3, 3100, 4}, {4, 5, 0}, {200, 97, 513}}
+	sizes := [][3]int{{1, 1, 1}, {8, 12, 5}, {6, 16, 5}, {7, 11, 3}, {9, 13, 300}, {13, 33, 9}, {16, 24, 257}, {130, 1, 40}, {1, 130, 40}, {137, 101, 70}, {3, 3100, 4}, {4, 5, 0}, {200, 97, 513}, {4, 2500, 30}, {17, 301, 270}, {70, 500, 300}, {20, 90, 1500}, {90, 70, 1100}, {120, 40, 700}, {200, 410, 20}}
 	for _, s := range sizes {
 		m, n, k := s[0], s[1], s[2]
 		for i := 0; i < 8; i++ {
@@ -93,10 +98,12 @@ func TestSgemm_dispatch(t *testing.T) {
 				for _, f := range [][2]float32{{1, 0}, {1, 1}, {-0.5, 2}} {
 					want, got := append([]float32(nil), c...), append([]float32(nil), c...)
 					gonum.Implementation{}.Sgemm(tA, tB, m, n, k, f[0], a, lda, b, ldb, f[1], want, ldc)
+					other := append([]float32(nil), c...)
 					Implementation{}.Sgemm(tA, tB, m, n, k, f[0], a, lda, b, ldb, f[1], got, ldc)
+					Default{}.Sgemm(tA, tB, m, n, k, f[0], a, lda, b, ldb, f[1], other, ldc)
 					for i := range want {
-						if d := float64(want[i] - got[i]); math.Abs(d) > 1e-6*float64(k+10) {
-							t.Fatalf("%v, transposed %c %c, factors %v: element %d is %v, expected %v", s, tA, tB, f, i, got[i], want[i])
+						if d := math.Max(math.Abs(float64(want[i]-got[i])), math.Abs(float64(want[i]-other[i]))); !(d <= 1e-6*float64(k+10)) {
+							t.Fatalf("%v, transposed %c %c, factors %v: element %d is %v and %v, expected %v", s, tA, tB, f, i, got[i], other[i], want[i])
 						}
 					}
 				}

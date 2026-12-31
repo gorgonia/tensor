@@ -2,7 +2,6 @@ package gemm_test
 
 import (
 	"math"
-	"runtime"
 	"testing"
 
 	"gonum.org/v1/gonum/blas/gonum"
@@ -11,12 +10,12 @@ import (
 )
 
 func TestDefault(t *testing.T) {
-	var want tensor.BLAS = gonum.Implementation{}
-	if runtime.GOARCH == "arm64" {
-		want = gemm.Implementation{}
-	}
+	var want tensor.BLAS = gemm.Default{}
 	if got := tensor.WhichBLAS(); got != want {
 		t.Errorf("The default BLAS is %T, want %T", got, want)
+	}
+	if gonum := tensor.BLAS(gonum.Implementation{}); gemm.HasKernel && want == gonum {
+		t.Error("The default BLAS is that of Gonum, which doesn't use the kernel")
 	}
 }
 

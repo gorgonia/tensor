@@ -10,6 +10,8 @@
 
 // func kernel(k int, a, b, c *float32, ldc int)
 //
+// The loop ends when k gets to 0, so it has to be at least 1.
+//
 // V8-V31 hold the 8 rows of the result, V0-V2 a row of b, and V3-V4 a column of a.
 TEXT ·kernel(SB), NOSPLIT, $0-40
 	MOVD k+0(FP), R0
