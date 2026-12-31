@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"gonum.org/v1/gonum/blas/gonum"
 	"gorgonia.org/tensor"
 	"gorgonia.org/tensor/internal/gemm"
 )
@@ -12,6 +13,9 @@ func TestDefault(t *testing.T) {
 	var want tensor.BLAS = gemm.Default{}
 	if got := tensor.WhichBLAS(); got != want {
 		t.Errorf("The default BLAS is %T, want %T", got, want)
+	}
+	if gonum := tensor.BLAS(gonum.Implementation{}); gemm.HasKernel && want == gonum {
+		t.Error("The default BLAS is that of Gonum, which doesn't use the kernel")
 	}
 }
 

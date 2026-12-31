@@ -15,8 +15,12 @@ const (
 	nc = 256 * nr
 )
 
-// maxShared is how many elements are packed at a time for all processors to share. Only tests change it.
-var maxShared = 1 << 20
+// maxShared is how many elements are packed at a time for all processors to share, and maxRows is how many rows of a multiplyColumns
+// packs at a time, which is a multiple of mr. Only tests change them.
+var (
+	maxShared = 1 << 20
+	maxRows   = 256 * mr
+)
 
 // buffers holds *[]float32
 var buffers sync.Pool
@@ -35,6 +39,16 @@ type panelSource struct {
 	Data   []float32
 	Stride int
 	Trans  bool
+}
+
+// from returns the matrix without its first rows.
+func (s panelSource) from(row int) panelSource {
+	if s.Trans {
+		s.Data = s.Data[row:]
+	} else {
+		s.Data = s.Data[row*s.Stride:]
+	}
+	return s
 }
 
 // multiplyPanels computes c = alpha·a·b + beta·c, where a is m×k, b is k×n and c is m×n. The slices have to be long enough. c is not transposed.
@@ -113,6 +127,10 @@ func multiplyRows(procs, m, n, k int, alpha float32, a, b panelSource, c []float
 // If there are few rows, that is faster than multiplyRows: the panels of b stay in the cache of a processor until they were multiplied with
 // all of the rows, instead of being read again by each processor for a few rows.
 func multiplyColumns(procs, m, n, k int, alpha float32, a, b panelSource, c []float32, ldc int) {
+	for ; m > maxRows; m -= maxRows {
+		multiplyColumns(procs, maxRows, n, k, alpha, a, b, c, ldc)
+		a, c = a.from(maxRows), c[maxRows*ldc:]
+	}
 	tiles, panels := (m+mr-1)/mr, (n+nr-1)/nr
 	size := 16
 	if procs > 1 {

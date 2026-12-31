@@ -12,18 +12,24 @@ const (
 // hasKernel is true if there is a kernel in assembly.
 const hasKernel = true
 
-var useAVX2 = cpu.X86.HasAVX2 && cpu.X86.HasFMA
+var (
+	useAVX2 bool
 
-// parallelFrom is the number of multiplications from which on it is worth using several processors.
-var parallelFrom = 1 << 20
+	// parallelFrom is the number of multiplications from which on it is worth using several processors.
+	parallelFrom int
+)
 
-func init() {
-	if !useAVX2 {
-		parallelFrom = 1 << 18
+func init() { setAVX2(cpu.X86.HasAVX2 && cpu.X86.HasFMA) }
+
+func setAVX2(use bool) {
+	useAVX2, parallelFrom = use, 1<<18
+	if use {
+		parallelFrom = 1 << 20
 	}
 }
 
 // kernel adds the product of a panel of a (6×k, by columns) and a panel of b (k×16, by rows) to c, of which the rows are ldc elements apart.
+// k can't be 0.
 func kernel(k int, a, b, c *float32, ldc int) {
 	if useAVX2 {
 		kernelAVX2(k, a, b, c, ldc)
@@ -50,6 +56,11 @@ func usePanels(transB bool, m, n, k int) bool {
 			return m >= 2*mr && n >= nr
 		}
 		return m >= 4*mr && n >= 2*nr || m >= 16*mr && n >= nr
+	}
+	if m*k <= 32 && n >= 32 && n <= 192 {
+		// Gonum adds a multiple of a row of b to c for each element of a. For a few long rows that is faster than what it takes to copy
+		// the matrices. If there are more columns, Gonum starts goroutines.
+		return false
 	}
 	return true
 }

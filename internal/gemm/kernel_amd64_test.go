@@ -13,7 +13,7 @@ var boundsTests []func(*testing.T)
 
 // The tests of the kernel run with each of the instruction sets that this processor has.
 func TestKernels(t *testing.T) {
-	defer func(before bool) { useAVX2 = before }(useAVX2)
+	defer setAVX2(useAVX2)
 	for _, avx2 := range []bool{false, true} {
 		name := "SSE2"
 		if avx2 {
@@ -23,7 +23,7 @@ func TestKernels(t *testing.T) {
 			if avx2 && !(cpu.X86.HasAVX2 && cpu.X86.HasFMA) {
 				t.Skip("this processor does not have AVX2 and FMA")
 			}
-			useAVX2 = avx2
+			setAVX2(avx2)
 			for _, test := range boundsTests {
 				t.Run("Bounds", test)
 			}

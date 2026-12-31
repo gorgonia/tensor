@@ -4,6 +4,8 @@
 
 // func kernelAVX2(k int, a, b, c *float32, ldc int)
 //
+// The loop ends when k gets to 0, so it has to be at least 1.
+//
 // Y4-Y15 hold the 6 rows of the result, Y0-Y1 a row of b, and Y2 an element of a.
 TEXT ·kernelAVX2(SB), NOSPLIT, $0-40
 	MOVQ k+0(FP), CX
@@ -84,6 +86,8 @@ loop:
 	RET
 
 // func kernelSSE2(k int, a, b, c *float32, ldc int)
+//
+// The loop ends when k gets to 0, so it has to be at least 1.
 //
 // It calculates the left 8 columns, and then the right 8. X4-X15 hold 6 rows of 8 elements of the result, X0-X1 half a row of b,
 // and X2-X3 an element of a.

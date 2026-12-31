@@ -1,7 +1,7 @@
-// Package gemm multiplies matrices and vectors faster than Gonum on ARM64.
+// Package gemm multiplies matrices and vectors faster than Gonum on ARM64, and matrices of float32 on AMD64.
 //
-// Gonum has fast loops for AMD64 only (https://github.com/gonum/gonum/issues/1200). This package can be deleted when it has
-// them for ARM64 too. Then the default BLAS of the tensor package has to be gonum.Implementation again.
+// Gonum has no loops in assembly for ARM64 (https://github.com/gonum/gonum/issues/1200). It has them for AMD64, but they use SSE, and
+// it doesn't copy the matrices to the order in which they are read, which is what makes large products fast.
 package gemm
 
 import (
