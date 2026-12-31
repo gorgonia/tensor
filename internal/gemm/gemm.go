@@ -1,7 +1,6 @@
 package gemm
 
 import (
-	"runtime"
 	"sync"
 	"sync/atomic"
 )
@@ -28,9 +27,8 @@ func newOperand[T float32 | float64](data []T, stride int, transposed bool) oper
 	return operand[T]{data, stride, 1}
 }
 
-// multiply calculates c = a * b, where a is (m, k) and b is (k, n). c is in row major order. None of the sizes can be 0.
-func multiply[T float32 | float64](m, n, k int, a, b operand[T], c []T, stride int) {
-	workers := runtime.GOMAXPROCS(0)
+// multiply calculates c = a * b with up to workers goroutines, where a is (m, k) and b is (k, n). c is in row major order. None of the sizes can be 0.
+func multiply[T float32 | float64](workers, m, n, k int, a, b operand[T], c []T, stride int) {
 	size := max(m, n)
 	pieces := (size + split - 1) / split
 	if workers = min(workers, pieces); workers == 1 || m*n*k < minParallel {

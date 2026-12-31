@@ -14,7 +14,7 @@ func TestForEachRow(t *testing.T) {
 		{0, 10}, {10, 0}, {1, 1}, {7, 3}, {1, 5 * minRowsChunk}, {3, minRowsChunk}, {5, minRowsChunk}, {minRowsChunk + 1, 7},
 	} {
 		calls := make([]int32, tc.rows)
-		forEachRow(tc.rows, tc.rowSize, func(row int) { atomic.AddInt32(&calls[row], 1) })
+		StdEng{}.forEachRow(tc.rows, tc.rowSize, func(row int) { atomic.AddInt32(&calls[row], 1) })
 		for row, n := range calls {
 			if n != 1 {
 				t.Errorf("%d rows of %d: row %d was processed %d times", tc.rows, tc.rowSize, row, n)

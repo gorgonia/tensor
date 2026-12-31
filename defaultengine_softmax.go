@@ -3,7 +3,6 @@ package tensor
 import (
 	"fmt"
 	"math"
-	"runtime"
 	"sync"
 
 	"github.com/chewxy/math32"
@@ -168,7 +167,7 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if incr {
-		result := New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
+		result := New(WithShape(first.Shape().Clone()...), Of(first.Dtype()), WithEngine(e))
 		if err = fn(result, rowMajor); err != nil {
 			return nil, err
 		}
@@ -180,7 +179,7 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 	switch {
 	case toReuse:
 	case safe:
-		reuse = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
+		reuse = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()), WithEngine(e))
 	default:
 		if reuse, err = getDenseTensor(first); err != nil {
 			return nil, err
@@ -189,7 +188,7 @@ func (e StdEng) viaRowMajor(fn func(result DenseTensor, operands []DenseTensor) 
 
 	result := reuse
 	if !isRowMajor(reuse) {
-		result = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()))
+		result = New(WithShape(first.Shape().Clone()...), Of(first.Dtype()), WithEngine(e))
 	}
 	if err = fn(result, rowMajor); err != nil {
 		return nil, err
@@ -214,12 +213,12 @@ const minRowsChunkNEON = 16384
 
 // forEachRow calls fn with the index of each row. The rows are split in chunks that are processed concurrently, unless
 // there are too few elements for that.
-func forEachRow(rows, rowSize int, fn func(row int)) {
-	forEachRowThreshold(rows, rowSize, minRowsChunk, fn)
+func (e StdEng) forEachRow(rows, rowSize int, fn func(row int)) {
+	e.forEachRowThreshold(rows, rowSize, minRowsChunk, fn)
 }
 
-func forEachRowThreshold(rows, rowSize, minChunk int, fn func(row int)) {
-	chunks := MinInt(runtime.GOMAXPROCS(0), MinInt(rows, rows*rowSize/minChunk))
+func (e StdEng) forEachRowThreshold(rows, rowSize, minChunk int, fn func(row int)) {
+	chunks := MinInt(e.procs(), MinInt(rows, rows*rowSize/minChunk))
 	if chunks <= 1 {
 		for row := 0; row < rows; row++ {
 			fn(row)
@@ -256,7 +255,7 @@ func (e StdEng) softMaxLastDimF64(output Tensor, x Tensor, axis int, logSoftMax 
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 		maxInput := xArr[ii*dimSize]
 		for j := 1; j < dimSize; j++ {
 			i := ii*dimSize + j
@@ -317,7 +316,7 @@ func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, log
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			sum := gradArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -337,7 +336,7 @@ func (e StdEng) softMaxBLastDimF64(inputGrad, output, grad Tensor, axis int, log
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			var sum float64
 			for j := 0; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -372,7 +371,7 @@ func (e StdEng) softMaxInnerDimF64(output Tensor, x Tensor, axis int, logSoftmax
 	outputArr := getFloat64s(output)
 	xArr := getFloat64s(x)
 
-	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+	e.forEachRow(innerSize*outerSize, dimSize, func(ii int) {
 		outerIndex, innerIndex := divmod(ii, innerSize)
 
 		inputPart := xArr[outerIndex*outerStride+innerIndex:]
@@ -438,7 +437,7 @@ func (e StdEng) softMaxBInnerDimF64(inputGrad, output, grad Tensor, axis int, lo
 	outputArr := getFloat64s(output)
 	gradArr := getFloat64s(grad)
 
-	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+	e.forEachRow(innerSize*outerSize, dimSize, func(ii int) {
 		outerIndex, innerIndex := divmod(ii, innerSize)
 
 		gradPart := gradArr[outerIndex*outerStride+innerIndex:]
@@ -483,7 +482,7 @@ func (e StdEng) softMaxLastDimF32(output Tensor, x Tensor, axis int, logSoftMax 
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 		off := ii * dimSize
 		if !logSoftMax && softMaxLastDimRowF32(outputArr[off:off+dimSize], xArr[off:off+dimSize]) {
 			return
@@ -548,7 +547,7 @@ func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, log
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			sum := gradArr[ii*dimSize]
 			for j := 1; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -567,7 +566,7 @@ func (e StdEng) softMaxBLastDimF32(inputGrad, output, grad Tensor, axis int, log
 	if !logSoftMax && softMaxLastDimNEONAvailable && dimSize >= 4 {
 		threshold = minRowsChunkNEON
 	}
-	forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
+	e.forEachRowThreshold(outerSize, dimSize, threshold, func(ii int) {
 			var sum float32
 			for j := 0; j < dimSize; j++ {
 				i := ii*dimSize + j
@@ -603,7 +602,7 @@ func (e StdEng) softMaxInnerDimF32(output Tensor, x Tensor, axis int, logSoftmax
 	outputArr := getFloat32s(output)
 	xArr := getFloat32s(x)
 
-	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+	e.forEachRow(innerSize*outerSize, dimSize, func(ii int) {
 		outerIndex, innerIndex := divmod(ii, innerSize)
 
 		inputPart := xArr[outerIndex*outerStride+innerIndex:]
@@ -669,7 +668,7 @@ func (e StdEng) softMaxBInnerDimF32(inputGrad, output, grad Tensor, axis int, lo
 	outputArr := getFloat32s(output)
 	gradArr := getFloat32s(grad)
 
-	forEachRow(innerSize*outerSize, dimSize, func(ii int) {
+	e.forEachRow(innerSize*outerSize, dimSize, func(ii int) {
 		outerIndex, innerIndex := divmod(ii, innerSize)
 
 		gradPart := gradArr[outerIndex*outerStride+innerIndex:]

@@ -1,7 +1,6 @@
 package gemm
 
 import (
-	"runtime"
 	"sync"
 	"sync/atomic"
 )
@@ -51,8 +50,8 @@ func (s panelSource) from(row int) panelSource {
 	return s
 }
 
-// multiplyPanels computes c = alpha·a·b + beta·c, where a is m×k, b is k×n and c is m×n. The slices have to be long enough. c is not transposed.
-func multiplyPanels(m, n, k int, alpha float32, a, b panelSource, beta float32, c []float32, ldc int) {
+// multiplyPanels computes c = alpha·a·b + beta·c with up to maxProcs goroutines, where a is m×k, b is k×n and c is m×n. The slices have to be long enough. c is not transposed.
+func multiplyPanels(maxProcs, m, n, k int, alpha float32, a, b panelSource, beta float32, c []float32, ldc int) {
 	if m <= 0 || n <= 0 {
 		return
 	}
@@ -63,7 +62,7 @@ func multiplyPanels(m, n, k int, alpha float32, a, b panelSource, beta float32, 
 	tiles, panels := (m+mr-1)/mr, (n+nr-1)/nr
 	procs := 1
 	if tiles*mr*panels*nr*k >= parallelFrom { // the kernel always calculates mr×nr elements
-		procs = runtime.GOMAXPROCS(0)
+		procs = maxProcs
 	}
 	// Both ways are equally fast for square matrices
 	multiply, parts := multiplyRows, tiles
