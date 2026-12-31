@@ -258,3 +258,19 @@ func TestLimitBLAS_use(t *testing.T) {
 		}
 	}
 }
+
+// The number of the first element of a part has to fit into 32 bits, also while it is calculated.
+func TestLimitBLAS_wide(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(4))
+	const n = 5_200_001
+	b, c := make([]float32, n), make([]float32, n)
+	for i := range b {
+		b[i] = float32(i)
+	}
+	LimitBLAS(gonum.Implementation{}, 2).Sgemm(blas.NoTrans, blas.NoTrans, 1, n, 1, 2, []float32{1}, 1, b, n, 0, c, n)
+	for i := range c {
+		if c[i] != 2*b[i] {
+			t.Fatalf("element %d is %v instead of %v", i, c[i], 2*b[i])
+		}
+	}
+}

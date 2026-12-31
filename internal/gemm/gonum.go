@@ -79,9 +79,11 @@ func inParts[T float32 | float64](procs int, gemm func(tA, tB blas.Transpose, m,
 	// enough of them for all processors.
 	rows, cols := blocks(m), blocks(n)
 	parts := min(cols, max((cols+gonumParallel-2)/(gonumParallel-1), (procs+rows-1)/rows))
+	// part*cols/parts doesn't fit into 32 bits for very wide matrices
+	firstCol := func(part int) int { return (part*(cols/parts) + min(part, cols%parts)) * gonumBlock }
 	parallel(procs, rows*parts, 1, func(from, to int) {
 		for part := from; part < to; part++ {
-			i, j, end, beta := part/parts*gonumBlock, part%parts*cols/parts*gonumBlock, (part%parts+1)*cols/parts*gonumBlock, beta
+			i, j, end, beta := part/parts*gonumBlock, firstCol(part%parts), firstCol(part%parts+1), beta
 			for l := 0; l < k; l += gonumBlock {
 				gemm(tA, tB, min(gonumBlock, m-i), min(end, n)-j, min(gonumBlock, k-l), alpha,
 					a[i*opA.row+l*opA.col:], lda, b[l*opB.row+j*opB.col:], ldb, beta, c[i*ldc+j:], ldc)
