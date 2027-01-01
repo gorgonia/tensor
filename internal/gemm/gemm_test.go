@@ -36,7 +36,7 @@ func testMultiply[T float32 | float64](t *testing.T, r *rand.Rand, m, n, k int, 
 	for i := range c {
 		c[i] = 1000
 	}
-	multiply(m, n, k, a, b, c, stride)
+	multiply(runtime.GOMAXPROCS(0), m, n, k, a, b, c, stride)
 	for i := range c {
 		row, col := i/stride, i%stride
 		want := T(1000) // the elements in the gaps stay as they are

@@ -38,7 +38,7 @@ func (e StdEng) SelectByIndices(a, indices Tensor, axis int, opts ...FuncOpt) (r
 	switch {
 	case toReuse:
 	case safe:
-		reuse = New(WithShape(expectedShape...), Of(a.Dtype()))
+		reuse = New(WithShape(expectedShape...), Of(a.Dtype()), WithEngine(e))
 	default:
 		if a.Shape()[axis] != expectedShape[axis] {
 			return nil, errors.Errorf("An unsafe operation needs one index for each of the %d elements of axis %d. Got %d", a.Shape()[axis], axis, expectedShape[axis])
@@ -50,7 +50,7 @@ func (e StdEng) SelectByIndices(a, indices Tensor, axis int, opts ...FuncOpt) (r
 
 	result := reuse
 	if !isRowMajor(reuse) {
-		result = New(WithShape(expectedShape...), Of(a.Dtype()))
+		result = New(WithShape(expectedShape...), Of(a.Dtype()), WithEngine(e))
 	}
 	e.selectByIdx(axis, idx, src, result)
 	if result != reuse {
@@ -162,7 +162,7 @@ func (e StdEng) SelectByIndicesB(input, outGrad, indices Tensor, axis int, opts 
 		return nil, errors.Wrap(err, "Unable to handle funcOpts")
 	}
 	if !toReuse {
-		reuse = New(WithShape(input.Shape().Clone()...), Of(input.Dtype()))
+		reuse = New(WithShape(input.Shape().Clone()...), Of(input.Dtype()), WithEngine(e))
 	}
 
 	result := reuse

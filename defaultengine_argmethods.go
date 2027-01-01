@@ -48,7 +48,7 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		if index == -1 {
 			return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
 		}
-		return New(FromScalar(index)), nil
+		return New(FromScalar(index), WithEngine(e)), nil
 	}
 
 	// ARGMAX ALONG AXIS
@@ -97,7 +97,7 @@ func (e StdEng) argmaxDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		}
 	}
 
-	return New(WithShape(newShape...), WithBacking(indices)), nil
+	return New(WithShape(newShape...), WithBacking(indices), WithEngine(e)), nil
 }
 
 func (e StdEng) Argmin(t Tensor, axis int) (retVal Tensor, err error) {
@@ -143,7 +143,7 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		if index == -1 {
 			return nil, errors.Errorf("t is not supported - %T of %v", t, t.Dtype())
 		}
-		return New(FromScalar(index)), nil
+		return New(FromScalar(index), WithEngine(e)), nil
 	}
 
 	// ARGMAX ALONG AXIS
@@ -192,7 +192,7 @@ func (e StdEng) argminDenseTensor(t DenseTensor, axis int) (retVal *Dense, err e
 		}
 	}
 
-	return New(WithShape(newShape...), WithBacking(indices)), nil
+	return New(WithShape(newShape...), WithBacking(indices), WithEngine(e)), nil
 }
 
 // argOfRows calls fn with every row of t, in the layout described by ap, and returns the results. The rows are copied to

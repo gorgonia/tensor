@@ -50,7 +50,7 @@ func TestMultiplyPanels(t *testing.T) {
 			if beta == 0 {
 				c[0] = float32(math.NaN())
 			}
-			multiplyPanels(m, n, k, alpha, a, b, beta, c, ldc)
+			multiplyPanels(runtime.GOMAXPROCS(0), m, n, k, alpha, a, b, beta, c, ldc)
 			for y := 0; y < m; y++ {
 				for x := 0; x < ldc; x++ {
 					got, want := float64(c[y*ldc+x]), float64(before[y*ldc+x])

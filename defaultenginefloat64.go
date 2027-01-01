@@ -57,6 +57,11 @@ type Float64Engine struct {
 	StdEng
 }
 
+// WithMaxProcs is like the method of StdEng.
+func (e Float64Engine) WithMaxProcs(n int) Float64Engine {
+	return Float64Engine{e.StdEng.WithMaxProcs(n)}
+}
+
 // makeArray allocates a slice for the array
 func (e Float64Engine) makeArray(arr *array, t Dtype, size int) {
 	if t != Float64 {

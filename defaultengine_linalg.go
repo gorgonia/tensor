@@ -121,6 +121,16 @@ func (e StdEng) Trace(t Tensor) (retVal interface{}, err error) {
 	return
 }
 
+// keepLimit gives a new result the engine e, if it has another StdEng because it was calculated by the engine of the second operand.
+func (e StdEng) keepLimit(result Tensor, err error) (Tensor, error) {
+	if t, ok := result.(*Dense); ok && err == nil {
+		if _, ok := t.e.(StdEng); ok {
+			WithEngine(e)(t)
+		}
+	}
+	return result, err
+}
+
 func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 	if _, ok := x.(DenseTensor); !ok {
 		err = errors.Errorf("Engine only supports working on x that is a DenseTensor. Got %T instead", x)
@@ -171,7 +181,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			res = a.GetF32(0) * b.GetF32(0)
 		}
 
-		return writeDot(New(FromScalar(res)), reuse, incr)
+		return writeDot(New(FromScalar(res), WithEngine(e)), reuse, incr)
 	case a.IsScalar():
 		switch {
 		case incr != nil:
@@ -180,7 +190,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			return Mul(a.ScalarValue(), b, WithReuse(reuse))
 		}
 		// default moved out
-		return Mul(a.ScalarValue(), b)
+		return e.keepLimit(Mul(a.ScalarValue(), b))
 	case b.IsScalar():
 		switch {
 		case incr != nil:
@@ -204,7 +214,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 			if ret, err = e.Inner(a, b); err != nil {
 				return nil, errors.Wrapf(err, opFail, "Dot")
 			}
-			return writeDot(New(FromScalar(ret)), reuse, incr)
+			return writeDot(New(FromScalar(ret), WithEngine(e)), reuse, incr)
 		case b.IsMatrix():
 			if b, err = transposedView(b); err != nil {
 				return nil, errors.Wrapf(err, opFail, "Dot")
@@ -218,7 +228,7 @@ func (e StdEng) Dot(x, y Tensor, opts ...FuncOpt) (retVal Tensor, err error) {
 				return b.MatVecMul(a, WithIncr(incr))
 			default:
 			}
-			return b.MatVecMul(a)
+			return e.keepLimit(b.MatVecMul(a))
 		default:
 
 		}
@@ -378,8 +388,10 @@ func (e StdEng) SVD(a Tensor, uv, full bool) (s, u, v Tensor, err error) {
 		svd.VTo(&vm)
 		// vm.VFromSVD(&svd)
 
-		u = FromMat64(&um, UseUnsafe(), As(t.t))
-		v = FromMat64(&vm, UseUnsafe(), As(t.t))
+		uu, vv := FromMat64(&um, UseUnsafe(), As(t.t)), FromMat64(&vm, UseUnsafe(), As(t.t))
+		WithEngine(e)(uu)
+		WithEngine(e)(vv)
+		u, v = uu, vv
 	}
 
 	return
@@ -517,9 +529,9 @@ func (e StdEng) MatMul(a, b, prealloc Tensor) (err error) {
 
 	switch ad.Dtype() {
 	case Float64:
-		whichblas.Dgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float64s(), matA.stride, bd.Float64s(), matB.stride, 0, pd.Float64s(), matC.stride)
+		e.blas().Dgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float64s(), matA.stride, bd.Float64s(), matB.stride, 0, pd.Float64s(), matC.stride)
 	case Float32:
-		whichblas.Sgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float32s(), matA.stride, bd.Float32s(), matB.stride, 0, pd.Float32s(), matC.stride)
+		e.blas().Sgemm(matA.trans, matB.trans, m, n, k, 1, ad.Float32s(), matA.stride, bd.Float32s(), matB.stride, 0, pd.Float32s(), matC.stride)
 	case Complex64:
 		whichblas.Cgemm(matA.trans, matB.trans, m, n, k, 1, ad.Complex64s(), matA.stride, bd.Complex64s(), matB.stride, 0, pd.Complex64s(), matC.stride)
 	case Complex128:

@@ -127,7 +127,7 @@ func (e StdEng) reduceAxis(a Tensor, axis int, firstFn, lastFn, defaultFn, runFn
 	// the result is written to a new tensor first if it cannot be written to the reuse tensor directly
 	result := reuse
 	if reuse == nil || incr || reuse.RequiresIterator() || sharesMemory(at, reuse) {
-		result = New(Of(a.Dtype()), WithShape(newShape...))
+		result = New(Of(a.Dtype()), WithShape(newShape...), WithEngine(e))
 	}
 
 	// actual call out to the internal engine
@@ -259,7 +259,7 @@ func containsInt(a []int, x int) bool {
 
 // reduceEmpty returns the result of reducing a tensor without elements, which has the default value everywhere.
 func (e StdEng) reduceEmpty(shape Shape, dt Dtype, reuse DenseTensor, incr bool, defaultValue interface{}) (Tensor, error) {
-	result := New(Of(dt), WithShape(shape...))
+	result := New(Of(dt), WithShape(shape...), WithEngine(e))
 	if shape.TotalSize() > 0 {
 		if err := result.Memset(defaultValue); err != nil {
 			return nil, err
@@ -370,7 +370,7 @@ func (e StdEng) reduce(
 			if ret, err = monotonicMethod(typ, hdr); err != nil {
 				return
 			}
-			return New(FromScalar(ret)), nil
+			return New(FromScalar(ret), WithEngine(e)), nil
 		}
 		var firstFn, lastFn, defaultFn interface{}
 		if firstFn, lastFn, defaultFn, err = methods(typ); err != nil {

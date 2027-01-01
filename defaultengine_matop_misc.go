@@ -23,7 +23,7 @@ func (e StdEng) Repeat(t Tensor, axis int, repeats ...int) (Tensor, error) {
 		if err != nil {
 			return nil, err
 		}
-		rr := recycledDense(t.Dtype(), newShape, WithEngine(StdEng{}))
+		rr := recycledDense(t.Dtype(), newShape, WithEngine(e))
 		return e.denseRepeat(tt, rr, newShape, newAxis, size, newRepeats)
 	default:
 		return nil, errors.Errorf("NYI")

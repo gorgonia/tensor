@@ -1,7 +1,6 @@
 package tensor
 
 import (
-	"runtime"
 	"sync"
 	"sync/atomic"
 
@@ -22,7 +21,8 @@ func transposeDirect(t *Dense, axes []int) (*Dense, bool) {
 		(size != 4 && size != 8) || storage.HasPointers(t.t.Type) {
 		return nil, false
 	}
-	if _, ok := t.e.(StdEng); !ok {
+	e, ok := t.e.(StdEng)
+	if !ok {
 		return nil, false
 	}
 	ap, _, err := t.AP.T(axes...)
@@ -31,16 +31,15 @@ func transposeDirect(t *Dense, axes []int) (*Dense, bool) {
 	}
 	retVal := New(Of(t.t), WithShape(ap.shape.Clone()...), WithEngine(t.e))
 	if size == 4 {
-		permuteInParallel(retVal.hdr().Uint32s(), t.hdr().Uint32s(), &ap, permuteUint32s)
+		permuteInParallel(e.procs(), retVal.hdr().Uint32s(), t.hdr().Uint32s(), &ap, permuteUint32s)
 	} else {
-		permuteInParallel(retVal.hdr().Uint64s(), t.hdr().Uint64s(), &ap, permuteUint64s)
+		permuteInParallel(e.procs(), retVal.hdr().Uint64s(), t.hdr().Uint64s(), &ap, permuteUint64s)
 	}
 	return retVal, true
 }
 
-// permuteInParallel calls permute for parts of the result that are contiguous, which are ranges of one of the first axes.
-func permuteInParallel[T any](dst, src []T, ap *AP, permute func(dst, src []T, ap *AP)) {
-	procs := runtime.GOMAXPROCS(0)
+// permuteInParallel calls permute with up to procs goroutines, for parts of the result that are contiguous, which are ranges of one of the first axes.
+func permuteInParallel[T any](procs int, dst, src []T, ap *AP, permute func(dst, src []T, ap *AP)) {
 	if procs == 1 || len(dst) < minParallelTranspose {
 		permute(dst, src, ap)
 		return

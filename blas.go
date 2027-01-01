@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"gonum.org/v1/gonum/blas"
+	"gonum.org/v1/gonum/blas/gonum"
 	"gorgonia.org/tensor/internal/gemm"
 )
 
@@ -44,6 +45,27 @@ func Use(b BLAS) {
 	// those lines were few of the better additions to the Special Edition. There, I said it. The Special Edition is superior. Except Han still shot first in my mind.
 
 	whichblas = b
+}
+
+// LimitBLAS returns a BLAS that does the same as b, with up to n processors at the same time. If b has a lower limit already, it keeps
+// that one. If n is not positive, b is returned as it is.
+//
+// The results are the same, with one exception: if alpha is 0, Gonum still reads the matrices, and the result is NaN if they have a NaN.
+// With a limit that can be missing. MatMul always uses an alpha of 1.
+//
+// It only works for implementations in Go, which are the default one and that of Gonum. Others are returned as they are: libraries like
+// OpenBLAS have their own threads, and a setting for them.
+func LimitBLAS(b BLAS, n int) BLAS {
+	if n <= 0 {
+		return b
+	}
+	if _, ok := b.(gonum.Implementation); ok {
+		b = gemm.Gonum{}
+	}
+	if l, ok := b.(gemm.Limiter); ok {
+		return l.Limit(n)
+	}
+	return b
 }
 
 // WhichBLAS returns the BLAS that gorgonia uses.

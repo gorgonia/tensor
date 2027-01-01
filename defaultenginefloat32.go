@@ -57,6 +57,11 @@ type Float32Engine struct {
 	StdEng
 }
 
+// WithMaxProcs is like the method of StdEng.
+func (e Float32Engine) WithMaxProcs(n int) Float32Engine {
+	return Float32Engine{e.StdEng.WithMaxProcs(n)}
+}
+
 // makeArray allocates a slice for the array
 func (e Float32Engine) makeArray(arr *array, t Dtype, size int) {
 	if t != Float32 {
